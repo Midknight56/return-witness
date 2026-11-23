@@ -1,0 +1,3 @@
+billing_gate 2026-11-23T23:03:48.836Z
+return-witness: HTTP 200 billingEnabled=false billingAccountName=none
+result: PASS
