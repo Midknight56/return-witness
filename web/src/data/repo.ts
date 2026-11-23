@@ -1,8 +1,10 @@
 import { canonical, recordChange, writeTables, type Change } from './journal';
-import type { OwnerStore, Tx } from './ownerStore';
+import type { OwnerStore, Table, Tx } from './ownerStore';
 import { childCollections, cloudBody, syncPath, validCloudRecord, type DomainRecord } from './schemas';
 import { pulledRecord } from './domainPull';
 import type { DomainRow, Tree, TreeRemote } from './syncRemote';
+import type { Kit } from '@shared/logic/records';
+import { makeShop, rentalRecords, rentalWrites, type RentalRecords } from './rentals';
 
 export interface Workspace extends Record<string, unknown> {
   id: string;
@@ -29,7 +31,8 @@ export interface JobDoc extends Record<string, unknown> {
   updated_at: string;
 }
 
-export interface Snapshot { workspace: Workspace | null; jobs: JobDoc[] }
+export interface RentalSnapshot extends RentalRecords { workspace: Workspace | null; jobs: JobDoc[] }
+export type Snapshot = RentalSnapshot | { workspace: null; jobs: JobDoc[] };
 
 export const workspacePath = (id: string) => 'workspaces/' + id;
 const isWorkspace = (key: string) => /^workspaces\/[^/]+$/.test(key);
@@ -46,7 +49,7 @@ export function createRepo({ store, now = () => new Date().toISOString(), id = (
   id?: () => string;
   onWrite?: () => void;
 }) {
-  let snapshot: Snapshot = { workspace: null, jobs: [] };
+  let snapshot: RentalSnapshot = { workspace: null, jobs: [], ...rentalRecords([], undefined) };
   const subscribers = new Set<(value: Snapshot) => void>();
 
   async function load() {
@@ -57,7 +60,7 @@ export function createRepo({ store, now = () => new Date().toISOString(), id = (
       if (saved && !validCloudRecord(saved.key, cloudBody(saved.key, saved.value))) throw new Error('Invalid workspace record');
       const prefix = workspace ? workspacePath(workspace.id) + '/jobs/' : '';
       const jobs = workspace ? records.filter(({ key }) => key.startsWith(prefix)).map(({ value }) => value as JobDoc) : [];
-      snapshot = { workspace: workspace ?? null, jobs };
+      snapshot = { workspace: workspace ?? null, jobs, ...rentalRecords(records, saved?.key) };
     } catch (error) {
       throw new LoadError(error);
     }
@@ -65,11 +68,19 @@ export function createRepo({ store, now = () => new Date().toISOString(), id = (
   }
 
   const root = async (tx: Tx) => (await tx.keys('records')).find(isWorkspace);
-  async function write<T>(fn: (tx: Tx) => Promise<T>) {
-    const result = await store.tx([...writeTables], fn);
+  async function write<T>(fn: (tx: Tx) => Promise<T>, extra: Table[] = []) {
+    const result = await store.tx([...writeTables, ...extra], fn);
     await load();
     onWrite?.();
     return result;
+  }
+
+  async function writeDomain<T>(fn: (tx: Tx, path: string) => Promise<T>, extra?: Table[]) {
+    return write(async (tx) => {
+      const path = await root(tx);
+      if (!path) throw new Error('No workspace is saved');
+      return fn(tx, path);
+    }, extra);
   }
 
   async function savePull(
@@ -115,20 +126,23 @@ export function createRepo({ store, now = () => new Date().toISOString(), id = (
   }
 
   return {
+    ...rentalWrites(store, writeDomain, now, id),
     load,
     snap: () => snapshot,
     subscribe(fn: (value: Snapshot) => void) {
       subscribers.add(fn);
       return () => subscribers.delete(fn);
     },
-    createWorkspace<T extends { name: string }>(fields: T) {
+    createWorkspace<T extends { name: string }>(fields: T, starter?: Pick<Kit, 'name' | 'parts'>) {
       return write(async (tx) => {
         if (await root(tx)) throw new WorkspaceExistsError();
         const name = workspaceName(fields.name);
         if (!name) throw new Error('Workspace name is required');
         const timestamp = now();
         const workspace: Workspace = { ...fields, id: id(), schema_version: 1, name, revision: 1, created_at: timestamp, updated_at: timestamp };
-        await recordChange(store, tx, workspacePath(workspace.id), workspace);
+        const path = workspacePath(workspace.id);
+        await recordChange(store, tx, path, workspace);
+        if (starter) await makeShop(store, tx, path, name, starter, id(), timestamp);
         return workspace;
       });
     },
@@ -166,9 +180,8 @@ export function createRepo({ store, now = () => new Date().toISOString(), id = (
       });
     },
     putDomainRecord(path: string, record: DomainRecord | null) {
-      return write(async (tx) => {
-        const workspace = await root(tx);
-        if (!workspace || !path.startsWith(workspace + '/') || !syncPath(path)?.domain) {
+      return writeDomain(async (tx, workspace) => {
+        if (!path.startsWith(workspace + '/') || !syncPath(path)?.domain) {
           throw new Error('Invalid app record path');
         }
         await recordChange(store, tx, path, record);

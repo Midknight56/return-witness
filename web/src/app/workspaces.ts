@@ -1,26 +1,31 @@
 import appInfo from '@shared/tables/app.json';
 import { activateOwner, app, copyStore, duringOwnerChange, openOwner, rememberArchive } from './core';
-import { createRepo, workspacePath, type Workspace } from '../data/repo';
+import { createRepo, type Workspace } from '../data/repo';
 import { act } from './act';
 import { canonical, sha256Hex } from '../data/journal';
 import { isWorkspaceRecord } from '../data/schemas';
+import { isRentalCopy, readRentalCopy, RENTAL_COPY_MAX_BYTES, restoreRentalCopy, type RentalCopy } from '../data/rentalCopy';
 
 const FORMAT = 'return-witness-copy/1';
-export const COPY_MAX_BYTES = 1024 * 1024;
+export const COPY_MAX_BYTES = RENTAL_COPY_MAX_BYTES;
 
 interface CopyFile {
   format: typeof FORMAT;
   app: string;
   made_on: string;
   workspace: Workspace | null;
+  rental?: RentalCopy;
   sha256: string;
 }
 
 export async function buildCopy(): Promise<CopyFile> {
-  await app.repo.load();
+  const { repo, store } = app;
+  await repo.load();
+  const workspace = repo.snap().workspace;
+  const rental = await readRentalCopy(store, workspace);
   const contents = {
     format: FORMAT, app: appInfo.app_id,
-    made_on: new Date().toISOString(), workspace: app.repo.snap().workspace,
+    made_on: new Date().toISOString(), workspace, ...(rental ? { rental } : {}),
   } as const;
   return { ...contents, sha256: await sha256Hex(canonical(contents)) };
 }
@@ -32,10 +37,12 @@ async function archiveKeys() {
 function isCopy(value: unknown): value is CopyFile {
   if (!value || typeof value !== 'object') return false;
   const copy = value as CopyFile;
-  return Object.keys(copy).length === 5 && copy.format === FORMAT && copy.app === appInfo.app_id
+  return Object.keys(copy).length === (Object.hasOwn(copy, 'rental') ? 6 : 5) && Object.hasOwn(copy, 'workspace')
+    && copy.format === FORMAT && copy.app === appInfo.app_id
     && typeof copy.sha256 === 'string'
     && typeof copy.made_on === 'string' && Number.isFinite(Date.parse(copy.made_on))
-    && (copy.workspace === null || isWorkspaceRecord(copy.workspace));
+    && (copy.workspace === null || isWorkspaceRecord(copy.workspace))
+    && (!Object.hasOwn(copy, 'rental') || isRentalCopy(copy.rental, copy.workspace));
 }
 
 type RestoreResult = { ok: true; key: string; copy: CopyFile } | { ok: false; why: 'bad' | 'too_big' };
@@ -54,8 +61,7 @@ export async function restoreFromFile(file: Blob): Promise<RestoreResult> {
       const key = 'copies/' + crypto.randomUUID();
       const store = await openOwner(key);
       try {
-        if (copy.workspace) await store.put('records', workspacePath(copy.workspace.id), copy.workspace);
-        await store.put('meta', 'kept_on', copy.made_on);
+        await restoreRentalCopy(store, copy.workspace, copy.made_on, copy.rental);
         await rememberArchive(key);
       } finally {
         store.close();

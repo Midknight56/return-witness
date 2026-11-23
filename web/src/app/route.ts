@@ -19,6 +19,11 @@ export function go(path: string, replace = false) {
 /** Back returns to a named screen, so it always lands on the tab root it came from (3b). */
 export const back = (to: string) => go(to);
 
+export const rentalScreens = ['out', 'back', 'pair', 'missing', 'marks', 'sign', 'packet'] as const;
+export type RentalScreen = (typeof rentalScreens)[number];
+
+export const rentalRoute = (screen: RentalScreen, id: string) => `${screen}/${encodeURIComponent(id)}`;
+
 export function useRoute(): Route {
   const [r, setR] = useState(parse(location.hash));
   useEffect(() => {
@@ -31,7 +36,8 @@ export function useRoute(): Route {
 
 /** The tab root a route belongs to. */
 export function tabOf(name: string): 'home' | 'more' {
-  return name === 'home' ? 'home' : 'more';
+  return name === 'home' || name === 'kits' || name === 'kit' || name === 'history'
+    || rentalScreens.some((screen) => screen === name) ? 'home' : 'more';
 }
 
 export function routeFor(o: { hasWorkspace: boolean; tourDone: boolean; route: string }): string | null {

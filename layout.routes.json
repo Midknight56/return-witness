@@ -1,7 +1,8 @@
 {
   "serve": {
-    "command": "npm --prefix web run preview:e2e",
-    "url": "http://127.0.0.1:4191"
+    "cwd": "web",
+    "command": "npm run build:e2e && node node_modules/vite/bin/vite.js preview --mode e2e --outDir dist-e2e --port {port} --strictPort --host 127.0.0.1",
+    "url": "http://127.0.0.1:{port}"
   },
   "playwrightFrom": "web",
   "waitFor": "main [data-screen], [role=dialog][data-screen]",
@@ -34,8 +35,119 @@
       ]
     },
     {
+      "name": "Shop setup",
+      "path": "/?fake=1#/setup",
+      "waitFor": "[data-screen=\"S2\"]"
+    },
+    {
       "name": "Home",
       "path": "/?fake=1#/home"
+    },
+    {
+      "name": "Desk with new rental form",
+      "path": "/?fake=1&offline=1#/home",
+      "waitFor": "[data-screen=\"S3\"]",
+      "steps": [
+        {"eval":"(async () => { const repo = window.__shell.repo; const kit = repo.snap().kits[0] ?? await repo.saveKit({ name: 'Camera kit', parts: [{ part_id: 'camera_body', label: 'Camera body', qty: 1, asset_tag: 'CAM01', views: ['front'] }, { part_id: 'charger', label: 'Battery charger', qty: 1, asset_tag: null, views: ['front'] }] }); })()"},
+        {"click":"[data-screen=\"S3\"] button:text-is(\"New rental\")"},
+        {"waitFor":"#rental-due"}
+      ]
+    },
+    {
+      "name": "Kits",
+      "path": "/?fake=1&offline=1#/home",
+      "waitFor": "[data-screen=\"S3\"]",
+      "steps": [
+        {"eval":"(async () => { const repo = window.__shell.repo; const kit = repo.snap().kits[0] ?? await repo.saveKit({ name: 'Camera kit', parts: [{ part_id: 'camera_body', label: 'Camera body', qty: 1, asset_tag: 'CAM01', views: ['front'] }, { part_id: 'charger', label: 'Battery charger', qty: 1, asset_tag: null, views: ['front'] }] }); location.hash = \"#/kits\"; })()"},
+        {"waitFor":"[data-screen=\"S4\"]"}
+      ]
+    },
+    {
+      "name": "Kit editor",
+      "path": "/?fake=1&offline=1#/home",
+      "waitFor": "[data-screen=\"S3\"]",
+      "steps": [
+        {"eval":"(async () => { const repo = window.__shell.repo; const kit = repo.snap().kits[0] ?? await repo.saveKit({ name: 'Camera kit', parts: [{ part_id: 'camera_body', label: 'Camera body', qty: 1, asset_tag: 'CAM01', views: ['front'] }, { part_id: 'charger', label: 'Battery charger', qty: 1, asset_tag: null, views: ['front'] }] }); location.hash = \"#/kit/\" + kit.id; })()"},
+        {"waitFor":"[data-screen=\"S5\"]"}
+      ]
+    },
+    {
+      "name": "Out capture",
+      "path": "/?fake=1&offline=1#/home",
+      "waitFor": "[data-screen=\"S3\"]",
+      "steps": [
+        {"eval":"(async () => { const repo = window.__shell.repo; const kit = repo.snap().kits[0] ?? await repo.saveKit({ name: 'Camera kit', parts: [{ part_id: 'camera_body', label: 'Camera body', qty: 1, asset_tag: 'CAM01', views: ['front'] }, { part_id: 'charger', label: 'Battery charger', qty: 1, asset_tag: null, views: ['front'] }] }); const rental = await repo.openRental(kit.id, '2030-01-01T18:00:00.000Z'); location.hash = \"#/out/\" + rental.id; })()"},
+        {"waitFor":"[data-screen=\"S6\"]"},
+        {"click":"[data-screen=\"S6\"] button:text-is(\"Type\")"},
+        {"waitFor":"#capture-note"}
+      ]
+    },
+    {
+      "name": "Back capture",
+      "path": "/?fake=1&offline=1#/home",
+      "waitFor": "[data-screen=\"S3\"]",
+      "steps": [
+        {"eval":"(async () => { const repo = window.__shell.repo; const kit = repo.snap().kits[0] ?? await repo.saveKit({ name: 'Camera kit', parts: [{ part_id: 'camera_body', label: 'Camera body', qty: 1, asset_tag: 'CAM01', views: ['front'] }, { part_id: 'charger', label: 'Battery charger', qty: 1, asset_tag: null, views: ['front'] }] }); const rental = await repo.openRental(kit.id, '2030-01-01T18:00:00.000Z'); await repo.startReturn(rental.id); location.hash = \"#/back/\" + rental.id; })()"},
+        {"waitFor":"[data-screen=\"S7\"]"},
+        {"click":"[data-screen=\"S7\"] button:text-is(\"Type\")"},
+        {"waitFor":"#capture-note"}
+      ]
+    },
+    {
+      "name": "Pair board",
+      "path": "/?fake=1&offline=1#/home",
+      "waitFor": "[data-screen=\"S3\"]",
+      "steps": [
+        {"eval":"(async () => { const repo = window.__shell.repo; const kit = repo.snap().kits[0] ?? await repo.saveKit({ name: 'Camera kit', parts: [{ part_id: 'camera_body', label: 'Camera body', qty: 1, asset_tag: 'CAM01', views: ['front'] }, { part_id: 'charger', label: 'Battery charger', qty: 1, asset_tag: null, views: ['front'] }] }); const rental = await repo.openRental(kit.id, '2030-01-01T18:00:00.000Z'); await repo.startReturn(rental.id); const part_id = kit.parts[0].part_id; const text = 'Small scratch by grip'; await repo.capture(rental.id, { phase: 'back', part_id, view: 'front', proposed: null, side: 'typed', model: null, confirmed: { label_text: '', note: text, present: true, count: 1 } }, [{ part_id, text, kind: 'scratch' }]); location.hash = \"#/pair/\" + rental.id; })()"},
+        {"waitFor":"[data-screen=\"S8\"]"}
+      ]
+    },
+    {
+      "name": "Missing list",
+      "path": "/?fake=1&offline=1#/home",
+      "waitFor": "[data-screen=\"S3\"]",
+      "steps": [
+        {"eval":"(async () => { const repo = window.__shell.repo; const kit = repo.snap().kits[0] ?? await repo.saveKit({ name: 'Camera kit', parts: [{ part_id: 'camera_body', label: 'Camera body', qty: 1, asset_tag: 'CAM01', views: ['front'] }, { part_id: 'charger', label: 'Battery charger', qty: 1, asset_tag: null, views: ['front'] }] }); const rental = await repo.openRental(kit.id, '2030-01-01T18:00:00.000Z'); await repo.startReturn(rental.id); const part_id = kit.parts[0].part_id; const text = 'Small scratch by grip'; await repo.capture(rental.id, { phase: 'back', part_id, view: 'front', proposed: null, side: 'typed', model: null, confirmed: { label_text: '', note: text, present: true, count: 1 } }, [{ part_id, text, kind: 'scratch' }]); location.hash = \"#/missing/\" + rental.id; })()"},
+        {"waitFor":"[data-screen=\"S9\"]"}
+      ]
+    },
+    {
+      "name": "Marks review",
+      "path": "/?fake=1&offline=1#/home",
+      "waitFor": "[data-screen=\"S3\"]",
+      "steps": [
+        {"eval":"(async () => { const repo = window.__shell.repo; const kit = repo.snap().kits[0] ?? await repo.saveKit({ name: 'Camera kit', parts: [{ part_id: 'camera_body', label: 'Camera body', qty: 1, asset_tag: 'CAM01', views: ['front'] }, { part_id: 'charger', label: 'Battery charger', qty: 1, asset_tag: null, views: ['front'] }] }); const rental = await repo.openRental(kit.id, '2030-01-01T18:00:00.000Z'); await repo.startReturn(rental.id); const part_id = kit.parts[0].part_id; const text = 'Small scratch by grip'; await repo.capture(rental.id, { phase: 'back', part_id, view: 'front', proposed: null, side: 'typed', model: null, confirmed: { label_text: '', note: text, present: true, count: 1 } }, [{ part_id, text, kind: 'scratch' }]); location.hash = \"#/marks/\" + rental.id; })()"},
+        {"waitFor":"[data-screen=\"S10\"]"}
+      ]
+    },
+    {
+      "name": "Sign off",
+      "path": "/?fake=1&offline=1#/home",
+      "waitFor": "[data-screen=\"S3\"]",
+      "steps": [
+        {"eval":"(async () => { const repo = window.__shell.repo; const kit = repo.snap().kits[0] ?? await repo.saveKit({ name: 'Camera kit', parts: [{ part_id: 'camera_body', label: 'Camera body', qty: 1, asset_tag: 'CAM01', views: ['front'] }, { part_id: 'charger', label: 'Battery charger', qty: 1, asset_tag: null, views: ['front'] }] }); const rental = await repo.openRental(kit.id, '2030-01-01T18:00:00.000Z'); await repo.startReturn(rental.id); location.hash = \"#/sign/\" + rental.id; })()"},
+        {"waitFor":"[data-screen=\"S11\"]"},
+        {"click":"[data-screen=\"S11\"] [role=group][aria-label=\"Staff\"] button:text-is(\"Draw signature\")"},
+        {"waitFor":"canvas"}
+      ]
+    },
+    {
+      "name": "Return packet",
+      "path": "/?fake=1&offline=1#/home",
+      "waitFor": "[data-screen=\"S3\"]",
+      "steps": [
+        {"eval":"(async () => { const repo = window.__shell.repo; const kit = repo.snap().kits[0] ?? await repo.saveKit({ name: 'Camera kit', parts: [{ part_id: 'camera_body', label: 'Camera body', qty: 1, asset_tag: 'CAM01', views: ['front'] }, { part_id: 'charger', label: 'Battery charger', qty: 1, asset_tag: null, views: ['front'] }] }); const rental = await repo.openRental(kit.id, '2030-01-01T18:00:00.000Z'); await repo.startReturn(rental.id); const part_id = kit.parts[0].part_id; const text = 'Small scratch by grip'; await repo.capture(rental.id, { phase: 'back', part_id, view: 'front', proposed: null, side: 'typed', model: null, confirmed: { label_text: '', note: text, present: true, count: 1 } }, [{ part_id, text, kind: 'scratch' }]); await repo.closeRental(rental.id, 'Renter declined to sign'); location.hash = \"#/packet/\" + rental.id; })()"},
+        {"waitFor":"[data-screen=\"S12\"]"}
+      ]
+    },
+    {
+      "name": "History",
+      "path": "/?fake=1&offline=1#/home",
+      "waitFor": "[data-screen=\"S3\"]",
+      "steps": [
+        {"eval":"(async () => { const repo = window.__shell.repo; const kit = repo.snap().kits[0] ?? await repo.saveKit({ name: 'Camera kit', parts: [{ part_id: 'camera_body', label: 'Camera body', qty: 1, asset_tag: 'CAM01', views: ['front'] }, { part_id: 'charger', label: 'Battery charger', qty: 1, asset_tag: null, views: ['front'] }] }); const rental = await repo.openRental(kit.id, '2030-01-01T18:00:00.000Z'); await repo.startReturn(rental.id); const part_id = kit.parts[0].part_id; const text = 'Small scratch by grip'; await repo.capture(rental.id, { phase: 'back', part_id, view: 'front', proposed: null, side: 'typed', model: null, confirmed: { label_text: '', note: text, present: true, count: 1 } }, [{ part_id, text, kind: 'scratch' }]); await repo.closeRental(rental.id, 'Renter declined to sign'); location.hash = \"#/history\"; })()"},
+        {"waitFor":"[data-screen=\"S13\"]"}
+      ]
     },
     {
       "name": "More",

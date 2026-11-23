@@ -16,7 +16,8 @@ const REQUIRED_KEYS = ['VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_APP_ID', 'VITE_FI
 export default defineConfig({
   plugins: [requireKeys({ keys: REQUIRED_KEYS, envDir: r('..') }), preact(), themePlugin(), privacyPlugin({ policyPath: r('../PRIVACY.md'), appName: JSON.parse(readFileSync(r('../shared/tables/app.json'), 'utf8')).app_name }), swPlugin({ name: 'return-witness' })],
   envDir: r('..'),
-  resolve: { alias: { '@kit': r('./kit/index.ts'), '@shared': r('../shared') } },
+  // shared/logic imports ajv; this points it at web's own copy, so a build of web alone (the theme test's copy) finds it.
+  resolve: { alias: { '@kit': r('./kit/index.ts'), '@shared': r('../shared'), ajv: r('./node_modules/ajv') } },
   server: { port: 5173, strictPort: true, fs: { allow: [r('..')] } },
   build: { target: 'es2022', sourcemap: false },
   test: { include: ['tests/unit/**/*.test.ts'], environment: 'node',
