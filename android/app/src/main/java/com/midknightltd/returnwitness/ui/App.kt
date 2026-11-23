@@ -88,7 +88,7 @@ private fun ShellContent(
                 is Screen.Setup -> SetupScreen(core = core, nav = nav)
                 is Screen.Main -> {
                     when (currentScreen.tab) {
-                        MainTab.Home -> HomeScreen(core)
+                        MainTab.Home -> HomeScreen(core, nav)
                         MainTab.More -> ScreensMore(
                             core = core,
                             onOpenGate = { nav.to(Screen.GateScreen) },
@@ -103,6 +103,7 @@ private fun ShellContent(
                 is Screen.WhatGoesUpScreen -> ScreensWhatGoesUp(core = core, onBack = { nav.back() }, ask = currentScreen.ask)
                 is Screen.LedgerScreen -> ScreensLedger(core = core, onBack = { nav.back() })
                 is Screen.AboutScreen -> ScreensAbout(onBack = { nav.back() })
+                else -> nav.ShowRentalScreen(currentScreen, core)
             }
         }
 

@@ -33,6 +33,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -193,7 +194,7 @@ class Core(val env: Env) {
         policy = ExponentialBackoff(failAfterTries = 20),
         // R10: a run that lapsed with no saved answer may have reached the cloud: held as uncertain until Try now.
         holdLapsed = true,
-        models = { config.models("cloud_models_heavy") },
+        models = { kind -> config.models(modelKeyOf(kind)) },
         deviceId = env.deviceId,
         clock = env.clock,
         hasStandingYes = { false },
@@ -202,7 +203,7 @@ class Core(val env: Env) {
     )
 
     init {
-        AppFeatures.forEach(router::register)
+        registerReturnFeatures()
         registerModelTest()
     }
 
@@ -430,13 +431,22 @@ class Core(val env: Env) {
             val path = "$root/$key"
             val target = domain.target(path)?.takeIf { it.collection != null } ?: continue
             val sent = snapshot.domainRecords[key]
-            val after = sent?.let { domain.body(target, it) }
-            when (env.account.applyDomain(path, snapshot.domainBases[key], after)) {
+            val before = snapshot.domainBases[key]
+            // Multiple local edits may share one pending write. The cloud sees one step from its base.
+            val cloudRevision = if (revisionOf(sent) == null) null else revisionOf(before)?.plus(1) ?: 1
+            val after = sent?.let { row ->
+                val stepped = if (cloudRevision == null) row else JsonObject(row + ("revision" to JsonPrimitive(cloudRevision)))
+                domain.body(target, stepped)
+            }
+            when (env.account.applyDomain(path, before, after)) {
                 DomainWrite.ACKNOWLEDGED -> synchronized(wsLock) {
                     val current = ws.value
                     if (!syncsWorkspace(uid, id, current)) return@synchronized
                     val next = if (current.domainRecords[key] == sent) {
-                        current.copy(unsynced = current.unsynced - key, domainBases = current.domainBases - key)
+                        val records = if (sent == null || cloudRevision == null) current.domainRecords
+                            else current.domainRecords + (key to JsonObject(sent + ("revision" to JsonPrimitive(cloudRevision))))
+                        current.copy(unsynced = current.unsynced - key, domainBases = current.domainBases - key,
+                            domainRecords = records)
                     } else current.copy(domainBases = current.domainBases + (key to after))
                     if (saveLocked(next)) {
                         conflictsFlow.value -= key

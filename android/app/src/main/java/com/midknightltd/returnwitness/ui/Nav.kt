@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import com.midknightltd.returnwitness.logic.Phase
 
 enum class MainTab(val key: String) {
     Home("tab.home"),
@@ -20,12 +21,24 @@ sealed interface Screen {
     data class WhatGoesUpScreen(val ask: Boolean = false) : Screen
     data object LedgerScreen : Screen
     data object AboutScreen : Screen
+    data object Kits : Screen
+    data class KitEditor(val id: String? = null) : Screen
+    data object NewRental : Screen
+    data class RentalDesk(val id: String) : Screen
+    data class Capture(val id: String, val phase: Phase) : Screen
+    data class Pairs(val id: String) : Screen
+    data class Missing(val id: String) : Screen
+    data class Marks(val id: String) : Screen
+    data class SignOff(val id: String, val phase: Phase) : Screen
+    data class Packet(val id: String) : Screen
+    data object History : Screen
 }
 
 fun Screen.tab(): MainTab? = when (this) {
     is Screen.Main -> tab
     Screen.Tour, Screen.Setup -> null
     Screen.GateScreen, is Screen.WhatGoesUpScreen, Screen.LedgerScreen, Screen.AboutScreen -> MainTab.More
+    else -> null
 }
 
 class NavState(initial: Screen) {
@@ -35,6 +48,31 @@ class NavState(initial: Screen) {
     fun to(screen: Screen) {
         stack.add(current.value)
         current.value = screen
+    }
+
+    /** Following a rental step keeps Back pointed at the place the rental was opened. */
+    fun advance(screen: Screen) {
+        current.value = screen
+    }
+
+    @Composable
+    internal fun ShowRentalScreen(screen: Screen, core: com.midknightltd.returnwitness.data.Core) {
+        androidx.compose.runtime.key(screen) {
+            when (screen) {
+                Screen.Kits -> KitsScreen(core, this)
+                is Screen.KitEditor -> KitEditorScreen(core, this, screen.id)
+                Screen.NewRental -> NewRentalScreen(core, this)
+                is Screen.RentalDesk -> RentalDeskScreen(core, this, screen.id)
+                is Screen.Capture -> CaptureScreen(core, this, screen.id, screen.phase)
+                is Screen.Pairs -> PairsScreen(core, this, screen.id)
+                is Screen.Missing -> MissingScreen(core, this, screen.id)
+                is Screen.Marks -> MarksScreen(core, this, screen.id)
+                is Screen.SignOff -> SignOffScreen(core, this, screen.id, screen.phase)
+                is Screen.Packet -> PacketScreen(core, this, screen.id)
+                Screen.History -> HistoryScreen(core, this)
+                else -> Unit
+            }
+        }
     }
 
     fun back(): Boolean {

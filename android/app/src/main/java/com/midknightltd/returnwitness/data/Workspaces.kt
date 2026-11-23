@@ -14,10 +14,19 @@ private data class SavedCopy(
     val format: String,
     @SerialName("made_on") val madeOn: String,
     val record: WorkspaceRecord? = null,
+    val rental: RentalCopy? = null,
+    val sha256: String? = null,
 )
 
-fun Core.buildCopy(): ByteArray =
-    StoreJson.encodeToString(SavedCopy.serializer(), SavedCopy(COPY_FORMAT, today(), workspace.value.record)).toByteArray()
+fun Core.buildCopy(): ByteArray {
+    val current = workspace.value
+    val record = current.record
+    val date = today()
+    val rental = makeRentalCopy(current)
+    val hash = if (record != null && rental != null) rentalCopyHash(record, date, rental) else null
+    return StoreJson.encodeToString(SavedCopy.serializer(), SavedCopy(COPY_FORMAT, date, record, rental, hash))
+        .toByteArray().also { require(it.size <= RENTAL_COPY_MAX) }
+}
 
 internal fun decodeWorkspaceRecord(data: JsonObject): WorkspaceRecord? {
     val shaped = CloudShape.shape("workspace", data) as? CloudShape.Result.Ok ?: return null
@@ -41,7 +50,7 @@ fun Core.restoreCopy(size: Long, open: () -> InputStream): RestoreOut = logged("
 }
 
 private fun Core.restoreCopyData(size: Long, open: () -> InputStream): RestoreOut {
-    if (size > COPY_MAX) return RestoreOut.TooBig
+    if (size > RENTAL_COPY_MAX) return RestoreOut.TooBig
     return runCatching {
         val bytes = open().use { input ->
             val buffer = java.io.ByteArrayOutputStream()
@@ -49,7 +58,7 @@ private fun Core.restoreCopyData(size: Long, open: () -> InputStream): RestoreOu
             while (true) {
                 val count = input.read(chunk)
                 if (count < 0) break
-                if (buffer.size() + count > COPY_MAX) return RestoreOut.TooBig
+                if (buffer.size() + count > RENTAL_COPY_MAX) return RestoreOut.TooBig
                 buffer.write(chunk, 0, count)
             }
             buffer.toByteArray()
@@ -58,8 +67,15 @@ private fun Core.restoreCopyData(size: Long, open: () -> InputStream): RestoreOu
         val copy = StoreJson.decodeFromJsonElement(SavedCopy.serializer(), json)
         if (copy.format != COPY_FORMAT || runCatching { java.time.LocalDate.parse(copy.madeOn) }.isFailure) return RestoreOut.Bad
         val record = (json["record"] as? JsonObject)?.let(::decodeWorkspaceRecord) ?: return RestoreOut.Bad
-        val key = archive(Workspace(record = record, tourDone = true))
-        RestoreOut.Ready(key, copy.madeOn, 1)
+        val rental = copy.rental
+        if (rental == null && bytes.size > COPY_MAX) return RestoreOut.TooBig
+        if (rental == null && copy.sha256 != null) return RestoreOut.Bad
+        if (rental != null && copy.sha256 != rentalCopyHash(record, copy.madeOn, rental)) return RestoreOut.Bad
+        val evidence = rental?.checkedEvidence(record.id).orEmpty()
+        val key = importEvidence(evidence) {
+            archive(Workspace(record = record, tourDone = true, domainRecords = rental?.records.orEmpty()))
+        }
+        RestoreOut.Ready(key, copy.madeOn, 1 + rental?.records.orEmpty().size)
     }.getOrDefault(RestoreOut.Bad)
 }
 
@@ -83,8 +99,9 @@ internal fun Core.archiveCurrent(): Boolean = runCatching {
 }.isSuccess
 
 fun Core.olderWorkspaces(): List<OlderWorkspace> = env.store.archiveWorkspaces().mapNotNull { key ->
-    val record = readOlder(key)?.record ?: return@mapNotNull null
-    OlderWorkspace(key, record.name, record.updatedAt, 1)
+    val workspace = readOlder(key) ?: return@mapNotNull null
+    val record = workspace.record ?: return@mapNotNull null
+    OlderWorkspace(key, record.name, record.updatedAt, 1 + workspace.domainRecords.size)
 }.sortedByDescending { it.date }
 
 fun Core.openOlderWorkspace(key: String): Boolean {
@@ -103,7 +120,17 @@ fun Core.openOlderWorkspace(key: String): Boolean {
         )
         else -> record
     }
-    if (!save({ value -> value.copy(record = next, unsynced = emptySet(), tourDone = true) }, "workspace")) return false
+    val rows = older.domainRecords
+    val same = current.record?.id == next.id
+    val owned = current.ownerUid != null && current.ownerUid == older.ownerUid
+    val openRows = if (same) current.domainRecords + rows else rows
+    val dirty = if (!owned || !same) openRows.keys.toTypedArray() else emptyArray()
+    if (!save({ value ->
+            if (value != current) null else value.copy(
+                record = next, unsynced = emptySet(), tourDone = true,
+                domainRecords = openRows, domainBases = emptyMap(),
+            )
+        }, "workspace", *dirty)) return false
     env.store.deleteFile("archive/$key.json")
     return true
 }

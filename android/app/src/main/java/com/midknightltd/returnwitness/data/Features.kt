@@ -9,8 +9,277 @@ import com.midknightltd.hybridkit.core.Side
 import com.midknightltd.hybridkit.preview.Decision
 import com.midknightltd.hybridkit.preview.Payload
 import com.midknightltd.hybridkit.preview.PersonalDataLeak
+import android.graphics.Bitmap
+import com.midknightltd.hybridkit.preview.Attachment
+import com.midknightltd.hybridkit.preview.DenyList
+import com.midknightltd.hybridkit.queue.CloudJob
+import com.midknightltd.hybridkit.queue.HandlerResult
+import com.midknightltd.hybridkit.queue.JobStatus
+import com.midknightltd.returnwitness.logic.*
+import com.midknightltd.returnwitness.ui.S
+import kotlinx.serialization.json.*
 
+internal const val F1 = "f1_picture"
+internal const val F2 = "f2_note_marks"
+internal const val F3 = "f3_compare_part"
+internal const val F4 = "f4_compare_kit"
+internal const val F5 = "f5_packet"
+
+// The shell's optional static extensions remain separate from features that need this Core's config.
 val AppFeatures: List<Feature> = emptyList()
+
+internal fun Core.registerReturnFeatures() {
+    val light = { config.models("cloud_models_light") }
+    val heavy = { config.models("cloud_models_heavy") }
+    router.register(Feature(F1, Mode.PREFER_ON_DEVICE, light, answerSchema = answerSchema(F1), deviceAnswerTokens = 256))
+    router.register(Feature(F2, Mode.PREFER_ON_DEVICE, light, answerSchema = answerSchema(F2), deviceAnswerTokens = 256))
+    router.register(Feature(F3, Mode.PREFER_ON_DEVICE, light, answerSchema = answerSchema(F3), deviceAnswerTokens = 256))
+    router.register(Feature(F4, Mode.ONLY_IN_CLOUD, light, answerSchema = answerSchema(F4)))
+    router.register(Feature(F5, Mode.PREFER_IN_CLOUD, heavy, cloudTimeoutMs = 120_000,
+        answerSchema = answerSchema(F5), deviceAnswerTokens = 256))
+    queue.register(F4) { job, _ -> runKitJob(job) }
+}
+
+private fun answerSchema(feature: String) = Shared.text("schemas/ai/$feature.schema.json")
+private val slot = Regex("""(?<!\{)\{([a-z_]+)\}(?!\})""")
+
+private fun domainPrompt(feature: String, values: Map<String, String>, image: Bitmap? = null, size: Int = 0): KitPrompt {
+    val file = if (feature == F3) "f3_compare" else feature
+    val template = Shared.text("prompts/$file.txt")
+    val text = slot.replace(template) { values.getValue(it.groupValues[1]) }.trim()
+    return KitPrompt(text, image, size)
+}
+
+private data class FeatureAnswer(val data: JsonObject, val side: Side, val model: String?)
+
+private fun Core.decodeAnswer(id: String, result: RunResult<String>): FeatureAnswer? {
+    val reply = (result as? RunResult.Ok)?.reply ?: return null
+    val answer = runCatching { StoreJson.parseToJsonElement(reply.text) as? JsonObject }.getOrNull() ?: return null
+    if (!guard.check("ai/$id.schema.json", answer).ok) return null
+    return FeatureAnswer(answer, reply.side, reply.cloudModel ?: reply.deviceModelName)
+}
+
+private fun Core.safeCloudWords(text: String): Boolean {
+    val values = workspace.value.rentals().flatMap { listOfNotNull(it.renter_name, it.renter_contact) }
+    return DenyList(emptyList()).apply { setValues(values) }.findings(Payload("", text)).isEmpty()
+}
+
+private suspend fun Core.askBeforeCloud(id: String, prompt: KitPrompt, alwaysAsk: Boolean = false): Boolean {
+    if (!cloudOpen() || !safeCloudWords(prompt.text)) return false
+    val attachment = if (prompt.image != null) listOf(Attachment("image", prompt.imageBytes, S("capture.camera"))) else emptyList()
+    val payload = Payload(id, prompt.text, attachment)
+    return try {
+        val decision = if (!alwaysAsk && attachment.isEmpty() && id in consent.textFeatures) {
+            whatGoesUp.recordSent(payload)
+            Decision.SEND
+        } else whatGoesUp.ask(payload, alwaysAsk = true)
+        decision == Decision.SEND && cloudOpen() && safeCloudWords(prompt.text)
+    } catch (_: PersonalDataLeak) {
+        false
+    }
+}
+
+private suspend fun Core.deviceAnswer(id: String, prompt: KitPrompt): FeatureAnswer? =
+    decodeAnswer(id, router.text(id, prompt.plus(answerSchema(id)), Side.DEVICE))
+
+private suspend fun Core.approvedAnswer(id: String, prompt: KitPrompt): FeatureAnswer? {
+    if (!online || !askBeforeCloud(id, prompt) || !online) return null
+    return decodeAnswer(id, router.text(id, prompt, Side.CLOUD))
+}
+
+private fun FeatureAnswer.source(): com.midknightltd.returnwitness.logic.Side =
+    when (side) {
+        Side.DEVICE -> com.midknightltd.returnwitness.logic.Side.DEVICE
+        Side.CLOUD -> com.midknightltd.returnwitness.logic.Side.CLOUD
+        else -> com.midknightltd.returnwitness.logic.Side.TYPED
+    }
+
+internal data class PictureProposal(
+    val value: ProposedObservation,
+    val side: com.midknightltd.returnwitness.logic.Side,
+    val model: String?,
+)
+
+internal suspend fun Core.pictureProposal(label: String, image: Bitmap?, size: Int): PictureProposal? {
+    if (image == null || size <= 0) return null
+    val id = F1
+    val prompt = domainPrompt(id, emptyMap(), image, size).plus(JsonPrimitive(label).toString())
+    fun checked(answer: FeatureAnswer?): PictureProposal? {
+        val data = checkF1(answer?.data)?.get("proposal") ?: return null
+        val proposal = StoreJson.decodeFromJsonElement<ProposedObservation>(data)
+        if (proposal.`object`.isBlank() && proposal.label_text.isBlank() && proposal.marks.none { it.text.isNotBlank() })
+            return null
+        return PictureProposal(proposal, answer!!.source(), answer.model)
+    }
+    checked(deviceAnswer(id, prompt))?.let { return it }
+    if (!online || !askBeforeCloud(id, prompt, alwaysAsk = true) || !online) return null
+    return checked(decodeAnswer(id, router.text(F1, prompt, Side.CLOUD)))
+}
+
+internal data class NoteMark(val partLabel: String, val mark: ProposedMark, val needsPick: Boolean)
+
+internal suspend fun Core.noteMarks(note: String, labels: List<String>): List<NoteMark> {
+    if (note.isBlank()) return emptyList()
+    val prompt = domainPrompt(F2, mapOf("note" to note, "part_labels" to JsonArray(labels.map(::JsonPrimitive)).toString()))
+    fun checked(answer: FeatureAnswer?): List<NoteMark>? =
+        checkF2(answer?.data, note, labels)?.getValue("marks")?.jsonArray?.map { row ->
+            val entry = row.jsonObject
+            NoteMark(entry.getValue("part_label").jsonPrimitive.content,
+                ProposedMark(entry.getValue("text").jsonPrimitive.content, entry.readKind()),
+                entry.getValue("needs_pick").jsonPrimitive.boolean)
+        }
+    return checked(deviceAnswer(F2, prompt)).orEmpty()
+}
+
+internal data class ComparedMark(val observation: Observation, val mark: ProposedMark)
+
+private fun JsonObject.readKind(): MarkKind = StoreJson.decodeFromJsonElement(getValue("kind"))
+
+private fun JsonObject.compared(observations: List<Observation>): List<ComparedMark> =
+    getValue("changes").jsonArray.mapNotNull { row ->
+        val change = row.jsonObject
+        val quote = change.getValue("quote").jsonPrimitive.content
+        val observation = observations.find { quote in it.confirmed?.note.orEmpty() } ?: return@mapNotNull null
+        if (quote.codePointLength() > ReturnRules.aiLimit("mark_text_max_length")) return@mapNotNull null
+        ComparedMark(observation, ProposedMark(quote, change.readKind()))
+    }
+
+internal suspend fun Core.comparePart(id: String, pair: ObservationPair): Boolean {
+    val back = pair.back ?: return false
+    val note = back.confirmed?.note.orEmpty()
+    if (note.isBlank()) return false
+    val prompt = domainPrompt(F3, mapOf("out" to pair.out?.confirmed?.note.orEmpty(), "back" to note))
+    val answer = deviceAnswer(F3, prompt)
+    val checked = checkF3(answer?.data, note)
+    telemetry.log("compare", mapOf("kind" to "part", "side" to if (checked != null) "device" else "typed"))
+    return checked != null && addComparisonMarks(id, checked.compared(listOf(back)))
+}
+
+private val noComparisons = buildJsonObject { put("parts", JsonArray(emptyList())) }
+
+private data class KitComparison(
+    val workspaceId: String,
+    val parts: List<PartNotes>,
+    val back: List<Observation>,
+) {
+    fun prompt(): KitPrompt {
+        val body = cloudBody("F4", buildJsonObject { put("parts", StoreJson.encodeToJsonElement(parts)) })
+        return domainPrompt(F4, mapOf("parts" to body.getValue("parts").toString()))
+    }
+}
+
+private fun Core.kitComparison(id: String): KitComparison? {
+    val snapshot = workspace.value
+    val workspaceId = snapshot.record?.id ?: return null
+    val rental = snapshot.rentals().find { it.id == id && it.state != RentalState.CLOSED } ?: return null
+    val kit = kitForRental(snapshot.allKits(), rental) ?: return null
+    val observations = pairObservations(id, snapshot.observations(id))
+    val parts = kit.parts.map { part ->
+        val pairs = observations.filter { it.part_id == part.part_id }
+        PartNotes(part.part_id, pairs.mapNotNull { it.out?.confirmed?.note?.takeIf(String::isNotBlank) },
+            pairs.mapNotNull { it.back?.confirmed?.note?.takeIf(String::isNotBlank) })
+    }
+    return KitComparison(workspaceId, parts, observations.mapNotNull { it.back })
+}
+
+internal suspend fun Core.compareKit(id: String): String? {
+    val comparison = kitComparison(id) ?: return null
+    val prompt = comparison.prompt()
+    if (!askBeforeCloud(F4, prompt)) return null
+    if (kitComparison(id) != comparison) return null
+    if (online) {
+        when (val outcome = runKitComparison(comparison, prompt)) {
+            is HandlerResult.Done -> {
+                val result = outcome.result ?: return null
+                if (kitComparison(id) != comparison || !applyKitResult(id, comparison, result)) return null
+                return id
+            }
+            is HandlerResult.Fail -> return null
+            is HandlerResult.Retry -> if (outcome.failure.kind != FailureKind.OFFLINE) return null
+        }
+    }
+    return queue.enqueue(F4, payload = prompt.text, payloadRef = comparison.workspaceId, target = id, approved = true).id
+}
+
+private suspend fun Core.runKitJob(job: CloudJob): HandlerResult {
+    if (!job.approved) return HandlerResult.Fail("kit_compare_refused")
+    if (!cloudOpen() || !online) return HandlerResult.Retry(
+        com.midknightltd.hybridkit.core.KitFailure(FailureKind.OFFLINE, "Cloud closed"),
+    )
+    val id = job.target ?: return HandlerResult.Fail("kit_compare_refused")
+    val comparison = kitComparison(id) ?: return HandlerResult.Fail("kit_compare_refused")
+    val prompt = comparison.prompt()
+    if (job.payloadRef != comparison.workspaceId || job.payload != prompt.text || !safeCloudWords(prompt.text))
+        return HandlerResult.Fail("kit_compare_refused")
+    return runKitComparison(comparison, prompt)
+}
+
+private suspend fun Core.runKitComparison(comparison: KitComparison, prompt: KitPrompt): HandlerResult {
+    val result = router.text(F4, prompt, Side.CLOUD)
+    if (result is RunResult.Failed) return HandlerResult.Retry(result.failure)
+    val answer = decodeAnswer(F4, result) ?: return HandlerResult.Fail("kit_compare_refused")
+    val checked = checkF4(answer.data, comparison.parts, noComparisons)
+    telemetry.log("compare", mapOf("kind" to "kit", "side" to "cloud"))
+    return HandlerResult.Done(checked.toString())
+}
+
+internal fun Core.applyKitComparison(job: CloudJob): Boolean {
+    val id = job.target ?: return false
+    val result = job.result ?: return false
+    if (job.kind != F4 || job.status != JobStatus.DONE) return false
+    val comparison = kitComparison(id) ?: return false
+    if (job.payloadRef != comparison.workspaceId || job.payload != comparison.prompt().text) return false
+    return applyKitResult(id, comparison, result)
+}
+
+private fun Core.applyKitResult(id: String, comparison: KitComparison, result: String): Boolean {
+    val parts = (runCatching { StoreJson.parseToJsonElement(result) }.getOrNull() as? JsonObject)
+        ?.get("parts") as? JsonArray ?: return false
+    val suggestions = runCatching {
+        parts.flatMap { raw ->
+            val row = raw.jsonObject
+            val part = row.getValue("part_id").jsonPrimitive.content
+            row.compared(comparison.back.filter { it.part_id == part })
+        }
+    }.getOrNull() ?: return false
+    return addComparisonMarks(id, suggestions)
+}
+
+private data class DraftInputs(val facts: JsonObject, val slots: JsonObject)
+
+private fun Core.packetInputs(id: String): DraftInputs? {
+    val snapshot = workspace.value
+    val rental = snapshot.rentals().find { it.id == id } ?: return null
+    val kit = kitForRental(snapshot.allKits(), rental) ?: return null
+    val count = countReturn(kit, rental, snapshot.observations(id))
+    val facts = buildJsonObject {
+        put("counts", StoreJson.encodeToJsonElement(count.counts))
+        put("missing", StoreJson.encodeToJsonElement(count.missing))
+        put("marks", buildJsonArray {
+            snapshot.marks(id).forEach { mark -> add(buildJsonObject {
+                put("text", mark.text)
+                put("status", mark.status.name)
+            }) }
+        })
+    }
+    val slots = buildJsonObject {
+        put("SHOP", snapshot.shopSettings()?.shop_name ?: snapshot.record?.name.orEmpty())
+        put("DATE", (rental.back_at ?: rental.out_at).take(10))
+    }
+    return DraftInputs(facts, slots)
+}
+
+internal fun Core.builtinPacket(id: String): PacketSummary? =
+    packetInputs(id)?.let { checkF5(null, it.facts, it.slots) }
+
+internal suspend fun Core.writePacket(id: String, deviceOnly: Boolean = false): PacketSummary? {
+    val inputs = packetInputs(id) ?: return null
+    val prompt = domainPrompt(F5, mapOf("facts" to cloudBody("F5", inputs.facts).toString()))
+    val cloud = if (deviceOnly) null else approvedAnswer(F5, prompt)
+    val model = cloud ?: deviceAnswer(F5, prompt)
+    if (packetInputs(id) != inputs) return null
+    return checkF5(model?.data, inputs.facts, inputs.slots)
+}
 
 const val MODEL_TEST = "model_test"
 
