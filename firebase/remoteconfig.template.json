@@ -47,6 +47,27 @@
       "description": "Ordered models for heavy requests.",
       "valueType": "STRING"
     },
+    "android_model_option": {
+      "defaultValue": {
+        "value": "PREVIEW"
+      },
+      "description": "On device model category on Android: PREVIEW, PREVIEW_FAST or STABLE.",
+      "valueType": "STRING"
+    },
+    "marks_max": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "description": "Most marks a picture read or a typed note may propose.",
+      "valueType": "NUMBER"
+    },
+    "iphone_photo_cloud": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "iPhone picture read in the cloud after a yes on What goes up. False leaves only the typed path.",
+      "valueType": "BOOLEAN"
+    },
     "queue_min_gap_ms": {
       "defaultValue": {
         "value": "4000"
