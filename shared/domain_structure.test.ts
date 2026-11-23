@@ -45,6 +45,16 @@ describe('Return Witness records', () => {
     expect(valid('revision.schema.json', { ...r.revisions, by: 'model' }).ok).toBe(false);
   });
 
+  it('needs a whole count from 0 to 99, and 0 when the part is not there', () => {
+    const obs = r.observations as { confirmed: Record<string, unknown> };
+    const withC = (c: Record<string, unknown>) => ({ ...obs, confirmed: { ...obs.confirmed, ...c } });
+    expect(valid('observation.schema.json', withC({ present: true, count: 2 })).ok).toBe(true);
+    expect(valid('observation.schema.json', withC({ present: false, count: 2 })).ok).toBe(false);
+    expect(valid('observation.schema.json', withC({ count: 100 })).ok).toBe(false);
+    const { count: _c, ...noCount } = obs.confirmed;
+    expect(valid('observation.schema.json', { ...obs, confirmed: noCount }).ok).toBe(false);
+  });
+
   it('checks every kit part here, since the rules check only the part count', () => {
     const kit = r.kits as { parts: Record<string, unknown>[] };
     const part = kit.parts[1];

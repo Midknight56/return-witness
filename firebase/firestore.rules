@@ -96,8 +96,9 @@ service cloud.firestore {
         && recordId(d.id) && d.id == docId && d.rental_id == rentalId
         && d.phase in ['out', 'back'] && recordId(d.part_id) && d.view in ['front', 'back', 'label', 'other']
         && validProposed(d.proposed)
-        && d.confirmed is map && keysExact(d.confirmed, ['label_text','note','present'])
+        && d.confirmed is map && keysExact(d.confirmed, ['label_text','note','present','count'])
         && str(d.confirmed.label_text, 0, 120) && str(d.confirmed.note, 0, 500) && d.confirmed.present is bool
+        && intIn(d.confirmed.count, 0, 99) && (d.confirmed.present || d.confirmed.count == 0)
         && d.side in ['device', 'cloud', 'typed'] && strOrNull(d.model, 1, 80) && ts(d.at) && meta(d);
     }
     function validMark(d, docId, rentalId) {

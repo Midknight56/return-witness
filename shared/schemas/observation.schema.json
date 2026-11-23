@@ -75,7 +75,8 @@
       "required": [
         "label_text",
         "note",
-        "present"
+        "present",
+        "count"
       ],
       "properties": {
         "label_text": {
@@ -90,6 +91,26 @@
         },
         "present": {
           "type": "boolean"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99,
+          "description": "How many of the part the person counted (SPEC S06 count chips). 0 when present is false."
+        }
+      },
+      "if": {
+        "properties": {
+          "present": {
+            "const": false
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "count": {
+            "const": 0
+          }
         }
       }
     },

@@ -76,7 +76,8 @@
     "confirmed": {
       "label_text": "NL-0042",
       "note": "Scuff on the grip.",
-      "present": true
+      "present": true,
+      "count": 1
     },
     "side": "device",
     "model": "on-device",

@@ -198,6 +198,18 @@ describe('refused', () => {
     await assertFails(setDoc(doc(db, `${ws}/kits/kit-big-v1`), { ...R.kits, id: 'kit-big-v1', kit_id: 'kit-big', parts: [] }));
   });
 
+  it('R12b: a confirmed count is a whole number from 0 to 99, and 0 when the part is not there', async () => {
+    await seed('kits', 'rentals');
+    const db = as('alice');
+    const c = R.observations.confirmed as Rec;
+    for (const bad of [{ count: 100 }, { count: -1 }, { count: 1.5 }, { present: false, count: 2 }]) {
+      await assertFails(setDoc(doc(db, P.observations), { ...R.observations, confirmed: { ...c, ...bad } }));
+    }
+    const { count: _c, ...noCount } = c;
+    await assertFails(setDoc(doc(db, P.observations), { ...R.observations, confirmed: noCount }));
+    await assertSucceeds(setDoc(doc(db, P.observations), { ...R.observations, confirmed: { ...c, count: 2 } }));
+  });
+
   it('R12: a proposal with 4 marks, or a label over its limit, is refused', async () => {
     await seed('rentals');
     const db = as('alice');
