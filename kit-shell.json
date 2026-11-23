@@ -1,5 +1,5 @@
 {
-  "kit_commit": "0cd65b1da1be4ae2c3a525071270861e5bb55123",
+  "kit_commit": "14d4cea9c648c2f4941f9c9d6ee444a9a0eb2142",
   "name": "Return Witness",
   "short": "Return Witness",
   "slug": "return-witness",
@@ -7,5 +7,7 @@
   "class": "ReturnWitness",
   "project": "return-witness",
   "ios": true,
-  "resolved": {}
+  "resolved": {
+    "android/app/src/main/java/com/midknightltd/returnwitness/data/Core.kt": "14d4cea9c648c2f4941f9c9d6ee444a9a0eb2142"
+  }
 }
