@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "revision.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "rental_id",
+    "target",
+    "field",
+    "old",
+    "new",
+    "by",
+    "at"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "domain_enums.json#/$defs/record_id"
+    },
+    "rental_id": {
+      "$ref": "domain_enums.json#/$defs/record_id"
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "field": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "old": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 500
+    },
+    "new": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 500
+    },
+    "by": {
+      "const": "staff"
+    },
+    "at": {
+      "$ref": "domain_enums.json#/$defs/stamp"
+    }
+  }
+}

@@ -40,6 +40,79 @@ service cloud.firestore {
       return d.id == old.id && d.schema_version == old.schema_version && d.created_at == old.created_at
         && d.kind == old.kind && d.device_id == old.device_id && d.payload_ref == old.payload_ref;
     }
+    function recordId(v) { return v is string && v.matches('^[A-Za-z0-9_-]{1,64}$'); }
+    function meta(d) { return ts(d.created_at) && ts(d.updated_at) && intIn(d.revision, 1, 1000000); }
+    function recStepped(d, old) {
+      return d.id == old.id && d.created_at == old.created_at && d.revision == old.revision + 1;
+    }
+    function strOrNull(v, min, max) { return v == null || str(v, min, max); }
+    function markKind(v) { return v in ['scratch', 'dent', 'crack', 'missing_piece', 'dirt', 'other']; }
+    function validSettings(d, docId) {
+      return keysExact(d, ['id','shop_name','created_at','updated_at','revision'])
+        && docId == 'shop' && d.id == 'shop' && str(d.shop_name, 1, 60) && meta(d);
+    }
+    function validParts(ps) {
+      // Only the list size is checked here. Each part's fields are checked by shared/schemas/kit.schema.json on the
+      // device: a rules check per part passed 1,000 counted expressions at 5 parts ("Unable to evaluate the expression
+      // as the maximum of 1000 expressions to evaluate has been reached."). A kit holds only its owner's own data.
+      return ps is list && ps.size() >= 1 && ps.size() <= 60;
+    }
+    function validKitFields(d, docId) {
+      // One document per kit version, id <kit_id>-v<version>, so an open rental's version never changes.
+      return keysExact(d, ['id','kit_id','name','version','parts','created_at','updated_at','revision'])
+        && recordId(d.id) && d.id == docId && recordId(d.kit_id) && intIn(d.version, 1, 10000)
+        && d.id == d.kit_id + '-v' + string(d.version) && str(d.name, 1, 60) && meta(d);
+    }
+    function validRental(d, docId) {
+      // counts is code output and stays null in the cloud. Names, contacts and signature drawings are device only.
+      return keysExact(d, ['id','kit_id','kit_version','out_at','due_at','back_at','state','signed','close_reason',
+                           'counts','created_at','updated_at','revision'])
+        && recordId(d.id) && d.id == docId && recordId(d.kit_id) && intIn(d.kit_version, 1, 10000)
+        && ts(d.out_at) && ts(d.due_at) && tsOrNull(d.back_at) && d.state in ['out', 'back', 'closed']
+        && d.signed is map && keysExact(d.signed, ['out_staff','out_renter','back_staff','back_renter'])
+        && tsOrNull(d.signed.out_staff) && tsOrNull(d.signed.out_renter)
+        && tsOrNull(d.signed.back_staff) && tsOrNull(d.signed.back_renter)
+        && strOrNull(d.close_reason, 1, 200) && d.counts == null && meta(d)
+        && (d.state != 'closed' || d.close_reason != null
+            || (d.signed.out_staff != null && d.signed.out_renter != null
+                && d.signed.back_staff != null && d.signed.back_renter != null));
+    }
+    function validProposedMark(m) {
+      return m is map && keysExact(m, ['text','kind']) && str(m.text, 0, 120) && markKind(m.kind);
+    }
+    function validProposed(x) {
+      return x == null || (x is map && keysExact(x, ['object','label_text','marks'])
+        && str(x.object, 0, 60) && str(x.label_text, 0, 120) && validProposedMarks(x.marks));
+    }
+    function validProposedMarks(ms) {
+      return ms is list && ms.size() <= 3
+        && (ms.size() <= 0 || validProposedMark(ms[0]))
+        && (ms.size() <= 1 || validProposedMark(ms[1]))
+        && (ms.size() <= 2 || validProposedMark(ms[2]));
+    }
+    function validObservation(d, docId, rentalId) {
+      return keysExact(d, ['id','rental_id','phase','part_id','view','proposed','confirmed','side','model','at',
+                           'created_at','updated_at','revision'])
+        && recordId(d.id) && d.id == docId && d.rental_id == rentalId
+        && d.phase in ['out', 'back'] && recordId(d.part_id) && d.view in ['front', 'back', 'label', 'other']
+        && validProposed(d.proposed)
+        && d.confirmed is map && keysExact(d.confirmed, ['label_text','note','present'])
+        && str(d.confirmed.label_text, 0, 120) && str(d.confirmed.note, 0, 500) && d.confirmed.present is bool
+        && d.side in ['device', 'cloud', 'typed'] && strOrNull(d.model, 1, 80) && ts(d.at) && meta(d);
+    }
+    function validMark(d, docId, rentalId) {
+      return keysExact(d, ['id','rental_id','part_id','text','kind','first_seen','status','quote_from',
+                           'created_at','updated_at','revision'])
+        && recordId(d.id) && d.id == docId && d.rental_id == rentalId && recordId(d.part_id)
+        && str(d.text, 1, 120) && markKind(d.kind) && d.first_seen in ['out', 'back']
+        && d.status in ['known', 'new', 'unsure'] && recordId(d.quote_from) && meta(d);
+    }
+    function validRevision(d, docId, rentalId) {
+      return keysExact(d, ['id','rental_id','target','field','old','new','by','at'])
+        && recordId(d.id) && d.id == docId && d.rental_id == rentalId
+        && str(d.target, 1, 80) && str(d.field, 1, 60) && str(d.old, 0, 500) && str(d['new'], 0, 500)
+        && d.by == 'staff' && ts(d.at);
+    }
     function workspacePath(uid, wsId) {
       return /databases/$(database)/documents/users/$(uid)/workspaces/$(wsId);
     }
@@ -60,6 +133,48 @@ service cloud.firestore {
       allow update: if writer(uid) && validWorkspace(request.resource.data)
         && stepped(request.resource.data, resource.data);
 
+      match /settings/{docId} {
+        allow read, delete: if owner(uid);
+        allow create: if writer(uid) && validSettings(request.resource.data, docId);
+        allow update: if writer(uid) && validSettings(request.resource.data, docId)
+          && recStepped(request.resource.data, resource.data);
+      }
+      match /kits/{docId} {
+        allow read, delete: if owner(uid);
+        allow create: if writer(uid) && validKitFields(request.resource.data, docId)
+          && validParts(request.resource.data.parts);
+        // The parts were checked at create and may not change, so an update compares them with the stored list.
+        allow update: if writer(uid) && validKitFields(request.resource.data, docId)
+          && recStepped(request.resource.data, resource.data)
+          && request.resource.data.version == resource.data.version
+          && request.resource.data.parts == resource.data.parts;
+      }
+      match /rentals/{rentalId} {
+        allow read, delete: if owner(uid);
+        allow create: if writer(uid) && validRental(request.resource.data, rentalId);
+        allow update: if writer(uid) && validRental(request.resource.data, rentalId)
+          && recStepped(request.resource.data, resource.data)
+          && request.resource.data.kit_id == resource.data.kit_id
+          && request.resource.data.kit_version == resource.data.kit_version;
+
+        match /observations/{docId} {
+          allow read, delete: if owner(uid);
+          allow create: if writer(uid) && validObservation(request.resource.data, docId, rentalId);
+          allow update: if writer(uid) && validObservation(request.resource.data, docId, rentalId)
+            && recStepped(request.resource.data, resource.data);
+        }
+        match /marks/{docId} {
+          allow read, delete: if owner(uid);
+          allow create: if writer(uid) && validMark(request.resource.data, docId, rentalId);
+          allow update: if writer(uid) && validMark(request.resource.data, docId, rentalId)
+            && recStepped(request.resource.data, resource.data);
+        }
+        match /revisions/{docId} {
+          // Append only: a revision is never changed after it is written.
+          allow read, delete: if owner(uid);
+          allow create: if writer(uid) && validRevision(request.resource.data, docId, rentalId);
+        }
+      }
       match /jobs/{jobId} {
         allow read, delete: if owner(uid);
         allow create: if writer(uid) && validJob(request.resource.data) && request.resource.data.id == jobId

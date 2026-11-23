@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kit.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "kit_id",
+    "name",
+    "version",
+    "parts",
+    "created_at",
+    "updated_at",
+    "revision"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "domain_enums.json#/$defs/record_id"
+    },
+    "kit_id": {
+      "$ref": "domain_enums.json#/$defs/record_id"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "parts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 60,
+      "items": {
+        "$ref": "domain_enums.json#/$defs/part"
+      }
+    },
+    "created_at": {
+      "$ref": "domain_enums.json#/$defs/stamp"
+    },
+    "updated_at": {
+      "$ref": "domain_enums.json#/$defs/stamp"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    }
+  }
+}

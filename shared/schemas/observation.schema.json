@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "observation.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "rental_id",
+    "phase",
+    "part_id",
+    "view",
+    "proposed",
+    "confirmed",
+    "side",
+    "model",
+    "at",
+    "created_at",
+    "updated_at",
+    "revision"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "domain_enums.json#/$defs/record_id"
+    },
+    "rental_id": {
+      "$ref": "domain_enums.json#/$defs/record_id"
+    },
+    "phase": {
+      "$ref": "domain_enums.json#/$defs/phase"
+    },
+    "part_id": {
+      "$ref": "domain_enums.json#/$defs/record_id"
+    },
+    "view": {
+      "$ref": "domain_enums.json#/$defs/view"
+    },
+    "proposed": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "object",
+            "label_text",
+            "marks"
+          ],
+          "properties": {
+            "object": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 60
+            },
+            "label_text": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 120
+            },
+            "marks": {
+              "type": "array",
+              "maxItems": 3,
+              "items": {
+                "$ref": "domain_enums.json#/$defs/proposed_mark"
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "confirmed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label_text",
+        "note",
+        "present"
+      ],
+      "properties": {
+        "label_text": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "present": {
+          "type": "boolean"
+        }
+      }
+    },
+    "side": {
+      "$ref": "domain_enums.json#/$defs/side"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "at": {
+      "$ref": "domain_enums.json#/$defs/stamp"
+    },
+    "created_at": {
+      "$ref": "domain_enums.json#/$defs/stamp"
+    },
+    "updated_at": {
+      "$ref": "domain_enums.json#/$defs/stamp"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    },
+    "photo_local_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Device only. Exclude from sync and cloud bodies."
+    },
+    "image": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Device only. Exclude from sync and cloud bodies."
+    },
+    "picture": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Device only. Exclude from sync and cloud bodies."
+    }
+  }
+}

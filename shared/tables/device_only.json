@@ -1,1 +1,12 @@
-[]
+[
+  "photo_local_id",
+  "image",
+  "picture",
+  "signature",
+  "signature_out_staff",
+  "signature_out_renter",
+  "signature_back_staff",
+  "signature_back_renter",
+  "renter_name",
+  "renter_contact"
+]

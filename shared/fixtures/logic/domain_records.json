@@ -1,0 +1,111 @@
+{
+  "settings": {
+    "id": "shop",
+    "shop_name": "North Lens Rentals",
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-20T15:00:00.000Z",
+    "revision": 1
+  },
+  "kits": {
+    "id": "kit-a7-v1",
+    "kit_id": "kit-a7",
+    "name": "Mirrorless body kit",
+    "version": 1,
+    "parts": [
+      {
+        "part_id": "body",
+        "label": "Camera body",
+        "qty": 1,
+        "asset_tag": "NL-0042",
+        "views": [
+          "front",
+          "back",
+          "label"
+        ]
+      },
+      {
+        "part_id": "charger",
+        "label": "Battery charger",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      }
+    ],
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-20T15:00:00.000Z",
+    "revision": 1
+  },
+  "rentals": {
+    "id": "rent-1",
+    "kit_id": "kit-a7",
+    "kit_version": 1,
+    "out_at": "2026-11-20T15:00:00.000Z",
+    "due_at": "2026-11-22T16:30:00.000Z",
+    "back_at": null,
+    "state": "out",
+    "signed": {
+      "out_staff": "2026-11-20T15:00:00.000Z",
+      "out_renter": "2026-11-20T15:00:00.000Z",
+      "back_staff": null,
+      "back_renter": null
+    },
+    "close_reason": null,
+    "counts": null,
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-20T15:00:00.000Z",
+    "revision": 1
+  },
+  "observations": {
+    "id": "obs-1",
+    "rental_id": "rent-1",
+    "phase": "out",
+    "part_id": "body",
+    "view": "front",
+    "proposed": {
+      "object": "camera body",
+      "label_text": "NL-0042",
+      "marks": [
+        {
+          "text": "small scuff on the grip",
+          "kind": "scratch"
+        }
+      ]
+    },
+    "confirmed": {
+      "label_text": "NL-0042",
+      "note": "Scuff on the grip.",
+      "present": true
+    },
+    "side": "device",
+    "model": "on-device",
+    "at": "2026-11-20T15:00:00.000Z",
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-20T15:00:00.000Z",
+    "revision": 1
+  },
+  "marks": {
+    "id": "mark-1",
+    "rental_id": "rent-1",
+    "part_id": "body",
+    "text": "Scuff on the grip",
+    "kind": "scratch",
+    "first_seen": "out",
+    "status": "known",
+    "quote_from": "obs-1",
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-20T15:00:00.000Z",
+    "revision": 1
+  },
+  "revisions": {
+    "id": "rev-1",
+    "rental_id": "rent-1",
+    "target": "obs-1",
+    "field": "confirmed.note",
+    "old": "Scuff.",
+    "new": "Scuff on the grip.",
+    "by": "staff",
+    "at": "2026-11-20T15:00:00.000Z"
+  }
+}

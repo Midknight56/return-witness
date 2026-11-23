@@ -1,1 +1,32 @@
-{}
+{
+  "settings": {
+    "schema": "settings.schema.json"
+  },
+  "kits": {
+    "schema": "kit.schema.json"
+  },
+  "rentals": {
+    "schema": "rental.schema.json",
+    "derived": [
+      "counts"
+    ]
+  },
+  "observations": {
+    "schema": "observation.schema.json",
+    "parent": [
+      "rentals"
+    ]
+  },
+  "marks": {
+    "schema": "mark.schema.json",
+    "parent": [
+      "rentals"
+    ]
+  },
+  "revisions": {
+    "schema": "revision.schema.json",
+    "parent": [
+      "rentals"
+    ]
+  }
+}

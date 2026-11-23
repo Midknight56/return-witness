@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "settings.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "shop_name",
+    "created_at",
+    "updated_at",
+    "revision"
+  ],
+  "properties": {
+    "id": {
+      "const": "shop"
+    },
+    "shop_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "created_at": {
+      "$ref": "domain_enums.json#/$defs/stamp"
+    },
+    "updated_at": {
+      "$ref": "domain_enums.json#/$defs/stamp"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    }
+  }
+}
