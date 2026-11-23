@@ -1,0 +1,208 @@
+{
+  "kit": {
+    "id": "kit-r30-v1",
+    "kit_id": "kit-r30",
+    "name": "Small fixture kit",
+    "version": 1,
+    "parts": [
+      {
+        "part_id": "frame",
+        "label": "Desk frame",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      },
+      {
+        "part_id": "mount",
+        "label": "Frame mount",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      },
+      {
+        "part_id": "pin",
+        "label": "Catch pin",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      }
+    ],
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-20T15:00:00.000Z",
+    "revision": 1
+  },
+  "rental": {
+    "id": "rent-r30",
+    "kit_id": "kit-r30",
+    "kit_version": 1,
+    "out_at": "2026-11-20T15:00:00.000Z",
+    "due_at": "2026-11-22T16:30:00.000Z",
+    "back_at": "2026-11-22T16:30:00.000Z",
+    "state": "back",
+    "signed": {
+      "out_staff": "2026-11-20T15:00:00.000Z",
+      "out_renter": "2026-11-20T15:00:00.000Z",
+      "back_staff": null,
+      "back_renter": null
+    },
+    "close_reason": null,
+    "counts": null,
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-22T16:30:00.000Z",
+    "revision": 1
+  },
+  "observations": [
+    {
+      "id": "r30-frame-out-front",
+      "rental_id": "rent-r30",
+      "phase": "out",
+      "part_id": "frame",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r30-frame-back-front",
+      "rental_id": "rent-r30",
+      "phase": "back",
+      "part_id": "frame",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "Dirt near the frame edge",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r30-mount-out-front",
+      "rental_id": "rent-r30",
+      "phase": "out",
+      "part_id": "mount",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r30-mount-back-front",
+      "rental_id": "rent-r30",
+      "phase": "back",
+      "part_id": "mount",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r30-pin-out-front",
+      "rental_id": "rent-r30",
+      "phase": "out",
+      "part_id": "pin",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r30-pin-back-front",
+      "rental_id": "rent-r30",
+      "phase": "back",
+      "part_id": "pin",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    }
+  ],
+  "marks": [
+    {
+      "id": "r30-mark",
+      "rental_id": "rent-r30",
+      "part_id": "frame",
+      "text": "Dirt near the frame edge",
+      "kind": "dirt",
+      "first_seen": "back",
+      "status": "unsure",
+      "quote_from": "r30-frame-back-front",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    }
+  ],
+  "expected": {
+    "counts": {
+      "expected": 3,
+      "out": 3,
+      "back": 3
+    },
+    "missing": [],
+    "unsure_mark_ids": [
+      "r30-mark"
+    ]
+  }
+}

@@ -1,0 +1,198 @@
+{
+  "kit": {
+    "id": "kit-r13-v1",
+    "kit_id": "kit-r13",
+    "name": "Screen shade kit",
+    "version": 1,
+    "parts": [
+      {
+        "part_id": "screen",
+        "label": "View screen",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      },
+      {
+        "part_id": "shade",
+        "label": "Fold shade",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      },
+      {
+        "part_id": "latch",
+        "label": "Side latch",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      }
+    ],
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-20T15:00:00.000Z",
+    "revision": 1
+  },
+  "rental": {
+    "id": "rent-r13",
+    "kit_id": "kit-r13",
+    "kit_version": 1,
+    "out_at": "2026-11-20T15:00:00.000Z",
+    "due_at": "2026-11-22T16:30:00.000Z",
+    "back_at": "2026-11-22T16:30:00.000Z",
+    "state": "back",
+    "signed": {
+      "out_staff": "2026-11-20T15:00:00.000Z",
+      "out_renter": "2026-11-20T15:00:00.000Z",
+      "back_staff": null,
+      "back_renter": null
+    },
+    "close_reason": null,
+    "counts": null,
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-22T16:30:00.000Z",
+    "revision": 1
+  },
+  "observations": [
+    {
+      "id": "r13-screen-out-front",
+      "rental_id": "rent-r13",
+      "phase": "out",
+      "part_id": "screen",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r13-screen-back-front",
+      "rental_id": "rent-r13",
+      "phase": "back",
+      "part_id": "screen",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r13-shade-out-front",
+      "rental_id": "rent-r13",
+      "phase": "out",
+      "part_id": "shade",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r13-shade-back-front",
+      "rental_id": "rent-r13",
+      "phase": "back",
+      "part_id": "shade",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r13-latch-out-front",
+      "rental_id": "rent-r13",
+      "phase": "out",
+      "part_id": "latch",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r13-latch-back-front",
+      "rental_id": "rent-r13",
+      "phase": "back",
+      "part_id": "latch",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "Slot empty.",
+        "present": false,
+        "count": 0
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    }
+  ],
+  "marks": [],
+  "expected": {
+    "counts": {
+      "expected": 3,
+      "out": 3,
+      "back": 2
+    },
+    "missing": [
+      {
+        "part_id": "latch",
+        "label": "Side latch",
+        "missing": 1
+      }
+    ],
+    "unsure_mark_ids": []
+  }
+}

@@ -1,0 +1,208 @@
+{
+  "kit": {
+    "id": "kit-r25-v1",
+    "kit_id": "kit-r25",
+    "name": "Hand grip kit",
+    "version": 1,
+    "parts": [
+      {
+        "part_id": "grip",
+        "label": "Side grip",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      },
+      {
+        "part_id": "bolt",
+        "label": "Thumb bolt",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      },
+      {
+        "part_id": "strap",
+        "label": "Wrist strap",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      }
+    ],
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-20T15:00:00.000Z",
+    "revision": 1
+  },
+  "rental": {
+    "id": "rent-r25",
+    "kit_id": "kit-r25",
+    "kit_version": 1,
+    "out_at": "2026-11-20T15:00:00.000Z",
+    "due_at": "2026-11-22T16:30:00.000Z",
+    "back_at": "2026-11-22T16:30:00.000Z",
+    "state": "back",
+    "signed": {
+      "out_staff": "2026-11-20T15:00:00.000Z",
+      "out_renter": "2026-11-20T15:00:00.000Z",
+      "back_staff": null,
+      "back_renter": null
+    },
+    "close_reason": null,
+    "counts": null,
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-22T16:30:00.000Z",
+    "revision": 1
+  },
+  "observations": [
+    {
+      "id": "r25-grip-out-front",
+      "rental_id": "rent-r25",
+      "phase": "out",
+      "part_id": "grip",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r25-grip-back-front",
+      "rental_id": "rent-r25",
+      "phase": "back",
+      "part_id": "grip",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "Small nick at the strap slot",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r25-bolt-out-front",
+      "rental_id": "rent-r25",
+      "phase": "out",
+      "part_id": "bolt",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r25-bolt-back-front",
+      "rental_id": "rent-r25",
+      "phase": "back",
+      "part_id": "bolt",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r25-strap-out-front",
+      "rental_id": "rent-r25",
+      "phase": "out",
+      "part_id": "strap",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r25-strap-back-front",
+      "rental_id": "rent-r25",
+      "phase": "back",
+      "part_id": "strap",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    }
+  ],
+  "marks": [
+    {
+      "id": "r25-mark",
+      "rental_id": "rent-r25",
+      "part_id": "grip",
+      "text": "Small nick at the strap slot",
+      "kind": "scratch",
+      "first_seen": "back",
+      "status": "unsure",
+      "quote_from": "r25-grip-back-front",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    }
+  ],
+  "expected": {
+    "counts": {
+      "expected": 3,
+      "out": 3,
+      "back": 3
+    },
+    "missing": [],
+    "unsure_mark_ids": [
+      "r25-mark"
+    ]
+  }
+}

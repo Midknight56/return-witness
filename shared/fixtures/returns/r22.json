@@ -1,0 +1,192 @@
+{
+  "kit": {
+    "id": "kit-r22-v1",
+    "kit_id": "kit-r22",
+    "name": "Cable wrap kit",
+    "version": 1,
+    "parts": [
+      {
+        "part_id": "wrap",
+        "label": "Lead wrap",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      },
+      {
+        "part_id": "ties",
+        "label": "Grip ties",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      },
+      {
+        "part_id": "tag",
+        "label": "Loop tag",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      }
+    ],
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-20T15:00:00.000Z",
+    "revision": 1
+  },
+  "rental": {
+    "id": "rent-r22",
+    "kit_id": "kit-r22",
+    "kit_version": 1,
+    "out_at": "2026-11-20T15:00:00.000Z",
+    "due_at": "2026-11-22T16:30:00.000Z",
+    "back_at": "2026-11-22T16:30:00.000Z",
+    "state": "back",
+    "signed": {
+      "out_staff": "2026-11-20T15:00:00.000Z",
+      "out_renter": "2026-11-20T15:00:00.000Z",
+      "back_staff": null,
+      "back_renter": null
+    },
+    "close_reason": null,
+    "counts": null,
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-22T16:30:00.000Z",
+    "revision": 1
+  },
+  "observations": [
+    {
+      "id": "r22-wrap-out-front",
+      "rental_id": "rent-r22",
+      "phase": "out",
+      "part_id": "wrap",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r22-wrap-back-front",
+      "rental_id": "rent-r22",
+      "phase": "back",
+      "part_id": "wrap",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r22-ties-out-front",
+      "rental_id": "rent-r22",
+      "phase": "out",
+      "part_id": "ties",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r22-ties-back-front",
+      "rental_id": "rent-r22",
+      "phase": "back",
+      "part_id": "ties",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r22-tag-out-front",
+      "rental_id": "rent-r22",
+      "phase": "out",
+      "part_id": "tag",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r22-tag-back-front",
+      "rental_id": "rent-r22",
+      "phase": "back",
+      "part_id": "tag",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    }
+  ],
+  "marks": [],
+  "expected": {
+    "counts": {
+      "expected": 3,
+      "out": 3,
+      "back": 3
+    },
+    "missing": [],
+    "unsure_mark_ids": []
+  }
+}

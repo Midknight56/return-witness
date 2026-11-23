@@ -1,0 +1,32 @@
+{
+  "note": {
+    "id": "rev-2",
+    "rental_id": "rent-1",
+    "target": "obs-1",
+    "field": "confirmed.note",
+    "old": "Scuff on the grip.",
+    "new": "Scuff near the grip edge.",
+    "by": "staff",
+    "at": "2026-11-22T16:30:00.000Z"
+  },
+  "count": {
+    "id": "rev-4",
+    "rental_id": "rent-1",
+    "target": "obs-1",
+    "field": "confirmed.count",
+    "old": "1",
+    "new": "0",
+    "by": "staff",
+    "at": "2026-11-22T16:30:00.000Z"
+  },
+  "present": {
+    "id": "rev-3",
+    "rental_id": "rent-1",
+    "target": "obs-1",
+    "field": "confirmed.present",
+    "old": "true",
+    "new": "false",
+    "by": "staff",
+    "at": "2026-11-22T16:30:00.000Z"
+  }
+}

@@ -1,0 +1,163 @@
+{
+  "kit": {
+    "id": "kit-r21-v1",
+    "kit_id": "kit-r21",
+    "name": "Pocket timer kit",
+    "version": 1,
+    "parts": [
+      {
+        "part_id": "timer",
+        "label": "Shot timer",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      },
+      {
+        "part_id": "cord",
+        "label": "Wrist cord",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      }
+    ],
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-20T15:00:00.000Z",
+    "revision": 1
+  },
+  "rental": {
+    "id": "rent-r21",
+    "kit_id": "kit-r21",
+    "kit_version": 1,
+    "out_at": "2026-11-20T15:00:00.000Z",
+    "due_at": "2026-11-22T16:30:00.000Z",
+    "back_at": "2026-11-22T16:30:00.000Z",
+    "state": "back",
+    "signed": {
+      "out_staff": "2026-11-20T15:00:00.000Z",
+      "out_renter": "2026-11-20T15:00:00.000Z",
+      "back_staff": null,
+      "back_renter": null
+    },
+    "close_reason": null,
+    "counts": null,
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-22T16:30:00.000Z",
+    "revision": 1
+  },
+  "observations": [
+    {
+      "id": "r21-timer-out-front",
+      "rental_id": "rent-r21",
+      "phase": "out",
+      "part_id": "timer",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r21-timer-back-front",
+      "rental_id": "rent-r21",
+      "phase": "back",
+      "part_id": "timer",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r21-cord-back-front-earlier",
+      "rental_id": "rent-r21",
+      "phase": "back",
+      "part_id": "cord",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "Slot empty.",
+        "present": false,
+        "count": 0
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:15:00.000Z",
+      "created_at": "2026-11-22T16:15:00.000Z",
+      "updated_at": "2026-11-22T16:15:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r21-cord-out-front",
+      "rental_id": "rent-r21",
+      "phase": "out",
+      "part_id": "cord",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r21-cord-back-front",
+      "rental_id": "rent-r21",
+      "phase": "back",
+      "part_id": "cord",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    }
+  ],
+  "marks": [],
+  "expected": {
+    "counts": {
+      "expected": 2,
+      "out": 2,
+      "back": 2
+    },
+    "missing": [],
+    "unsure_mark_ids": []
+  }
+}

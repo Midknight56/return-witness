@@ -1,0 +1,49 @@
+{
+  "multiple_views": {
+    "counts": {
+      "expected": 2,
+      "out": 1,
+      "back": 1
+    },
+    "missing": [
+      {
+        "part_id": "charger",
+        "label": "Battery charger",
+        "missing": 1
+      }
+    ]
+  },
+  "extra_return": {
+    "counts": {
+      "expected": 2,
+      "out": 1,
+      "back": 2
+    },
+    "missing": [
+      {
+        "part_id": "charger",
+        "label": "Battery charger",
+        "missing": 1
+      }
+    ]
+  },
+  "corrected_return": {
+    "counts": {
+      "expected": 2,
+      "out": 1,
+      "back": 0
+    },
+    "missing": [
+      {
+        "part_id": "body",
+        "label": "Camera body",
+        "missing": 1
+      },
+      {
+        "part_id": "charger",
+        "label": "Battery charger",
+        "missing": 1
+      }
+    ]
+  }
+}

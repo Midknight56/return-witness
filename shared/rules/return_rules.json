@@ -1,0 +1,70 @@
+{
+  "marks_max": {
+    "value": 3,
+    "source": "observation.schema.json properties.proposed.anyOf[0].properties.marks: \"maxItems\": 3"
+  },
+  "part_count_min": {
+    "value": 1,
+    "source": "kit.schema.json properties.parts: \"minItems\": 1"
+  },
+  "part_count_max": {
+    "value": 60,
+    "source": "kit.schema.json properties.parts: \"maxItems\": 60"
+  },
+  "part_qty_min": {
+    "value": 0,
+    "source": "domain_enums.json $defs.part.properties.qty: \"minimum\": 0"
+  },
+  "part_qty_max": {
+    "value": 99,
+    "source": "domain_enums.json $defs.part.properties.qty: \"maximum\": 99"
+  },
+  "close_reason_min": {
+    "value": 1,
+    "source": "rental.schema.json properties.close_reason.anyOf[0]: \"minLength\": 1"
+  },
+  "close_reason_max": {
+    "value": 200,
+    "source": "rental.schema.json properties.close_reason.anyOf[0]: \"maxLength\": 200"
+  },
+  "kit_name_min": {
+    "value": 1,
+    "source": "kit.schema.json properties.name: \"minLength\": 1"
+  },
+  "kit_name_max": {
+    "value": 60,
+    "source": "kit.schema.json properties.name: \"maxLength\": 60"
+  },
+  "kit_version_max": {
+    "value": 10000,
+    "source": "kit.schema.json properties.version: \"maximum\": 10000"
+  },
+  "kit_revision_min": {
+    "value": 1,
+    "source": "kit.schema.json properties.revision: \"minimum\": 1"
+  },
+  "kit_revision_max": {
+    "value": 1000000,
+    "source": "kit.schema.json properties.revision: \"maximum\": 1000000"
+  },
+  "observation_revision_max": {
+    "value": 1000000,
+    "source": "observation.schema.json properties.revision: \"maximum\": 1000000"
+  },
+  "confirmed_label_max": {
+    "value": 120,
+    "source": "observation.schema.json properties.confirmed.properties.label_text: \"maxLength\": 120"
+  },
+  "confirmed_note_max": {
+    "value": 500,
+    "source": "observation.schema.json properties.confirmed.properties.note: \"maxLength\": 500"
+  },
+  "confirmed_count_min": {
+    "value": 0,
+    "source": "observation.schema.json properties.confirmed.properties.count: \"minimum\": 0"
+  },
+  "confirmed_count_max": {
+    "value": 99,
+    "source": "observation.schema.json properties.confirmed.properties.count: \"maximum\": 99"
+  }
+}

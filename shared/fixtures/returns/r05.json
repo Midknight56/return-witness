@@ -1,0 +1,235 @@
+{
+  "kit": {
+    "id": "kit-r05-v1",
+    "kit_id": "kit-r05",
+    "name": "Handheld sound kit",
+    "version": 1,
+    "parts": [
+      {
+        "part_id": "recorder",
+        "label": "Sound recorder",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      },
+      {
+        "part_id": "guard",
+        "label": "Wind guard",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front"
+        ]
+      },
+      {
+        "part_id": "lead",
+        "label": "Short lead",
+        "qty": 1,
+        "asset_tag": null,
+        "views": [
+          "front",
+          "label"
+        ]
+      }
+    ],
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-20T15:00:00.000Z",
+    "revision": 1
+  },
+  "rental": {
+    "id": "rent-r05",
+    "kit_id": "kit-r05",
+    "kit_version": 1,
+    "out_at": "2026-11-20T15:00:00.000Z",
+    "due_at": "2026-11-22T16:30:00.000Z",
+    "back_at": "2026-11-22T16:30:00.000Z",
+    "state": "back",
+    "signed": {
+      "out_staff": "2026-11-20T15:00:00.000Z",
+      "out_renter": "2026-11-20T15:00:00.000Z",
+      "back_staff": null,
+      "back_renter": null
+    },
+    "close_reason": null,
+    "counts": null,
+    "created_at": "2026-11-20T15:00:00.000Z",
+    "updated_at": "2026-11-22T16:30:00.000Z",
+    "revision": 1
+  },
+  "observations": [
+    {
+      "id": "r05-recorder-out-front",
+      "rental_id": "rent-r05",
+      "phase": "out",
+      "part_id": "recorder",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r05-recorder-back-front",
+      "rental_id": "rent-r05",
+      "phase": "back",
+      "part_id": "recorder",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "Fine scratch beside the dial",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r05-guard-out-front",
+      "rental_id": "rent-r05",
+      "phase": "out",
+      "part_id": "guard",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r05-guard-back-front",
+      "rental_id": "rent-r05",
+      "phase": "back",
+      "part_id": "guard",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r05-lead-out-front",
+      "rental_id": "rent-r05",
+      "phase": "out",
+      "part_id": "lead",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-20T15:00:00.000Z",
+      "created_at": "2026-11-20T15:00:00.000Z",
+      "updated_at": "2026-11-20T15:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r05-lead-back-front",
+      "rental_id": "rent-r05",
+      "phase": "back",
+      "part_id": "lead",
+      "view": "front",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "Slot empty.",
+        "present": false,
+        "count": 0
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:30:00.000Z",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "r05-lead-back-label-earlier",
+      "rental_id": "rent-r05",
+      "phase": "back",
+      "part_id": "lead",
+      "view": "label",
+      "proposed": null,
+      "confirmed": {
+        "label_text": "",
+        "note": "",
+        "present": true,
+        "count": 1
+      },
+      "side": "typed",
+      "model": null,
+      "at": "2026-11-22T16:15:00.000Z",
+      "created_at": "2026-11-22T16:15:00.000Z",
+      "updated_at": "2026-11-22T16:15:00.000Z",
+      "revision": 1
+    }
+  ],
+  "marks": [
+    {
+      "id": "r05-mark",
+      "rental_id": "rent-r05",
+      "part_id": "recorder",
+      "text": "Fine scratch beside the dial",
+      "kind": "scratch",
+      "first_seen": "back",
+      "status": "unsure",
+      "quote_from": "r05-recorder-back-front",
+      "created_at": "2026-11-22T16:30:00.000Z",
+      "updated_at": "2026-11-22T16:30:00.000Z",
+      "revision": 1
+    }
+  ],
+  "expected": {
+    "counts": {
+      "expected": 3,
+      "out": 3,
+      "back": 2
+    },
+    "missing": [
+      {
+        "part_id": "lead",
+        "label": "Short lead",
+        "missing": 1
+      }
+    ],
+    "unsure_mark_ids": [
+      "r05-mark"
+    ]
+  }
+}

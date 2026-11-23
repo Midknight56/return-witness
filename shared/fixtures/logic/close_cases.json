@@ -1,0 +1,14 @@
+{
+  "signed": {
+    "ok": true,
+    "reason": "signed"
+  },
+  "reason": {
+    "ok": true,
+    "reason": "reason_provided"
+  },
+  "missing": {
+    "ok": false,
+    "reason": "signatures_or_reason_required"
+  }
+}

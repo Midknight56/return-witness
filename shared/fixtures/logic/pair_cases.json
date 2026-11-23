@@ -1,0 +1,30 @@
+{
+  "one_sided": [
+    {
+      "part_id": "body",
+      "view": "front",
+      "out": "obs-1",
+      "back": null
+    },
+    {
+      "part_id": "body",
+      "view": "label",
+      "out": null,
+      "back": "back-label"
+    }
+  ],
+  "newest": [
+    {
+      "part_id": "body",
+      "view": "front",
+      "out": "out-later",
+      "back": "back-front"
+    },
+    {
+      "part_id": "charger",
+      "view": "front",
+      "out": null,
+      "back": "back-charger"
+    }
+  ]
+}
