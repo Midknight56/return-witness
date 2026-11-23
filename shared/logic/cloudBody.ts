@@ -1,3 +1,5 @@
+import type { MarkStatus } from './records';
+
 export interface PartNotes {
   part_id: string;
   out: readonly string[];
@@ -7,7 +9,7 @@ export interface PartNotes {
 export interface PacketFacts {
   counts: { expected: number; out: number; back: number };
   missing: readonly { label: string; missing: number }[];
-  marks: readonly { text: string; status: 'known' | 'new' | 'unsure' }[];
+  marks: readonly { text: string; status: MarkStatus }[];
 }
 
 type PictureInput = { part_label: string; image: string; consent?: boolean };
