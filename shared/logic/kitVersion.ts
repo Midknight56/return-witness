@@ -33,7 +33,10 @@ export function editKit(
     throw new RangeError('Kit name length is out of range');
   }
 
-  const inUse = rentals.some((rental) => rental.state !== 'closed' && matchesVersion(kit, rental));
+  // A parts change always makes a new version: closed rentals keep the parts they were checked against, and the
+  // Firestore rules refuse any parts change on an existing kit document. A name change is new only while in use.
+  const partsChanged = JSON.stringify(parts) !== JSON.stringify(kit.parts);
+  const inUse = partsChanged || rentals.some((rental) => rental.state !== 'closed' && matchesVersion(kit, rental));
   const version = inUse ? kit.version + 1 : kit.version;
   const revision = inUse ? rules.kit_revision_min.value : kit.revision + 1;
   if (version > rules.kit_version_max.value || revision > rules.kit_revision_max.value) {

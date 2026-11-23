@@ -26,6 +26,24 @@ describe('kit versions', () => {
     ], at)).toEqual({ ...kit, ...golden.same_version });
   });
 
+  it('makes a new version for any parts change, even with no open rental, so closed rentals keep their parts', () => {
+    const closed = { ...rental, state: 'closed' as const };
+    const parts = [{ ...kit.parts[0], asset_tag: 'TAG-NEW' }, ...kit.parts.slice(1)];
+    for (const rentals of [[], [closed]]) {
+      const newer = editKit(kit, { parts }, rentals, at);
+      expect(newer.version).toBe(kit.version + 1);
+      expect(newer.id).toBe(`${kit.kit_id}-v${kit.version + 1}`);
+      expect(newer.parts[0].asset_tag).toBe('TAG-NEW');
+      expect(kit.parts[0].asset_tag).toBe(sample.kits.parts[0].asset_tag);
+    }
+    expect(kitForRental([editKit(kit, { parts }, [closed], at), kit], closed)).toBe(kit);
+  });
+
+  it('keeps the same version when the parts are passed again unchanged', () => {
+    const copy = kit.parts.map((part) => ({ ...part, views: [...part.views] }));
+    expect(editKit(kit, { name: golden.same_version.name, parts: copy }, [], at).version).toBe(kit.version);
+  });
+
   it('rejects part counts and quantities outside the schema limits', () => {
     const tooMany = Array.from({ length: 61 }, (_, index) => ({
       ...kit.parts[0], part_id: `part-${index}`,
