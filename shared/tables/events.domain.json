@@ -1,1 +1,25 @@
-{}
+{
+  "kit_save": {},
+  "rental_open": {},
+  "capture": {
+    "phase": ["out", "back"],
+    "source": ["photo", "typed"],
+    "outcome": ["confirmed", "skipped"]
+  },
+  "compare": {
+    "kind": ["part", "kit"],
+    "side": ["device", "cloud", "typed"]
+  },
+  "mark_set": {
+    "status": ["known", "new", "unsure"]
+  },
+  "sign": {},
+  "close": {
+    "outcome": ["signed", "reason"]
+  },
+  "packet_export": {
+    "format": ["pdf"]
+  },
+  "copy_save": {},
+  "copy_open": {}
+}

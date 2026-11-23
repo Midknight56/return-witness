@@ -1,5 +1,6 @@
 import Ajv2020 from 'ajv/dist/2020.js';
 import packetSchema from '../schemas/ai/f5_packet.schema.json';
+import strings from '../tables/strings.domain.en.json';
 import { cloudBody, type PacketFacts } from './cloudBody';
 
 type Slot = 'SHOP' | 'DATE';
@@ -60,20 +61,25 @@ function fillSlots(body: string, values: Slots): string | null {
   return filledNames.size !== slots.size || braces.test(filled) ? null : filled;
 }
 
-const template = 'Return summary for {{SHOP}} on {{DATE}}.';
+function packetLine(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{([a-z]+)\}/g, (slot, name: string) => String(values[name] ?? slot));
+}
 
 function builtinPacket(facts: PacketFacts, values: Slots): string {
   const safeValue = (value: string | undefined, fallback: string) =>
     value?.trim() && !braces.test(value) ? value : fallback;
-  const title = template.replace(slotPattern, (_, name: string) => name === 'SHOP'
-    ? safeValue(values.SHOP, 'the shop')
-    : safeValue(values.DATE, 'a date still to be entered'));
-  const { expected, out, back } = facts.counts;
+  const titleSlots = {
+    SHOP: safeValue(values.SHOP, strings['packet.shop_fallback']),
+    DATE: safeValue(values.DATE, strings['packet.date_fallback']),
+  };
+  const title = strings['packet.template'].replace(slotPattern, (_, name: Slot) => titleSlots[name]);
   return [
     title,
-    'Expected: ' + expected + '. Out: ' + out + '. Back: ' + back + '.',
-    ...facts.missing.map(item => 'Missing: ' + item.label + ' (' + item.missing + ').'),
-    ...facts.marks.map(mark => 'Mark (' + mark.status + '): ' + mark.text),
+    packetLine(strings['packet.counts'], facts.counts),
+    ...facts.missing.map(({ label, missing }) => packetLine(strings['packet.missing'], { label, n: missing })),
+    ...facts.marks.map(({ status, text }) => packetLine(strings['packet.mark'], {
+      status: strings[`packet.status.${status}`], text,
+    })),
   ].join('\n');
 }
 

@@ -58,6 +58,16 @@ Event names and their allowed values follow.
 - `sign_out_end` carries ok (0, 1).
 - `delete_data_start` carries ok (0, 1).
 - `delete_data_end` carries ok (0, 1).
+- `kit_save` has no values.
+- `rental_open` has no values.
+- `capture` carries phase (out, back), source (photo, typed), outcome (confirmed, skipped).
+- `compare` carries kind (part, kit), side (device, cloud, typed).
+- `mark_set` carries status (known, new, unsure).
+- `sign` has no values.
+- `close` carries outcome (signed, reason).
+- `packet_export` carries format (pdf).
+- `copy_save` has no values.
+- `copy_open` has no values.
 - `check_reject` carries feature (a feature name of this app), reason (schema, not_json, empty, ids, digits, personal, length, paragraphs, words, unknown_slot, missing_slot, forbidden, stale, offline, http_429, http_503, http_401, http_403, http_413, check_failed, unknown).
 - `error_shown` carries code (offline, http_429, http_503, http_401, http_403, http_413, check_failed, unknown, device_busy, device_quota, save_failed).
 - `workspace_create_start` has no values.

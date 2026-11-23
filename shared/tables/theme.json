@@ -1,27 +1,97 @@
 {
-  "default": "Shell",
+  "_source": "Return Witness spec, section 11. Text pairs meet WCAG AA at 4.5 to 1. Lines and focus meet 3 to 1.",
+  "default": "case_foam",
   "palettes": {
-    "Shell": {
+    "case_foam": {
+      "label": "Case foam",
+      "signature": "Parts sit in foam slots. A missing part is an empty dashed slot.",
+      "_note": "The spec colours are kept as given. Raised foam moved from #2B3034 to #272C2F so magenta text reaches 4.5 to 1.",
+      "also": {
+        "missing": "#FF4D8D",
+        "slot": "#B8F400"
+      },
       "light": {
-        "background": "#F6F4EF",
-        "surface": "#FFFDFA",
-        "raised": "#E5ECF5",
-        "text": "#1F3A5F",
-        "second_text": "#465C76",
-        "second_on_raised": "#45536A",
-        "line": "#465C76",
-        "main": "#E07A3F",
-        "main_text": "#191A26",
-        "device": "#D9F1E5",
-        "device_text": "#19513E",
-        "cloud": "#DDECFB",
-        "cloud_text": "#1F3A5F",
-        "wait": "#F9E5B4",
-        "wait_text": "#693B12",
-        "error": "#9B352C",
-        "error_on_raised": "#972B2B",
-        "accent": "#CC6833",
-        "focus": "#1F3A5F",
+        "background": "#1F2326",
+        "surface": "#252A2D",
+        "raised": "#272C2F",
+        "text": "#F3F5F4",
+        "second_text": "#C3CCC6",
+        "second_on_raised": "#C3CCC6",
+        "line": "#B8F400",
+        "main": "#B8F400",
+        "main_text": "#1F2326",
+        "device": "#2B3B22",
+        "device_text": "#DDF5CC",
+        "cloud": "#263744",
+        "cloud_text": "#D5ECFF",
+        "wait": "#40341E",
+        "wait_text": "#FAE5A8",
+        "error": "#FF4D8D",
+        "error_on_raised": "#FF4D8D",
+        "accent": "#B8F400",
+        "focus": "#F3F5F4",
+        "shade": "#000000"
+      }
+    },
+    "check_tag": {
+      "label": "Check tag",
+      "signature": "Teal outlines give each part a tag against a pale green desk.",
+      "_note": "The spec background is kept as given. Dark teal and berry keep their contrast on raised tags.",
+      "also": {
+        "missing": "#9C305A",
+        "slot": "#16645A"
+      },
+      "light": {
+        "background": "#EEF2EF",
+        "surface": "#FAFCFA",
+        "raised": "#DEE8E1",
+        "text": "#252D2B",
+        "second_text": "#43534E",
+        "second_on_raised": "#43534E",
+        "line": "#16645A",
+        "main": "#16645A",
+        "main_text": "#FAFCFA",
+        "device": "#D4EADC",
+        "device_text": "#234B38",
+        "cloud": "#DCE8EF",
+        "cloud_text": "#294653",
+        "wait": "#F4E7C5",
+        "wait_text": "#5A451B",
+        "error": "#9C305A",
+        "error_on_raised": "#9C305A",
+        "accent": "#16645A",
+        "focus": "#252D2B",
+        "shade": "#000000"
+      }
+    },
+    "blueprint": {
+      "label": "Blueprint",
+      "signature": "White lines outline each part on a deep blue plan.",
+      "_note": "The deep blue surfaces keep the white lines and pink missing text clear.",
+      "also": {
+        "missing": "#FF9ABE",
+        "slot": "#FFFFFF"
+      },
+      "light": {
+        "background": "#102746",
+        "surface": "#153154",
+        "raised": "#1D3B61",
+        "text": "#FFFFFF",
+        "second_text": "#C7DCF6",
+        "second_on_raised": "#C7DCF6",
+        "line": "#FFFFFF",
+        "main": "#A9DEFC",
+        "main_text": "#102746",
+        "device": "#213F46",
+        "device_text": "#C7F3EC",
+        "cloud": "#25456A",
+        "cloud_text": "#E0EDFF",
+        "wait": "#3C3B51",
+        "wait_text": "#FFF0C0",
+        "error": "#FF9ABE",
+        "error_on_raised": "#FF9ABE",
+        "accent": "#FFFFFF",
+        "focus": "#A9DEFC",
         "shade": "#000000"
       }
     }
