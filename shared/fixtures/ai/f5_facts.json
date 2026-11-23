@@ -1,0 +1,18 @@
+{
+  "facts": {"counts":{"expected":12,"out":12,"back":11},"missing":[{"label":"Cap","missing":1}],"marks":[{"text":"Dent on tray 24","status":"unsure"}]},
+  "slots": {"SHOP":"Gear Desk 9","DATE":"2026-11-23"},
+  "cases": [
+    {"name":"Counts","answer":{"body":"{{SHOP}} on {{DATE}}. Expected 12 and received 11."},"source":"model","body":"Gear Desk 9 on 2026-11-23. Expected 12 and received 11."},
+    {"name":"Missing","answer":{"body":"{{SHOP}} on {{DATE}}. Missing 1 Cap."},"source":"model","body":"Gear Desk 9 on 2026-11-23. Missing 1 Cap."},
+    {"name":"Copied mark","answer":{"body":"{{SHOP}} on {{DATE}}. Dent on tray 24 is unsure."},"source":"model","body":"Gear Desk 9 on 2026-11-23. Dent on tray 24 is unsure."},
+    {"name":"Words for counts","answer":{"body":"{{SHOP}} on {{DATE}}. One Cap is missing."},"source":"model","body":"Gear Desk 9 on 2026-11-23. One Cap is missing."},
+    {"name":"No numbers","answer":{"body":"{{SHOP}} on {{DATE}}. The dent is unsure."},"source":"model","body":"Gear Desk 9 on 2026-11-23. The dent is unsure."},
+    {"name":"Labels first","answer":{"body":"Date {{DATE}}. Desk {{SHOP}}. Back: 11."},"source":"model","body":"Date 2026-11-23. Desk Gear Desk 9. Back: 11."},
+    {"name":"Unlisted number","answer":{"body":"{{SHOP}} on {{DATE}}. Back: 13."},"source":"builtin","reason":"number"},
+    {"name":"Unlisted fraction","answer":{"body":"{{SHOP}} on {{DATE}}. Back: 11.5."},"source":"builtin","reason":"number"},
+    {"name":"Unlisted number in words","answer":{"body":"{{SHOP}} on {{DATE}}. There are ninety dents."},"source":"builtin","reason":"number"},
+    {"name":"Extra slot","answer":{"body":"{{SHOP}} on {{DATE}}. {{EXTRA}}"},"source":"builtin","reason":"slots"},
+    {"name":"Missing date slot","answer":{"body":"{{SHOP}}. A Cap is missing."},"source":"builtin","reason":"slots"},
+    {"name":"Blame","answer":{"body":"{{SHOP}} on {{DATE}}. The renter caused the dent."},"source":"builtin","reason":"wording"}
+  ]
+}

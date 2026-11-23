@@ -1,0 +1,24 @@
+{
+  "cases": [
+    {"name":"Empty reading","answer":{"object":"","label_text":"","marks":[]},"valid":true},
+    {"name":"Plain plate","answer":{"object":"Flat plate","label_text":"","marks":[]},"valid":true},
+    {"name":"Readable tag","answer":{"object":"Round cap","label_text":"RIM A","marks":[{"text":"Dust on rim","kind":"dirt"}]},"valid":true},
+    {"name":"Three marks","answer":{"object":"Grip with a wide flat base","label_text":"GRIP","marks":[{"text":"Small dent","kind":"dent"},{"text":"Fine scratch","kind":"scratch"},{"text":"Dust in slot","kind":"dirt"}]},"valid":true},
+    {"name":"Crack","answer":{"object":"Short clamp","label_text":"","marks":[{"text":"Crack near lip","kind":"crack"}]},"valid":true},
+    {"name":"Missing piece","answer":{"object":"Small latch","label_text":"","marks":[{"text":"End tab missing","kind":"missing_piece"}]},"valid":true},
+    {"name":"Other visible mark","answer":{"object":"Padded sleeve","label_text":"SLEEVE C","marks":[{"text":"Crease on side","kind":"other"}]},"valid":true},
+    {"name":"Multiword tag","answer":{"object":"Loop handle","label_text":"RETURN TO DESK","marks":[]},"valid":true},
+    {"name":"Object at length limit","answer":{"object":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","label_text":"","marks":[]},"valid":true},
+    {"name":"Tag at length limit","answer":{"object":"Case lid","label_text":"XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX","marks":[]},"valid":true},
+    {"name":"Mark at length limit","answer":{"object":"Clip","label_text":"","marks":[{"text":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","kind":"other"}]},"valid":true},
+    {"name":"Seven object words","answer":{"object":"Plate with a long and narrow lip","label_text":"","marks":[]},"valid":false},
+    {"name":"Object too long","answer":{"object":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","label_text":"","marks":[]},"valid":false},
+    {"name":"Tag too long","answer":{"object":"Cap","label_text":"XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX","marks":[]},"valid":false},
+    {"name":"Mark text too long","answer":{"object":"Clip","label_text":"","marks":[{"text":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","kind":"other"}]},"valid":false},
+    {"name":"Four marks","answer":{"object":"Wide plate","label_text":"","marks":[{"text":"Dust","kind":"dirt"},{"text":"Dent","kind":"dent"},{"text":"Crack","kind":"crack"},{"text":"Scratch","kind":"scratch"}]},"valid":false},
+    {"name":"Unknown kind","answer":{"object":"Hook","label_text":"","marks":[{"text":"Dull finish","kind":"wear"}]},"valid":false},
+    {"name":"Numeric label","answer":{"object":"Sleeve","label_text":2,"marks":[]},"valid":false},
+    {"name":"Missing marks","answer":{"object":"Plate","label_text":""},"valid":false},
+    {"name":"Unexpected status","answer":{"object":"Pin","label_text":"","marks":[{"text":"Fine scratch","kind":"scratch","status":"new"}]},"valid":false}
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "object_max_words": {
+    "value": 6,
+    "source": "Product spec section 5, F1: Describe the one object in the picture in 6 words or fewer."
+  },
+  "marks_max": {
+    "value": 3,
+    "source": "Product spec section 5, F1: List up to 3 visible marks such as a scratch, dent or crack."
+  },
+  "object_max_length": {
+    "value": 60,
+    "source": "shared/schemas/observation.schema.json#/properties/proposed/anyOf/0/properties/object/maxLength"
+  },
+  "label_text_max_length": {
+    "value": 120,
+    "source": "shared/schemas/observation.schema.json#/properties/proposed/anyOf/0/properties/label_text/maxLength"
+  },
+  "proposed_mark_text_max_length": {
+    "value": 120,
+    "source": "shared/schemas/domain_enums.json#/$defs/proposed_mark/properties/text/maxLength"
+  },
+  "mark_text_max_length": {
+    "value": 120,
+    "source": "shared/schemas/mark.schema.json#/properties/text/maxLength"
+  },
+  "quote_max_length": {
+    "value": 500,
+    "source": "shared/schemas/observation.schema.json#/properties/confirmed/properties/note/maxLength"
+  }
+}

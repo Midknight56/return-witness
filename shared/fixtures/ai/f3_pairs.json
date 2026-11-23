@@ -1,0 +1,29 @@
+{
+  "cases": [
+    {"out":"Smooth face","back":"Smooth face","answer":{"same":true,"changes":[]},"expected":{"same":true,"changes":[]}},
+    {"out":"Clean plate","back":"Small dent on rim","answer":{"same":false,"changes":[{"quote":"Small dent","kind":"dent"}]},"expected":{"same":false,"changes":[{"quote":"Small dent","kind":"dent","status":"unsure"}]}},
+    {"out":"Dust along rim","back":"Dust along rim. Scratch near hinge.","answer":{"same":false,"changes":[{"quote":"Scratch near hinge","kind":"scratch"}]},"expected":{"same":false,"changes":[{"quote":"Scratch near hinge","kind":"scratch","status":"unsure"}]}},
+    {"out":"Face clean","back":"hairline crack on the lip","answer":{"same":false,"changes":[{"quote":"hairline crack","kind":"crack"}]},"expected":{"same":false,"changes":[{"quote":"hairline crack","kind":"crack","status":"unsure"}]}},
+    {"out":"Tab present","back":"End tab missing","answer":{"same":false,"changes":[{"quote":"End tab missing","kind":"missing_piece"}]},"expected":{"same":false,"changes":[{"quote":"End tab missing","kind":"missing_piece","status":"unsure"}]}},
+    {"out":"Rim bright","back":"Dust in the rim","answer":{"same":false,"changes":[{"quote":"Dust in the rim","kind":"dirt"}]},"expected":{"same":false,"changes":[{"quote":"Dust in the rim","kind":"dirt","status":"unsure"}]}},
+    {"out":"Flat fabric","back":"New crease by seam","answer":{"same":false,"changes":[{"quote":"crease by seam","kind":"other"}]},"expected":{"same":false,"changes":[{"quote":"crease by seam","kind":"other","status":"unsure"}]}},
+    {"out":"Clean","back":"Dust.","answer":{"same":false,"changes":[{"quote":"Clean","kind":"other"}]},"expected":{"same":false,"changes":[]}},
+    {"out":"No dents","back":"A dent near edge","answer":{"same":false,"changes":[{"quote":"a dent","kind":"dent"}]},"expected":{"same":false,"changes":[]}},
+    {"out":"No marks","back":"Scratch, under clip","answer":{"same":false,"changes":[{"quote":"Scratch under clip","kind":"scratch"}]},"expected":{"same":false,"changes":[]}},
+    {"out":"No changes noted","back":"Rim unchanged","answer":{"same":false,"changes":[{"quote":"Crack","kind":"crack"}]},"expected":{"same":false,"changes":[]}},
+    {"out":"Fine scratch","back":"Fine scratch. Small dent.","answer":{"same":false,"changes":[{"quote":"Fine scratch. Small dent.","kind":"dent"}]},"expected":{"same":false,"changes":[{"quote":"Fine scratch. Small dent.","kind":"dent","status":"unsure"}]}},
+    {"out":"Cap fitted","back":"Cap still fitted","answer":{"same":true,"changes":[]},"expected":{"same":true,"changes":[]}},
+    {"out":"No damage noted","back":"","answer":{"same":true,"changes":[]},"expected":{"same":true,"changes":[]}},
+    {"out":"No marks on grip","back":"Scratch on right.\nDust on left.","answer":{"same":false,"changes":[{"quote":"Scratch on right.","kind":"scratch"},{"quote":"Dust on left.","kind":"dirt"}]},"expected":{"same":false,"changes":[{"quote":"Scratch on right.","kind":"scratch","status":"unsure"},{"quote":"Dust on left.","kind":"dirt","status":"unsure"}]}},
+    {"out":"Dust","back":"Dust. A dent.","answer":{"same":false,"changes":[{"quote":"Dent","kind":"dent"},{"quote":"A dent.","kind":"dent"}]},"expected":{"same":false,"changes":[{"quote":"A dent.","kind":"dent","status":"unsure"}]}},
+    {"out":"Clean cloth","back":"Two folds after storage","answer":{"same":false,"changes":[{"quote":"Two folds","kind":"other"}]},"expected":{"same":false,"changes":[{"quote":"Two folds","kind":"other","status":"unsure"}]}},
+    {"out":"Rim intact","back":"Crack by top lip, fine scratch below","answer":{"same":false,"changes":[{"quote":"Crack by top lip","kind":"crack"},{"quote":"fine scratch below","kind":"scratch"}]},"expected":{"same":false,"changes":[{"quote":"Crack by top lip","kind":"crack","status":"unsure"},{"quote":"fine scratch below","kind":"scratch","status":"unsure"}]}},
+    {"out":"Clip intact","back":"Clip pin missing","answer":{"same":false,"changes":[{"quote":"pin missing","kind":"missing_piece"}]},"expected":{"same":false,"changes":[{"quote":"pin missing","kind":"missing_piece","status":"unsure"}]}},
+    {"out":"Face clear","back":"Dust\t near the hole","answer":{"same":false,"changes":[{"quote":"Dust near the hole","kind":"dirt"}]},"expected":{"same":false,"changes":[]}},
+    {"out":"Clear corner","back":"Corner dent","answer":{"same":false,"changes":[{"quote":"  ","kind":"dent"}]},"expected":{"same":false,"changes":[]}},
+    {"out":"No scratch","back":"Scratch on plate edge","answer":{"same":false,"changes":[{"quote":"Scratch on plate","kind":"scratch"}]},"expected":{"same":false,"changes":[{"quote":"Scratch on plate","kind":"scratch","status":"unsure"}]}},
+    {"out":"No dents","back":"Dent on handle; dust behind clip","answer":{"same":false,"changes":[{"quote":"Dent on handle","kind":"dent"},{"quote":"Dust behind clip","kind":"dirt"}]},"expected":{"same":false,"changes":[{"quote":"Dent on handle","kind":"dent","status":"unsure"}]}},
+    {"out":"Loop clean","back":"Dirt around loop","answer":{"same":false,"changes":[{"quote":"Dirt around loop","kind":"dirt"}]},"expected":{"same":false,"changes":[{"quote":"Dirt around loop","kind":"dirt","status":"unsure"}]}},
+    {"out":"Cap fits","back":"Cap fits. Side cracked.","answer":{"same":false,"changes":[{"quote":"Side cracked.","kind":"crack"}]},"expected":{"same":false,"changes":[{"quote":"Side cracked.","kind":"crack","status":"unsure"}]}}
+  ]
+}

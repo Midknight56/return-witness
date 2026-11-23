@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ai/f3_compare_part.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "same",
+    "changes"
+  ],
+  "properties": {
+    "same": {
+      "type": "boolean"
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "quote",
+          "kind"
+        ],
+        "properties": {
+          "quote": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "../domain_enums.json#/$defs/mark_kind"
+          }
+        }
+      }
+    }
+  }
+}

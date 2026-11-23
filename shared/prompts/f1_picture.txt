@@ -1,0 +1,1 @@
+Describe the one object in the picture in 6 words or fewer. Copy any label or tag text you can read exactly. List up to 3 visible marks such as a scratch, dent or crack. If you cannot read a label, leave label_text empty.

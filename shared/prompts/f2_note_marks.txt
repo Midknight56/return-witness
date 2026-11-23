@@ -1,0 +1,4 @@
+List marks mentioned in the note. Copy each mark's text from the note exactly. Use the kit's part label exactly when you can match it. Use the label from the note when you cannot match it. Do not judge who caused anything.
+
+Note: {note}
+Part labels: {part_labels}
