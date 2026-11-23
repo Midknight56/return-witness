@@ -1,3 +1,3 @@
-Compare the BEFORE and AFTER notes for each part. Copy each part_id exactly. List only what the AFTER notes add. Copy each quote exactly from an AFTER note for that part. If nothing is new, answer same true with no changes. Do not judge who caused anything.
+Compare the BEFORE and AFTER notes for each part. Copy each part_id exactly. List only what the AFTER notes add. Copy each quote exactly from an AFTER note for that part. If nothing is new, answer same true with no changes. Describe only what the notes say, never who did it.
 
 Parts: {parts}

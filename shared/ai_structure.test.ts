@@ -39,3 +39,11 @@ it('keeps bare numbers beyond zero and one out of AI logic', () => {
     expect(numbers.filter(value => value !== '0' && value !== '1'), file).toEqual([]);
   }
 });
+
+it('keeps charge and blame words out of every prompt the What goes up sheet can show (F1, F4, F5 go to the cloud)', () => {
+  const banned = /\b(?:money|costs?|charges?|charged|fees?|fines?|prices?|payments?|pay|paid|liable|liability|faults?|blam(?:e[ds]?|ing)|responsib(?:le|ility)|caused)\b/iu;
+  for (const name of ['f1_picture', 'f4_compare_kit', 'f5_packet']) {
+    const text = readFileSync(new URL(`prompts/${name}.txt`, import.meta.url), 'utf8');
+    expect(text.match(banned)?.[0] ?? null, name).toBeNull();
+  }
+});
