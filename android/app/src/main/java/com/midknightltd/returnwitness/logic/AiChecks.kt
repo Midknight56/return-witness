@@ -1,0 +1,106 @@
+package com.midknightltd.returnwitness.logic
+
+import kotlinx.serialization.json.*
+
+private val markKinds: Set<String>
+    get() = Shared.json("schemas/domain_enums.json").getValue("\$defs").jsonObject
+        .getValue("mark_kind").jsonObject.getValue("enum").jsonArray
+        .map { it.jsonPrimitive.content }.toSet()
+
+fun checkF1(answer: JsonElement?): JsonObject? {
+    val proposal = answer.objectWithKeys("object", "label_text", "marks") ?: return null
+    val description = proposal["object"].strictText() ?: return null
+    val label = proposal["label_text"].strictText() ?: return null
+    val marks = proposal["marks"] as? JsonArray ?: return null
+    val rules = ReturnRules
+    if (description.codePointLength() > rules.aiLimit("object_max_length") ||
+        returnWord.findAll(description).count() > rules.aiLimit("object_max_words") ||
+        label.codePointLength() > rules.aiLimit("label_text_max_length") ||
+        marks.size > rules.aiLimit("marks_max")
+    ) return null
+
+    val kinds = markKinds
+    val textLimit = rules.aiLimit("proposed_mark_text_max_length")
+    for (row in marks) {
+        val mark = row.objectWithKeys("text", "kind") ?: return null
+        val text = mark["text"].strictText() ?: return null
+        if (text.codePointLength() > textLimit || mark["kind"].strictText() !in kinds) return null
+    }
+    return buildJsonObject { put("proposal", proposal) }
+}
+
+fun checkF2(answer: JsonElement?, note: String, labels: List<String>): JsonObject? {
+    val result = answer.objectWithKeys("marks") ?: return null
+    val marks = result["marks"] as? JsonArray ?: return null
+    val limit = ReturnRules.aiLimit("mark_text_max_length")
+    val kinds = markKinds
+    val checked = buildList {
+        for (row in marks) {
+            val mark = row.objectWithKeys("part_label", "text", "kind") ?: return null
+            val label = mark["part_label"].strictText() ?: return null
+            val text = mark["text"].strictText() ?: return null
+            if (mark["kind"].strictText() !in kinds) return null
+            if (exactQuote(note, text, limit)) {
+                add(JsonObject(mark + ("needs_pick" to JsonPrimitive(label !in labels))))
+            }
+        }
+    }
+    return buildJsonObject { put("marks", JsonArray(checked)) }
+}
+
+fun checkF3(answer: JsonElement?, back: String): JsonObject? {
+    val part = answer.objectWithKeys("same", "changes") ?: return null
+    return readPart(part, markKinds)?.checked(listOf(back))
+}
+
+fun checkF4(answer: JsonElement?, kit: List<PartNotes>, fallback: JsonObject): JsonObject {
+    val result = answer.objectWithKeys("parts") ?: return fallback
+    val parts = result["parts"] as? JsonArray ?: return fallback
+    val kinds = markKinds
+    val modelByPart = mutableMapOf<String, PartAnswer>()
+    for (row in parts) {
+        val part = row.objectWithKeys("part_id", "same", "changes") ?: return fallback
+        val id = part["part_id"].strictText() ?: return fallback
+        // Validate every row, including rows outside the kit.
+        modelByPart[id] = readPart(part, kinds) ?: return fallback
+    }
+
+    val fallbackByPart = fallback.getValue("parts").jsonArray.map { it.jsonObject }
+        .associateBy { it.getValue("part_id").jsonPrimitive.content }
+    val checked = kit.mapNotNull { part ->
+        val answerPart = modelByPart[part.part_id] ?: return@mapNotNull fallbackByPart[part.part_id]
+        JsonObject(answerPart.checked(part.back) + ("part_id" to JsonPrimitive(part.part_id)))
+    }
+    return buildJsonObject { put("parts", JsonArray(checked)) }
+}
+
+private data class PartAnswer(val same: Boolean, val changes: List<JsonObject>) {
+    fun checked(back: List<String>): JsonObject {
+        val limit = ReturnRules.aiLimit("quote_max_length")
+        val checked = changes.filter { change ->
+            val quote = change.getValue("quote").jsonPrimitive.content
+            back.any { exactQuote(it, quote, limit) }
+        }.map { change -> JsonObject(change + ("status" to JsonPrimitive(MarkStatus.unsure.name))) }
+        return buildJsonObject {
+            put("same", same)
+            put("changes", JsonArray(checked))
+        }
+    }
+}
+
+private fun readPart(part: JsonObject, kinds: Set<String>): PartAnswer? {
+    val same = part["same"].strictBoolean() ?: return null
+    val changes = part["changes"] as? JsonArray ?: return null
+    val validChanges = changes.map { row ->
+        val change = row.objectWithKeys("quote", "kind") ?: return null
+        if (change["quote"].strictText() == null || change["kind"].strictText() !in kinds) return null
+        change
+    }
+    return PartAnswer(same, validChanges)
+}
+
+private fun exactQuote(note: String, quote: String, limit: Int): Boolean =
+    returnWord.containsMatchIn(quote) && quote in note && quote.codePointLength() <= limit
+
+private fun JsonElement?.objectWithKeys(vararg names: String): JsonObject? =
+    (this as? JsonObject)?.takeIf { it.keys == names.toSet() }
