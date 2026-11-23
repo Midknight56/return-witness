@@ -1,10 +1,11 @@
 {
-  "kit_commit": "7c5d467686ca6d61dcd3eb8200e351086be71763",
+  "kit_commit": "0cd65b1da1be4ae2c3a525071270861e5bb55123",
   "name": "Return Witness",
   "short": "Return Witness",
   "slug": "return-witness",
   "pkg": "returnwitness",
   "class": "ReturnWitness",
   "project": "return-witness",
-  "ios": true
+  "ios": true,
+  "resolved": {}
 }
