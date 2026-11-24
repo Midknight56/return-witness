@@ -42,9 +42,12 @@ async function sign(page: Page, party: string) {
 
 test('a judge can follow the web walk from the tour to More', async ({ page }, info) => {
   test.setTimeout(120_000);
+  // JUDGE_WALK_OFFLINE=1 walks with the network cut after setup, for the offline gallery pictures (phone only).
+  const offline = process.env.JUDGE_WALK_OFFLINE === '1';
+  test.skip(offline && info.project.name !== 'phone', 'offline pictures are phone only');
   const step = (n: number, title: string, action: (picture: () => Promise<Buffer>) => Promise<void>) =>
     test.step(`${n}. ${title}`, () => action(() => page.screenshot({
-      path: resolve('..', 'docs', 'judge-walk', info.project.name, `step-${n}.png`),
+      path: resolve('..', 'docs', 'judge-walk', offline ? 'offline' : info.project.name, `step-${n}.png`),
       fullPage: false,
       animations: 'disabled',
     })));
@@ -90,6 +93,10 @@ test('a judge can follow the web walk from the tour to More', async ({ page }, i
     await picture();
     await press('Start');
     await check('Desk');
+    if (offline) {
+      await page.context().setOffline(true);
+      await expect(page.getByText('Offline', { exact: true }).first()).toBeVisible();
+    }
   });
   await step(3, 'Check the eight parts', async picture => {
     await press('Kits');
