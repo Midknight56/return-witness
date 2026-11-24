@@ -1,5 +1,5 @@
 {
-  "kit_commit": "ff52b28cdb526f9fdbbc3f6f30a988f8c10ba1de",
+  "kit_commit": "2aebcdba6029eba541ee560bdfdbae3be627a112",
   "name": "Return Witness",
   "short": "Return Witness",
   "slug": "return-witness",
@@ -8,8 +8,11 @@
   "project": "return-witness",
   "ios": true,
   "resolved": {
-    "ios/ReturnWitness/Screens/S19More.swift": "204898bd9841a305b0bda940f0cc70644207a747",
     "ios/ReturnWitnessUITests/TabLayoutTests.swift": "204898bd9841a305b0bda940f0cc70644207a747",
-    "android/app/src/main/java/com/midknightltd/returnwitness/data/Core.kt": "f5edfb27ddedc06a511d0441c1804e83a541192d"
+    "android/app/src/main/java/com/midknightltd/returnwitness/data/Core.kt": "f5edfb27ddedc06a511d0441c1804e83a541192d",
+    "android/app/src/main/java/com/midknightltd/returnwitness/ui/App.kt": "2aebcdba6029eba541ee560bdfdbae3be627a112",
+    "android/app/src/main/java/com/midknightltd/returnwitness/ui/Nav.kt": "2aebcdba6029eba541ee560bdfdbae3be627a112",
+    "web/src/screens/S03Home.tsx": "2aebcdba6029eba541ee560bdfdbae3be627a112",
+    "web/src/screens/S20Model.tsx": "2aebcdba6029eba541ee560bdfdbae3be627a112"
   }
 }

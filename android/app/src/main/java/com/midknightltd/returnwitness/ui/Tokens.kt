@@ -35,6 +35,10 @@ data class Palette(
     val focus: Color,
     val shade: Color,
     private val series: List<Color>,
+    // Optional roles from the 2026-11-24 redesign; theme.mjs writes them, with the same fallbacks.
+    val hair: Color = line,
+    val ok: Color = text,
+    val accentText: Color = text,
 ) {
     fun seriesColors(): List<Color> = series
 
@@ -85,6 +89,8 @@ object Tokens {
     val corner = 14.dp
     val outline = 2.dp
     val hairline = 1.dp
+    /** True when the app's boards draw its status chips with no fill of their own and a line edge. */
+    val plainChipEdged = false
 }
 
 object AppTheme {
