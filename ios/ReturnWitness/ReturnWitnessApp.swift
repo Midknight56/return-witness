@@ -117,16 +117,22 @@ struct MainTabs: View {
 
   var body: some View {
     @Bindable var nav = nav
+    // The desk and More show the app name and chips in the top bar; a rental screen shows Home or Back with the
+    // chips in its own header. Task screens pin their next step and drop the tab bar.
+    let root = nav.tab == .more || nav.rental == .desk
     VStack(spacing: T.space.none) {
-      TopBar(title: nil, showStatus: { nav.sheet = .status }, openLedger: { nav.sheet = .ledger })
+      if root { TopBar(title: nil, showStatus: { nav.sheet = .status }, openLedger: { nav.sheet = .ledger }) }
       ZStack {
         switch nav.tab {
         case .home: HomeScreen(workspace: workspace)
         case .more: MoreScreen()
         }
       }
-      BottomBar(tab: $nav.tab)
-        .layoutPriority(1)
+      .environment(\.headerChips, !root)
+      if nav.tab == .more || !nav.rental.isTask {
+        BottomBar(tab: $nav.tab)
+          .layoutPriority(1)
+      }
     }
     .background(T.p.background.ignoresSafeArea())
   }

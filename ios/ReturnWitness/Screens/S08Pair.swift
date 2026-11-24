@@ -17,17 +17,25 @@ struct PairScreen: SwiftUI.View {
     let pairs = view.pairs
     let selected = pairs.isEmpty ? nil : pairs[min(index, pairs.count - 1)]
     let id = view.rental.id
-    ScreenFrame(title: S.t("pair.title"), titleID: "pair.title") {
-      RentalButtonRow {
-        RentalButton(key: "common.back") { nav.rental = view.rental.route }
-        RentalButton(key: "pair.zoom") { zoom = true }.disabled(selected == nil)
-        RentalButton(key: "pair.print") { RentalPrint.present(app.pairDocument(view, pairs: selected.map { [$0] } ?? [])) }
+    let tools = HStack(spacing: T.gap) {
+      SmallOutlineButton(key: "pair.zoom", icon: T.icon.zoom) { zoom = true }.disabled(selected == nil)
+      SmallOutlineButton(key: "pair.print", icon: T.icon.print) {
+        RentalPrint.present(app.pairDocument(view, pairs: selected.map { [$0] } ?? []))
       }
-      if let selected { PairRow(kit: view.kit, pair: selected) }
-      else { Text(S.t("pair.no_pair")).font(T.body) }
-      RentalButtonRow {
-        RentalButton(key: "pair.previous") { index = max(0, min(index, pairs.count - 1) - 1) }.disabled(index == 0)
-        RentalButton(key: "pair.next") { index += 1 }.disabled(index + 1 >= pairs.count)
+    }
+    ScreenFrame(title: S.t("pair.title"), titleID: "pair.title",
+                lead: HeaderLead(key: "common.back") { nav.rental = view.rental.route }, accessory: AnyView(tools)) {
+      CardBox {
+        VStack(alignment: .leading, spacing: T.gap) {
+          if let selected { PairRow(kit: view.kit, pair: selected) }
+          else { Text(S.t("pair.no_pair")).font(T.body) }
+          Rectangle().fill(T.p.hair).frame(height: T.size.hairline).accessibilityHidden(true)
+          StepRow {
+            StepButton(key: "pair.previous") { index = max(0, min(index, pairs.count - 1) - 1) }.disabled(index == 0)
+          } next: {
+            StepButton(key: "pair.next", forward: true) { index += 1 }.disabled(index + 1 >= pairs.count)
+          }
+        }
       }
       if view.rental.state == .back {
         RentalButtonRow {
@@ -49,7 +57,10 @@ struct PairScreen: SwiftUI.View {
         if let message { ErrorLine(text: S.t(message)) }
         if let source { SourceChip(side: source) }
       }
-      RentalButton(key: "missing.title", id: "pair.missing", main: true) { nav.rental = .missing(id) }
+    } bar: {
+      RentalButton(key: "missing.title", id: "pair.missing", main: true, icon: T.icon.forward, iconAfter: true) {
+        nav.rental = .missing(id)
+      }
     }
     .foregroundStyle(T.p.text)
     .onDisappear { work?.cancel() }
@@ -91,35 +102,49 @@ struct PairRow: SwiftUI.View {
 
   var body: some SwiftUI.View {
     VStack(alignment: .leading, spacing: T.gap) {
-      Text(kit.parts.first { $0.partId == pair.partId }?.label ?? S.t("capture.object"))
-        .font(T.bodyBold)
-      Text(S.t("view.\(pair.view.rawValue)")).font(T.small)
+      HStack(alignment: .firstTextBaseline, spacing: T.gap) {
+        Text(kit.parts.first { $0.partId == pair.partId }?.label ?? S.t("capture.object"))
+          .font(T.row).fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 0)
+        ViewTag(text: S.t("view.\(pair.view.rawValue)"))
+      }
+      // Out and Back sit side by side as two slots, and stack when the text is large.
       if enlarged {
         side(pair.out, phase: .out)
         side(pair.back, phase: .back)
       } else {
-        HStack(alignment: .top, spacing: T.space.snug) {
-          side(pair.out, phase: .out)
-          side(pair.back, phase: .back)
+        ViewThatFits(in: .horizontal) {
+          HStack(alignment: .top, spacing: T.space.cozy) {
+            side(pair.out, phase: .out)
+            side(pair.back, phase: .back)
+          }
+          VStack(alignment: .leading, spacing: T.space.cozy) {
+            side(pair.out, phase: .out)
+            side(pair.back, phase: .back)
+          }
         }
       }
     }
   }
 
   private func side(_ row: PartObservation?, phase: Phase) -> some SwiftUI.View {
-    CardBox {
+    FoamSlot {
       VStack(alignment: .leading, spacing: T.space.snug) {
-        SectionTitle(S.t("pair.\(phase.rawValue)"))
+        Text(S.t("pair.\(phase.rawValue)")).font(T.headFont(17, .bold)).textCase(.uppercase)
+          .tracking(T.caps(17)).foregroundStyle(T.p.secondText).accessibilityLabel(S.t("pair.\(phase.rawValue)"))
         if let row {
           EvidencePicture(data: row.photoLocalId.flatMap { app.evidence(Evidence.picture($0)) },
                           key: "pair.\(phase.rawValue)", height: enlarged ? 420 : 180)
           if !row.confirmed.labelText.isEmpty { Text(row.confirmed.labelText).font(T.bodyBold) }
-          if !row.confirmed.note.isEmpty { Text(row.confirmed.note).font(T.body) }
-          Text("\(S.t(row.confirmed.present ? "capture.present" : "capture.absent")) \(row.confirmed.count)").font(T.small)
+          if !row.confirmed.note.isEmpty { StateChip(text: row.confirmed.note, kind: .mark) }
+          let state = "\(S.t(row.confirmed.present ? "capture.present" : "capture.absent")) \(row.confirmed.count)"
+          if row.confirmed.present { StateChip(text: state) }
+          else { MissingWords(text: state) }
         } else {
-          Text(S.t("pair.no_\(phase.rawValue)")).font(T.small)
+          Text(S.t("pair.no_\(phase.rawValue)")).font(T.small).foregroundStyle(T.p.secondText)
         }
       }
+      .frame(minWidth: 120, alignment: .leading)
     }
   }
 }

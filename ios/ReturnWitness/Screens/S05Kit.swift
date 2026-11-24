@@ -21,7 +21,7 @@ struct KitScreen: SwiftUI.View {
 
   var body: some SwiftUI.View {
     let title = kit == nil ? "kit.new_title" : "kit.edit_title"
-    ScreenFrame(title: S.t(title), titleID: title) {
+    ScreenFrame(title: S.t(title), titleID: title, lead: HeaderLead(key: "common.cancel", id: "kit.cancel") { nav.rental = .kits }) {
       if let kit, app.rentals.contains(where: { $0.state != .closed && kitForRental([kit], rental: $0) != nil }) {
         Text(S.t("kit.in_use")).font(T.body)
       }
@@ -33,18 +33,18 @@ struct KitScreen: SwiftUI.View {
       RentalButton(key: "kit.add_part") { parts.append(Self.newPart()) }
         .disabled(parts.count >= app.returnRules[.partCountMax])
       if failed { ErrorLine(text: S.t("err.save")) }
+    } bar: {
       RentalButton(key: "kit.save", main: true) {
         if app.saveKit(name: name, parts: parts, editing: kit?.id) != nil { nav.rental = .kits } else { failed = true }
       }
       .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 || parts.contains { $0.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
-      RentalButton(key: "common.cancel", id: "kit.cancel") { nav.rental = .kits }
     }
     .foregroundStyle(T.p.text)
   }
 
   private func partFields(_ part: Binding<Part>) -> some SwiftUI.View {
-    CardBox(raised: true) {
+    CardBox {
       VStack(alignment: .leading, spacing: T.gap) {
         RentalField(key: "kit.part_label", text: part.label, limit: app.partLabelLimit)
         Stepper(value: part.qty, in: app.returnRules[.partQtyMin]...app.returnRules[.partQtyMax]) {
@@ -62,7 +62,7 @@ struct KitScreen: SwiftUI.View {
               else { part.wrappedValue.views.append(angle) }
             }
             .buttonStyle(QuietButtonStyle())
-            .background(selected ? T.p.surface : Color.clear)
+            .background(RoundedRectangle(cornerRadius: T.radius.field).fill(selected ? T.p.raised : Color.clear))
             .accessibilityAddTraits(selected ? .isSelected : [])
             .disabled(selected && part.wrappedValue.views.count == 1)
           }

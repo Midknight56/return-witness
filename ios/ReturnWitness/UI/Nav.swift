@@ -18,3 +18,13 @@ final class Nav {
 
   func close() { sheet = nil }
 }
+
+extension Nav.RentalRoute {
+  /// A form, review or sign step: the tab bar hides and the next step is pinned at the bottom.
+  var isTask: Bool {
+    switch self {
+    case .desk, .kits, .history: false
+    case .kit, .out, .back, .pair, .missing, .marks, .sign, .packet: true
+    }
+  }
+}

@@ -7,9 +7,13 @@ final class RentalWalkTests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = ["-fresh", "-fakeModel", "-offline"]
     // LARGEST_TEXT=1 (TEST_RUNNER_LARGEST_TEXT on xcodebuild) runs the walk at the largest accessibility text size.
-    if ProcessInfo.processInfo.environment["LARGEST_TEXT"] == "1" {
+    let env = ProcessInfo.processInfo.environment
+    if env["LARGEST_TEXT"] == "1" {
       app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
     }
+    // TEXT_SIZE (a content size category name) and WIDTH (points) take the board's 320 point, 200% text pictures.
+    if let size = env["TEXT_SIZE"] { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
+    if let width = env["WIDTH"] { app.launchArguments += ["-width", width] }
     app.launch()
 
     let skip = app.buttons["Skip"]

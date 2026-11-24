@@ -8,8 +8,7 @@ struct HistoryScreen: SwiftUI.View {
 
   var body: some SwiftUI.View {
     let tag = search.trimmingCharacters(in: .whitespacesAndNewlines)
-    ScreenFrame(title: S.t("history.title"), titleID: "history.title") {
-      RentalButton(key: "common.back") { nav.rental = .desk }
+    ScreenFrame(title: S.t("history.title"), titleID: "history.title", lead: HeaderLead(key: "common.back") { nav.rental = .desk }) {
       RentalField(key: "history.search", text: $search, limit: app.assetTagLimit)
       if tag.isEmpty { closed } else { history(tag) }
     }
@@ -19,18 +18,17 @@ struct HistoryScreen: SwiftUI.View {
   @ViewBuilder private var closed: some SwiftUI.View {
     SectionTitle(S.t("history.closed"))
     if app.closedRentals.isEmpty { Text(S.t("history.empty")).font(T.body) }
-    ForEach(app.closedRentals, id: \.id) { rental in
-      let name = kitForRental(app.allKits, rental: rental)?.name
-      Button { nav.rental = .packet(rental.id) } label: {
-        CardBox {
-          VStack(alignment: .leading, spacing: T.space.snug) {
-            Text(name ?? S.t("rental.kit")).font(T.bodyBold)
-            Text("\(S.t("rental.back_at")) \(Dates.saved(rental.backAt ?? rental.updatedAt))").font(T.small)
+    if !app.closedRentals.isEmpty {
+      ListCard {
+        ForEach(app.closedRentals, id: \.id) { rental in
+          let name = kitForRental(app.allKits, rental: rental)?.name
+          ListRow(name: name ?? S.t("rental.kit"),
+                  detail: "\(S.t("rental.back_at")) \(Dates.saved(rental.backAt ?? rental.updatedAt))") {
+            nav.rental = .packet(rental.id)
           }
+          .disabled(name == nil)
         }
       }
-      .buttonStyle(.plain)
-      .disabled(name == nil)
     }
   }
 

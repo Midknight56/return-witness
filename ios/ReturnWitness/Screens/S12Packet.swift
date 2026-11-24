@@ -15,37 +15,21 @@ struct PacketScreen: SwiftUI.View {
   @State private var work: Task<Void, Never>?
 
   var body: some SwiftUI.View {
-    ScreenFrame(title: S.t("packet.title"), titleID: "packet.title") {
+    ScreenFrame(title: S.t("packet.title"), titleID: "packet.title",
+                lead: HeaderLead(key: "home.title", id: "packet.home") { nav.rental = .desk }, subtitle: view.kit.name) {
+      if let message { ErrorLine(text: S.t(message)) }
+      preview
+    } bar: {
+      // Pair board, Save a copy and Open a copy are list rows in the screen; PDF and Share are pinned.
       RentalButtonRow {
-        RentalButton(key: "home.title", id: "packet.home") { nav.rental = .desk }
-        RentalButton(key: "pair.title") { nav.rental = .pair(view.rental.id) }
-      }
-      RentalButtonRow {
-        RentalButton(key: "packet.pdf") {
+        RentalButton(key: "packet.pdf", icon: T.icon.pdf) {
           pdf = app.packetPDF(view, draft: draft)
           message = pdf == nil ? "err.save" : nil
         }
-        ShareLink(item: app.packetShareText(view, draft: draft)) { Text(S.t("packet.share")) }
-          .buttonStyle(.sandbagSecond)
+        ShareLink(item: app.packetShareText(view, draft: draft)) { IconWords(key: "packet.share", icon: T.icon.share) }
+          .buttonStyle(.sandbag)
+          .accessibilityLabel(S.t("packet.share"))
       }
-      RentalButtonRow {
-        RentalButton(key: "packet.save_copy") { nav.sheet = .saveCopy }
-        RentalButton(key: "packet.open_copy") { nav.sheet = .restore }
-      }
-      RentalButton(key: "packet.write_summary") { writing.toggle() }
-      if writing {
-        RentalButtonRow {
-          RentalButton(key: "packet.on_device") { work = Task { await write() } }
-          RentalButton(key: "packet.in_cloud") {
-            if app.online, let request = app.packetRequest(view) { send = request }
-            else { work = Task { await write() } }
-          }
-        }
-        .disabled(busy)
-      }
-      if busy { ReadingMark() }
-      if let message { ErrorLine(text: S.t(message)) }
-      preview
     }
     .foregroundStyle(T.p.text)
     .onChange(of: view.rental) { _, _ in clearDraft() }
@@ -77,19 +61,35 @@ struct PacketScreen: SwiftUI.View {
     let rental = view.rental
     let signaturesMissing = !closeGuard(rental.signed, closeReason: nil, rules: app.returnRules).ok
     return VStack(alignment: .leading, spacing: T.gap) {
-      SectionTitle(S.t("packet.preview"))
-      Text(view.kit.name).font(T.bodyBold)
       CardBox {
         VStack(alignment: .leading, spacing: T.space.snug) {
+          SectionTitle(S.t("packet.preview"))
           Text(draft ?? app.packetSummary(view)).font(T.body).textSelection(.enabled)
           if let source { SourceChip(side: source) }
+          Button { writing.toggle() } label: { IconWords(key: "packet.write_summary", icon: T.icon.writeSummary) }
+            .buttonStyle(SandbagButtonStyle(kind: .second))
+            .fixedSize()
+            .accessibilityLabel(S.t("packet.write_summary"))
+            .accessibilityIdentifier("packet.write_summary")
+            .padding(.top, T.space.tight)
+          if writing {
+            RentalButtonRow {
+              RentalButton(key: "packet.on_device") { work = Task { await write() } }
+              RentalButton(key: "packet.in_cloud") {
+                if app.online, let request = app.packetRequest(view) { send = request }
+                else { work = Task { await write() } }
+              }
+            }
+            .disabled(busy)
+          }
+          if busy { ReadingMark() }
         }
       }
       SectionTitle(S.t("packet.unresolved"))
       if view.counts.missing.isEmpty && marks.isEmpty && !signaturesMissing {
         Text(S.t("missing.none")).font(T.body)
       }
-      ForEach(view.counts.missing, id: \.partId) { MissingCard(item: $0) {} }
+      ForEach(view.counts.missing, id: \.partId) { MissingCard(item: $0, compact: true) {} }
       ForEach(marks, id: \.id) { mark in
         CardBox {
           VStack(alignment: .leading, spacing: T.space.snug) {
@@ -101,6 +101,14 @@ struct PacketScreen: SwiftUI.View {
       if signaturesMissing {
         let result = closeGuard(rental.signed, closeReason: rental.closeReason, rules: app.returnRules)
         Text(S.t("reason.\(result.reason.rawValue)")).font(T.body)
+      }
+      ListCard {
+        ListRow(name: S.t("pair.title"), icon: T.icon.pairBoard) { nav.rental = .pair(view.rental.id) }
+          .accessibilityIdentifier("pair.title")
+        ListRow(name: S.t("packet.save_copy"), icon: T.icon.saveCopy) { nav.sheet = .saveCopy }
+          .accessibilityIdentifier("packet.save_copy")
+        ListRow(name: S.t("packet.open_copy"), icon: T.icon.openFolder) { nav.sheet = .restore }
+          .accessibilityIdentifier("packet.open_copy")
       }
       if let reason = rental.closeReason {
         CardBox {
