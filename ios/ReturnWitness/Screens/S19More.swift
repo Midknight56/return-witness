@@ -189,9 +189,9 @@ struct StatusSheet: View {
 
   var body: some View {
     ScreenFrame(title: S.t("chip.status"), close: { nav.close() }) {
-      HStack(spacing: T.gap) {
-        ChipView(text: app.signalWords, kind: app.online ? .plain : .waiting, icon: app.online ? "wifi" : "wifi.slash")
-        StatusChips.sync(app)
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: T.gap) { StatusChips.signal(app, fixed: false); StatusChips.sync(app, fixed: false) }
+        VStack(alignment: .leading, spacing: T.gap) { StatusChips.signal(app, fixed: false); StatusChips.sync(app, fixed: false) }
       }
       Text(S.t(app.online ? "more.signal_on" : "more.signal_off")).font(T.body).foregroundStyle(T.p.text)
       Button(S.t("more.ledger")) { nav.sheet = .ledger }.buttonStyle(.sandbag)
@@ -236,7 +236,14 @@ struct AccountScreen: View {
   }
 
   private func row(_ a: String, _ b: String) -> some View {
-    HStack { Text(a).font(T.body).foregroundStyle(T.p.text); Spacer(); Text(b).font(T.bodyBold).foregroundStyle(T.p.text) }
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: T.gap) { Text(a).font(T.body).foregroundStyle(T.p.text); Spacer(minLength: 0); Text(b).font(T.bodyBold).foregroundStyle(T.p.text).padding(.trailing, T.space.hair) }
+      VStack(alignment: .leading, spacing: T.space.hair) {
+        Text(a).font(T.body).foregroundStyle(T.p.text)
+        Text(b).font(T.bodyBold).foregroundStyle(T.p.text)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
   }
 }
 
@@ -333,7 +340,7 @@ struct RestoreScreen: View {
         OpenOlderButtons(key: ready.key, cancel: S.t("restore.keep"))
       } else {
         if let error { ErrorLine(text: error).accessibilityIdentifier("restore.error") }
-        Button(S.t("more.restore")) { picking = true }.buttonStyle(.sandbag)
+        Button { picking = true } label: { Text(S.t("more.restore")).padding(.horizontal, T.space.snug).fixedSize(horizontal: false, vertical: true) }.buttonStyle(.sandbag)
       }
     }
     .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { r in
