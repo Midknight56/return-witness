@@ -1,5 +1,6 @@
 package com.midknightltd.returnwitness.ui
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -107,11 +108,11 @@ internal class JudgeWalk(val rule: ComposeContentTestRule) {
 
     fun stop() = scope.cancel()
 
-    fun start(online: Boolean, device: DeviceStatus, answers: List<FakeAnswer> = emptyList()) {
+    fun start(online: Boolean, device: DeviceStatus, answers: List<FakeAnswer> = emptyList(), wrap: @Composable (@Composable () -> Unit) -> Unit = { it() }) {
         val core = DebugWorld(scope, device = FakeDeviceControl(device),
             world = FakeWorld(online = online, deviceAvailable = device == DeviceStatus.AVAILABLE),
             answers = answers, online = online).core
-        rule.setContent { ReturnWitnessApp(core) }
+        rule.setContent { wrap { ReturnWitnessApp(core) } }
         press("common.next")
         press("common.next")
         press("common.start")

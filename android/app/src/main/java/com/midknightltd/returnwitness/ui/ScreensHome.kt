@@ -107,8 +107,8 @@ internal fun RentalDeskScreen(core: Core, nav: NavState, id: String) {
 }
 
 @Composable
-internal fun RwButton(text: String, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) =
-    ActionButton(text, primary, Modifier.fillMaxWidth(), enabled, onClick)
+internal fun RwButton(text: String, primary: Boolean = false, enabled: Boolean = true, icon: String? = null, onClick: () -> Unit) =
+    ActionButton(text, primary, Modifier.fillMaxWidth(), enabled, icon, onClick)
 
 @Composable
 internal fun RwText(value: String) = Text(value, style = Type.body, color = Tokens.p.text)
