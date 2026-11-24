@@ -6,7 +6,7 @@ import { savedText, todayIso } from '../app/format';
 import { go, rentalRoute, useRoute } from '../app/route';
 import { currentKits } from '../data/rentals';
 import type { RentalSnapshot } from '../data/repo';
-import { Button, Field, t } from '../ui/parts';
+import { Button, Field, Select, t } from '../ui/parts';
 import { ScreenHead } from '../ui/frame';
 import { Kits } from './S04Kits';
 import { KitEditor } from './S05Kit';
@@ -122,9 +122,9 @@ function Desk({ snap }: { snap: RentalSnapshot }) {
         {!snap.rentals.length && <p class="flush" role="status">{t('home.empty')}</p>}
         {adding && <form class="card" onSubmit={(event) => { event.preventDefault(); void open(); }}>
           <Field id="rental-kit" label={t('rental.kit')}>
-            <select class="input" id="rental-kit" value={selected?.id} onChange={(event) => setChosen(event.currentTarget.value)}>
+            <Select id="rental-kit" value={selected?.id} onChange={(event) => setChosen(event.currentTarget.value)}>
               {kits.map((kit) => <option key={kit.id} value={kit.id}>{kit.name}</option>)}
-            </select>
+            </Select>
           </Field>
           <Field id="rental-due" label={t('rental.due_at')}>
             <input class="input" id="rental-due" type="date" value={due} required onInput={(event) => setDue(event.currentTarget.value)} />
@@ -137,7 +137,7 @@ function Desk({ snap }: { snap: RentalSnapshot }) {
         </form>}
         <div class="row-btns">
           {/* One filled button per screen: with the form open, Open rental is the filled one. */}
-          <Button kind={adding ? 'second' : 'main'} onClick={() => kits.length ? setAdding(true) : go('kit')}>{t('desk.new_rental')}</Button>
+          <Button kind={adding ? 'second' : 'main'} class="rw-full" onClick={() => kits.length ? setAdding(true) : go('kit')}>{t('desk.new_rental')}</Button>
           <Button onClick={() => go('kits')}>{t('kits.title')}</Button>
           <Button onClick={() => go('history')}>{t('history.title')}</Button>
         </div>

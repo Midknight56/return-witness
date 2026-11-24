@@ -52,6 +52,8 @@ const cut = (page: Page) => page.evaluate(() => {
     if (['auto', 'scroll'].includes(s.overflowX) && el.scrollWidth > el.clientWidth + 1) out.push(`scrolls: ${el.className} "${(el.textContent ?? '').slice(0, 40)}"`);
     if (el.matches('.mono, .mono *') && el.scrollWidth > el.clientWidth + 1) out.push(`cut: ${el.className} "${(el.textContent ?? '').slice(0, 40)}"`);
     if (el.matches('.model-list') && ['auto', 'scroll'].includes(s.overflowX)) out.push('model-list is a scroll box');
+    // A parent can clip what its child pushes past the screen: no word may end beyond the screen's right edge.
+    if (el.matches('.whole-word') && s.visibility !== 'hidden' && !el.closest('.table-measure') && el.getBoundingClientRect().right > window.innerWidth) out.push(`past the screen: "${(el.textContent ?? '').slice(0, 40)}"`);
   }
   return out;
 });

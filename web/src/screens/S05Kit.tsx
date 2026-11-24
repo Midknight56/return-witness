@@ -5,7 +5,7 @@ import enums from '@shared/schemas/domain_enums.json';
 import rules from '@shared/rules/return_rules.json';
 import { app, guarded } from '../app/core';
 import { go } from '../app/route';
-import { Button, Field, t } from '../ui/parts';
+import { BottomAction, Button, Field, t } from '../ui/parts';
 import { ScreenHead } from '../ui/frame';
 import { keepFormFieldFocus } from './S06Out';
 
@@ -71,9 +71,11 @@ export function KitEditor({ kit, rentals }: { kit?: Kit; rentals: Rental[] }) {
       })}
       <div class="row-btns">
         <Button disabled={parts.length >= rules.part_count_max.value} onClick={() => setParts((rows) => [...rows, newPart()])}>{t('kit.add_part')}</Button>
+      </div>
+      <BottomAction>
         <Button kind="main" type="submit" disabled={busy} onPointerDown={keepFormFieldFocus}>{t('kit.save')}</Button>
         <Button onClick={() => go('kits')}>{t('common.cancel')}</Button>
-      </div>
+      </BottomAction>
     </form>
   </section>;
 }

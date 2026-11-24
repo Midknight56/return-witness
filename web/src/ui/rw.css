@@ -38,7 +38,6 @@ h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.1; }
 .btn.main { background: var(--main); color: var(--main-text); border-color: var(--main); min-height: 52px; }
 .btn.small-btn { font-size: var(--fs-btn); }
 .btn:is([disabled], [aria-disabled='true']) { border-bottom-width: 2px; }
-.btn .icon { width: 1.16em; height: 1.16em; }
 .btn[aria-pressed='true'] { background: var(--raised); border-color: var(--text); }
 .seg .btn[aria-pressed='true'] { border-color: var(--text); }
 /* A text step (Skip, Previous, Next): capitals, underlined or with a chevron, a 44 high target. */
@@ -46,7 +45,6 @@ h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.1; }
   font-family: var(--head); font-size: var(--fs-btn); font-weight: 700; letter-spacing: .03em; text-transform: uppercase; cursor: pointer; }
 .rw-link.under { text-decoration: underline; text-underline-offset: 4px; }
 .rw-link[aria-pressed='true'] { text-decoration-thickness: 3px; }
-.rw-link .icon { width: 1.16em; height: 1.16em; }
 .rw-link:is([disabled], [aria-disabled='true']) { color: var(--text2); cursor: not-allowed; text-decoration: underline dashed; text-underline-offset: 4px; }
 .row-btns > .rw-link { flex: 0 1 auto; }
 /* Button groups wrap: each button's basis is in em, so it doubles with the text (the board's 90 and 120 pt times the text size). */
@@ -68,7 +66,6 @@ h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.1; }
 .rw-titlerow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap); }
 .rw-titlerow .head-title { padding: 0; }
 .rw-hint { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-small); color: var(--text2); }
-.rw-hint .icon { width: 1.3em; height: 1.3em; }
 .rw-kv { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px var(--gap); border-top: 1px solid var(--hair); padding-top: var(--gap); }
 .rw-kv-label { font-size: var(--fs-small); font-weight: 700; color: var(--text2); }
 .rw-section { font-family: var(--head); font-size: var(--fs-btn); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text2); }
@@ -81,7 +78,6 @@ h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.1; }
   box-shadow: inset 0 0 0 1.5px var(--slot-edge); font-size: var(--fs-chip); font-weight: 700; line-height: 1.2; }
 .rw-absent { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 7px; border-radius: 14px; border: 2px dashed var(--missing); color: var(--missing);
   font-size: var(--fs-chip); font-weight: 700; line-height: 1.2; }
-.rw-present .icon, .rw-absent .icon, .rw-note .icon, .rw-miss .icon { width: 1.3em; height: 1.3em; }
 .rw-note { display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px; border-radius: 8px; background: var(--wait); color: var(--wait-text); font-size: var(--fs-small); font-weight: 700; }
 .rw-missing { background: transparent; box-shadow: none; border: 2px dashed var(--missing); }
 .rw-miss { display: flex; align-items: center; gap: 6px; font-size: var(--fs-small); font-weight: 700; color: var(--missing); }
@@ -92,7 +88,7 @@ h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.1; }
 .rw-counts > div { display: flex; flex-direction: column; gap: 2px; }
 .rw-counts dt { order: 2; font-size: var(--fs-small); font-weight: 700; color: var(--text2); }
 .rw-counts dd { order: 1; margin: 0; display: flex; align-items: center; gap: 6px; font-family: var(--head); font-size: min(var(--fs-num), 20vw); font-weight: 800; line-height: 1; }
-.rw-counts dd .icon { width: .7em; height: .7em; }
+.rw-counts dd .icon { font-size: inherit; width: .7em; height: .7em; }
 .rw-counts .short dt, .rw-counts .short dd { color: var(--missing); }
 .rw-tray { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px; border-radius: 12px; background: var(--foam); box-shadow: var(--slotcut); }
 .rw-tray > span { aspect-ratio: 1.25; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
@@ -109,11 +105,24 @@ h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.1; }
 .rw-kitname { color: var(--text2); margin-top: calc(-1 * var(--gap)); }
 .rw-missline { color: var(--missing); font-weight: 600; }
 
-/* The pinned bar keeps 16 from the screen's foot (the kit's 12 failed the layout gate). With the keyboard open or a short
+/* With the keyboard open or a short
    screen (under 480 high) two stacked buttons at large text would cover most of it, so the bar then sits at the foot of the
    content and scrolls with it. */
-.bottom-action { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 @media (max-height: 480px) {
   .bottom-action { position: static; margin: var(--edge) calc(-1 * var(--edge)) calc(-1 * var(--edge)); }
   .content:has(> [data-bottom-action], > * [data-bottom-action]) { padding-bottom: calc(var(--edge) + env(safe-area-inset-bottom)); }
 }
+
+/* Home: New rental on its own full width row, Kits and History as a pair under it (the board and the iPhone). */
+.row-btns > .btn.rw-full { flex: 1 1 100%; }
+/* A long mono name wraps: no scroll box, nothing cut at the card edge. */
+.model-list { overflow-x: visible; }
+.model-list .whole-word, .mono, .table-stack, .table-stack * { overflow-wrap: break-word; }
+.table-stack { overflow-x: visible; }
+/* A whole word stays on one line while the line is wide enough (the layout gate never lets a word break at its hyphens):
+   its box is as wide as the word, and only a line narrower than the word makes it break. */
+.mono .whole-word, .model-list .whole-word, .table-record .whole-word { display: inline-block; width: max-content; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+/* A tab keeps 8 px round its icon and label (the kit's icon grew to 22 and its 4 px padding failed the layout gate). */
+@media (max-width: 899.98px) { .tab { min-height: 56px; padding: 8px 4px; } }
+/* In a stacked table row the value may be narrower than its word: the word then breaks instead of leaving the screen. */
+.table-record dd { min-width: 0; max-width: 100%; }

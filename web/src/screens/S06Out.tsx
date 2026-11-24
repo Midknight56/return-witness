@@ -12,7 +12,7 @@ import { go, rentalRoute } from '../app/route';
 import { photoFor, preparePhoto } from '../data/photos';
 import type { MarkDraft } from '../data/rentals';
 import type { RentalView } from '../logic/rentalView';
-import { BottomAction, Button, Field, Reading, Seg, SourceChip, t, type ChipSource } from '../ui/parts';
+import { BottomAction, Button, Field, Reading, Seg, Select, SourceChip, t, type ChipSource } from '../ui/parts';
 import { Icon, ScreenHead } from '../ui/frame';
 
 export function keepFormFieldFocus(event: TargetedPointerEvent<HTMLButtonElement>) {
@@ -262,10 +262,10 @@ function CaptureSlot({ rental, kit, observations, phase, part, view, old, out, a
             {t(`mark.kind.${item.kind}`)} {item.text}
           </label>
           {item.picked && !item.part_id && <Field id={'mark-part-' + i} label={t('reason.needs_pick')}>
-            <select class="input" id={'mark-part-' + i} required value={item.part_id} onChange={(event) => updateMark(i, { part_id: event.currentTarget.value })}>
+            <Select id={'mark-part-' + i} required value={item.part_id} onChange={(event) => updateMark(i, { part_id: event.currentTarget.value })}>
               <option value="">{t('rental.kit')}</option>
               {kit.parts.map((row) => <option key={row.part_id} value={row.part_id}>{row.label}</option>)}
-            </select>
+            </Select>
           </Field>}
         </div>)}
         <Field id="capture-mark" label={t('capture.marks')}>

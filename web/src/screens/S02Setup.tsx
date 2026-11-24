@@ -3,7 +3,7 @@ import { app } from '../app/core';
 import { act } from '../app/act';
 import { go } from '../app/route';
 import { WorkspaceExistsError } from '../data/repo';
-import { Field, t } from '../ui/parts';
+import { BottomAction, Button, Field, Select, t } from '../ui/parts';
 import { ScreenHead } from '../ui/frame';
 import { nameHint } from '../app/strings';
 import camera from '@shared/fixtures/returns/r01.json';
@@ -50,11 +50,13 @@ export function Setup() {
           <input id="workspace-name" class="input" value={name} placeholder={nameHint()} maxLength={60} required onInput={(e) => setName(e.currentTarget.value)} />
         </div>
         <Field id="starter-kit" label={t('shop_setup.starter_kit')} hint={t('shop_setup.first_run')}>
-          <select id="starter-kit" class="input" value={starter} onChange={(e) => setStarter(e.currentTarget.value)}>
+          <Select id="starter-kit" value={starter} onChange={(e) => setStarter(e.currentTarget.value)}>
             {starters.map((kit) => <option key={kit.id} value={kit.id}>{kit.name}</option>)}
-          </select>
+          </Select>
         </Field>
-        <button type="submit" class="btn main" disabled={busy || !name.trim()}>{t('shop_setup.start')}</button>
+        <BottomAction>
+          <Button kind="main" type="submit" disabled={busy || !name.trim()}>{t('shop_setup.start')}</Button>
+        </BottomAction>
       </form>
     </section>
   );
