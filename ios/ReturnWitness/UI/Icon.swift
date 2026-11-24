@@ -95,7 +95,7 @@ struct SymbolIcon: View {
 }
 
 #if DEBUG
-/// Renders the bundled app icon.
+/// Renders the bundled app icon: the AppMark image (the board's icon SVG) when the app has one, else the drawn mark.
 @MainActor
 enum Icon {
   static func render(to path: String) {
@@ -103,10 +103,17 @@ enum Icon {
     let file = DomainFiles.loadForLaunch { try Theme.file(shared: AppInfo.sharedURL) }
     let dark = file.palettes[file.name]!.dark ?? file.palettes[file.name]!.light
     func c(_ role: String) -> Color { Color(uiColor: Theme.uiColor(dark[role] ?? 0)) }
-    let view = AppMark(size: 1024, background: c("background"), slot: c("slot"), tick: c("slot_text"),
-                       missing: Color(uiColor: Theme.uiColor(Theme.iconMissing)), square: true)
+    let view = Group {
+      if let image = UIImage(named: "AppMark") {
+        Image(uiImage: image).resizable().interpolation(.high).frame(width: 1024, height: 1024)
+      } else {
+        AppMark(size: 1024, background: c("background"), slot: c("slot"), tick: c("slot_text"),
+                missing: Color(uiColor: Theme.uiColor(Theme.iconMissing)), square: true)
+      }
+    }
     let r = ImageRenderer(content: view)
     r.scale = 1
+    r.isOpaque = true
     if let data = r.uiImage?.pngData() { try? data.write(to: URL(fileURLWithPath: path)) }
   }
 }
