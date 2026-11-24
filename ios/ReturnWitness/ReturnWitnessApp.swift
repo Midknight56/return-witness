@@ -33,6 +33,10 @@ struct ReturnWitnessApp: App {
         .preferredColorScheme(T.p.hasDark ? nil : .light)
         .tint(T.p.accent)
         .dynamicTypeSize(Launch.textScale.map { _ in DynamicTypeSize.xxxLarge } ?? .large)
+        .task {
+          await app.registerRentalJobs()
+          await app.runQueue()
+        }
         .onOpenURL { GoogleSignInReturn.handle($0) }
         .sheet(isPresented: .constant(!app.syncConflicts.isEmpty)) {
           if let c = app.syncConflicts.first { ConflictSheet(change: c).environment(app) }
@@ -73,10 +77,13 @@ struct RootView: View {
         .background(T.p.background)
       } else if let workspace = app.workspace {
         MainTabs(workspace: workspace)
+          .id(workspace.createdAt)
+          .onChange(of: workspace.createdAt) { _, _ in nav.rental = .desk }
+          .onChange(of: app.rentalOwner) { _, _ in nav.rental = .desk }
       } else if !app.prefs.tourDone {
         TourScreen { app.finishTour(skipped: $0) }
       } else {
-        SetupScreen { nav.tab = .home }
+        SetupScreen { nav.rental = .desk; nav.tab = .home }
       }
     }
     .background(T.p.background.ignoresSafeArea())

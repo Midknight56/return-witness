@@ -16,7 +16,12 @@ extension AppModel {
     if consent.adult != "yes" { return S.t("more.cloud_reason_age") }
     guard let country = consent.currentCountry else { return S.t("up.pick_country") }
     if !remoteFresh { return S.t("more.cloud_reason_fetch") }
-    if !remoteCloudEnabled || !cloudCountries.contains(country) { return S.t("more.cloud_reason_country") }
+    if !remoteCloudEnabled { return S.t("more.cloud_reason_off") }
+    let countries = cloudCountries
+    if !countries.contains(country.uppercased()) { return S.t("more.cloud_reason_country") }
+    if let remoteCloudCountries, remoteCloudCountries.map({ $0.uppercased() }).sorted() != countries.sorted() {
+      return S.t("more.cloud_reason_off")
+    }
     if PersonalScan.hit(text, values: personalFields) { return S.t("up.personal") }
     return nil
   }
@@ -69,11 +74,30 @@ extension AppModel {
     let modelName: String
     let text: String
     /// Pictures that go up with the text. The send sheet shows each one, and Send waits for the image tick.
-    var files: [FilePart] = []
+    let files: [FilePart]
+    let owner: String?
+    let shop: String?
+
+    init(feature: String, title: String, modelName: String, text: String, files: [FilePart] = [], owner: String? = nil,
+         shop: String? = nil) {
+      self.feature = feature
+      self.title = title
+      self.modelName = modelName
+      self.text = text
+      self.files = files
+      self.owner = owner
+      self.shop = shop
+    }
+
+    var canQueueOffline: Bool { feature == RentalFeature.compareKit.rawValue }
   }
 
   func recordSend(_ request: SendRequest) -> Bool {
-    let record = PayloadLogRec(attemptId: Dates.newId(), feature: request.feature, at: Dates.stamp(),
+    if let owner = request.owner {
+      guard owner == rentalOwner, request.shop == workspace?.createdAt, flags.isCloudOn,
+            cloudBlock(text: request.text, personalFields: renterValues) == nil else { return false }
+    }
+    let record = PayloadLogRec(attemptId: request.id.uuidString.lowercased(), feature: request.feature, at: Dates.stamp(),
                                payloadSha256: Self.sha(request.text),
                                contentBytes: request.text.utf8.count + request.files.reduce(0) { $0 + $1.data.count },
                                displayText: request.text)

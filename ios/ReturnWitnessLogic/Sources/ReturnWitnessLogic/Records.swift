@@ -306,7 +306,7 @@ public struct ConfirmedObservation: Codable, Equatable, Sendable {
   }
 }
 
-public struct Observation: Codable, Equatable, Sendable {
+public struct PartObservation: Codable, Equatable, Sendable {
   public var id: String
   public var rentalId: String
   public var phase: Phase

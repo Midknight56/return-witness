@@ -28,7 +28,7 @@ struct ReturnsTests {
     #expect(rental.kitVersion == kit.version)
     let observations = try #require(item["observations"]?.array).map { json in
       #expect(schemas.isValid(json, schema: "observation.schema.json"))
-      let observation = try json.decode(Observation.self)
+      let observation = try json.decode(PartObservation.self)
       #expect(observation.rentalId == rental.id)
       #expect(kit.parts.first { $0.partId == observation.partId }?.views.contains(observation.view) == true)
       return observation
@@ -64,7 +64,7 @@ struct ReturnsTests {
     let sample = try Fixtures.fixture("logic/domain_records")
     var original = try #require(sample["observations"]?.object)
     original["photo_local_id"] = .null
-    let observation = try LogicJSON.object(original).decode(Observation.self)
+    let observation = try LogicJSON.object(original).decode(PartObservation.self)
     let prior: Revision = try Fixtures.record("revisions")
     let result = try editConfirmedField(
       observation, history: [], edit: .count(0), id: prior.id, at: prior.at, rules: rules

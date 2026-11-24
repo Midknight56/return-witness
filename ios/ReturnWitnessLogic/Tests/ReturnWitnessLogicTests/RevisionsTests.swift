@@ -5,7 +5,7 @@ struct RevisionsTests {
   let rules = try! ReturnRules(shared: Fixtures.shared)
 
   @Test func appendsNoteFlagAndCountChangesWithoutMutatingHistory() throws {
-    let observation: Observation = try Fixtures.record("observations")
+    let observation: PartObservation = try Fixtures.record("observations")
     let prior: Revision = try Fixtures.record("revisions")
     let golden = try Fixtures.fixture("logic/revision_cases")
     for (field, edit) in [("note", ConfirmedEdit.note(try #require(golden["note"]?["new"]?.text))),
@@ -32,7 +32,7 @@ struct RevisionsTests {
   }
 
   @Test func rejectsInvalidConfirmedCounts() throws {
-    let observation: Observation = try Fixtures.record("observations")
+    let observation: PartObservation = try Fixtures.record("observations")
     let prior: Revision = try Fixtures.record("revisions")
     for edit: ConfirmedEdit in [.count(100), .present(false)] {
       #expect(throws: LogicError.invalidConfirmedCount) {

@@ -47,7 +47,7 @@ enum ShellTestScenario: String {
     switch self {
     case .imageSend:
       // A send with one picture: the sheet must show it and hold Send until the image tick.
-      SendSheet(request: AppModel.SendRequest(feature: "f_test", title: "Read a label", modelName: "test-model",
+      SendSheet(request: AppModel.SendRequest(feature: "f_test", title: S.t("up.feature_f1_picture"), modelName: "test-model",
                                               text: S.t("up.exact_picture"), files: [Self.testPicture]),
                 onSend: {}, onNotNow: {})
     case .clashCard:

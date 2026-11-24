@@ -8,7 +8,7 @@ struct CountsTests {
   @Test func latestConfirmationAcrossViewsAndExtraParts() throws {
     let kit: Kit = try Fixtures.record("kits")
     let rental: Rental = try Fixtures.record("rentals")
-    let out: Observation = try Fixtures.record("observations")
+    let out: PartObservation = try Fixtures.record("observations")
     let golden = try Fixtures.fixture("logic/counts_cases")
     var back = out
     back.phase = .back
@@ -35,7 +35,7 @@ struct CountsTests {
   @Test func invalidAndMaximumCounts() throws {
     let kit: Kit = try Fixtures.record("kits")
     var rental: Rental = try Fixtures.record("rentals")
-    var back: Observation = try Fixtures.record("observations")
+    var back: PartObservation = try Fixtures.record("observations")
     back.phase = .back
     for count in [-1, 100] {
       back.confirmed.count = count

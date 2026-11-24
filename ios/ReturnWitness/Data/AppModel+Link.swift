@@ -138,7 +138,7 @@ extension AppModel {
       try moveOwnerFiles([(parkedFiles, folder, parked)])
       do {
         let root: [(kind: String, id: String, value: JSONValue)] = record == .null ? [] : [("workspace", Self.workspaceId, record)]
-        try store.replace(kinds: ["workspace", "applied_job"] + syncTable.top, with: root + pulledRows(tree))
+        try store.replace(kinds: ["workspace", "applied_job"] + rentalStoreKinds, with: root + pulledRows(tree, keepLocalFields: false))
       } catch {
         try? moveOwnerFiles([(parkedFiles, parked, folder)])
         throw error
@@ -158,6 +158,7 @@ extension AppModel {
     }
     await jobStore.load()
     consent.fileGrants = []
+    try? privateStore.remove(payloads.map { ("payload_log", $0.attemptId) })
     saveConsent()
     await refreshJobs()
     syncWaiting = 0

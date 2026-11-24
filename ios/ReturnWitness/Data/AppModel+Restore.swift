@@ -13,7 +13,7 @@ extension AppModel {
     let key: String
     let date: String
     let name: String
-    /// Records in the copy, as web counts them: the workspace is the shell's one record.
+    /// Records in the copy, including the workspace.
     let count: Int
     var id: String { key }
   }
@@ -39,7 +39,10 @@ extension AppModel {
     }
   }
 
-  static func recordCount(in copy: JSONValue) -> Int { copy["workspace"] == nil ? 0 : 1 }
+  static func recordCount(in copy: JSONValue) -> Int {
+    guard copy["workspace"] != nil else { return 0 }
+    return 1 + (copy["rental"]?["body"]?["records"]?.objectValue?.count ?? 0)
+  }
 
   private func workspaceRecord(in copy: JSONValue) -> JSONValue? {
     guard copy["format"] == .string(Exporter.format), copy["version"] == .number(1),
@@ -48,7 +51,8 @@ extension AppModel {
   }
 
   func keepOlder(_ copy: JSONValue) -> String? {
-    guard workspaceRecord(in: copy) != nil, case var .object(value) = copy else { return nil }
+    guard workspaceRecord(in: copy) != nil, (try? rentalCopyRows(copy)) != nil,
+          case var .object(value) = copy else { return nil }
     value["kept_on"] = .string(Dates.stamp())
     let key = "\(Dates.newId()).json"
     do {
@@ -82,7 +86,8 @@ extension AppModel {
 
   func openOlderWorkspace(_ key: String) -> Bool {
     guard !accountSwitching, !deletingData, let url = olderURL(key), let copy = try? Exporter.read(url),
-          case var .object(record)? = workspaceRecord(in: copy) else { return false }
+          case var .object(record)? = workspaceRecord(in: copy), let rows = try? rentalCopyRows(copy) else { return false }
+    let oldPaths = appRows().keys.compactMap { storeRow($0) }
 
     var saved: String?
     if let workspace {
@@ -94,7 +99,8 @@ extension AppModel {
     record["updated_at"] = .string(Dates.stamp())
 
     do {
-      try store.put(json: .object(record), kind: "workspace", id: Self.workspaceId)
+      try store.replace(kinds: ["workspace", "applied_job"] + rentalStoreKinds,
+                        with: [("workspace", Self.workspaceId, .object(record))] + rows)
     } catch {
       if let saved { discardOlder(saved) }
       lastError = String(describing: error)
@@ -102,7 +108,10 @@ extension AppModel {
     }
     discardOlder(key)
     reload()
-    journalSync(put: [("workspace", Self.workspaceId)], remove: [])
+    let added = rows.filter { $0.kind != "blobs" }.map { (kind: $0.kind, id: $0.id) }
+    let removed = oldPaths.filter { row in !added.contains(where: { $0 == row }) }
+    journalSync(put: [("workspace", Self.workspaceId)] + added, remove: removed)
+    log("copy_open")
     return true
   }
 }

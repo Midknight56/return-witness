@@ -3,7 +3,7 @@ import Testing
 
 struct PairTests {
   @Test func oneSidedViewsAndNewestConfirmationPerPhase() throws {
-    let out: Observation = try Fixtures.record("observations")
+    let out: PartObservation = try Fixtures.record("observations")
     let golden = try Fixtures.fixture("logic/pair_cases")
     var back = out
     back.id = "back-front"
