@@ -5,13 +5,11 @@
   "app.tour.2.line": "The reader on this phone works with no signal. Your pictures stay on this phone.",
   "app.tour.3.title": "One packet you both sign.",
   "app.tour.3.line": "Missing parts, old marks and unsure changes, in one handover packet.",
-
   "shop_setup.title": "Set up your shop",
   "shop_setup.shop_name": "Shop name",
   "shop_setup.starter_kit": "Starter kit",
   "shop_setup.first_run": "Choose a starter kit to begin.",
   "shop_setup.start": "Start",
-
   "desk.title": "Desk",
   "desk.out": "Out",
   "desk.due_back": "Due back",
@@ -28,7 +26,6 @@
   "rental.open": "Open rental",
   "rental.close": "Close rental",
   "rental.close_reason": "Why are you closing without all signatures?",
-
   "kits.title": "Kits",
   "kits.empty": "No kits yet.",
   "kits.new": "New kit",
@@ -48,7 +45,6 @@
   "view.back": "Back",
   "view.label": "Label",
   "view.other": "Other",
-
   "capture.out_title": "Check out",
   "capture.back_title": "Check back in",
   "capture.camera": "Camera",
@@ -69,7 +65,6 @@
   "capture.count": "Count",
   "capture.out_picture": "Out picture",
   "capture.no_out_picture": "No out picture for this view.",
-
   "pair.title": "Pair board",
   "pair.out": "Out",
   "pair.back": "Back",
@@ -82,7 +77,6 @@
   "pair.no_back": "No back view.",
   "compare.part": "Compare part",
   "compare.kit": "Compare kit",
-
   "missing.title": "Missing parts",
   "missing.expected": "Expected",
   "missing.counted_out": "Counted out",
@@ -92,7 +86,6 @@
   "missing.found_late": "Found late",
   "missing.mark_found_late": "Mark found late",
   "missing.found_note": "Note about the part you found",
-
   "marks.title": "Review marks",
   "marks.empty": "No marks to review.",
   "marks.waiting": "Marks to review",
@@ -106,7 +99,6 @@
   "mark.status.known": "Known",
   "mark.status.new": "New",
   "mark.status.unsure": "Unsure",
-
   "sign.title": "Sign off",
   "sign.staff": "Staff",
   "sign.renter": "Renter",
@@ -118,7 +110,6 @@
   "sign.not_signed": "Not signed yet",
   "sign.one_signed": "Waiting for the other signature",
   "sign.both_signed": "Both signed",
-
   "packet.title": "Return packet",
   "packet.preview": "Preview",
   "packet.pdf": "PDF",
@@ -141,14 +132,12 @@
   "packet.status.known": "known",
   "packet.status.new": "new",
   "packet.status.unsure": "unsure",
-
   "history.title": "History",
   "history.search": "Search by tag",
   "history.closed": "Closed rentals",
   "history.marks": "Marks over time",
   "history.empty": "No closed rentals yet.",
   "history.no_matches": "No results for this tag.",
-
   "reason.signed": "All signatures are in.",
   "reason.reason_provided": "Closed with a reason.",
   "reason.signatures_or_reason_required": "Get both signatures at each check or enter a reason.",
@@ -162,10 +151,10 @@
   "reason.slots": "The draft could not use the shop name and date. The packet has a basic summary.",
   "reason.number": "A number in the draft did not match the records. The packet has a basic summary.",
   "reason.wording": "The draft used words outside the return check. The packet has a basic summary.",
-
   "up.feature_f1_picture": "Read a part picture",
   "up.feature_f2_note_marks": "Find marks in a note",
   "up.feature_f3_compare_part": "Compare part notes",
   "up.feature_f4_compare_kit": "Compare kit notes",
-  "up.feature_f5_packet": "Write a return summary"
+  "up.feature_f5_packet": "Write a return summary",
+  "model_still_none": "Still no on device model here. Type your notes yourself, or turn on Cloud help in More."
 }
