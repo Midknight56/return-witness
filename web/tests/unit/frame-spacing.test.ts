@@ -61,3 +61,10 @@ it('a long word wraps only when it is wider than its box', () => {
   const r = rule('.long-word');
   for (const part of [/display:\s*inline-block/, /width:\s*max-content/, /max-width:\s*100%/, /overflow-wrap:\s*anywhere/]) expect(r).toMatch(part);
 });
+
+it('on a short screen (the keyboard open) a sheet\'s pinned step scrolls with it, so it never covers the field', () => {
+  const short = css.search(/@media \(max-height: 480px\) \{[^\n]*\.sheet \.bottom-action \{ position: static; \}/);
+  expect(short).toBeGreaterThan(-1);
+  // Equal weight: the later rule wins, so the short screen rule must come after the sticky one.
+  expect(short).toBeGreaterThan(css.indexOf('.sheet .bottom-action { position: sticky;'));
+});

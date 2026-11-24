@@ -174,7 +174,9 @@ fun TopBar(
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         if (back != null) {
-            BackButton(onClick = back, close = onBack == null && head.close)
+            // 12 after Back (outside its tap area): the row spreads Back and the chips apart, so with no gap of its own
+            // they meet when they only just fit (1 dp at 320 dp with a true 200% text size).
+            BackButton(onClick = back, close = onBack == null && head.close, modifier = Modifier.padding(end = Tokens.gap))
         } else {
             Row(
                 modifier = Modifier.heightIn(min = Tokens.touch).semantics(mergeDescendants = true) { heading() },
