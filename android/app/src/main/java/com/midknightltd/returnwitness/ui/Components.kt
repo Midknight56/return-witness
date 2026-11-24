@@ -172,7 +172,7 @@ fun ActionButton(
     val fill = look.fill
     val ink = look.ink
     val edge = look.edge
-    val shape = RoundedCornerShape(Tokens.corner)
+    val shape = RoundedCornerShape(Tokens.buttonCorner)
 
     Box(
         modifier = modifier
@@ -180,12 +180,12 @@ fun ActionButton(
             .heightIn(min = Tokens.buttonHeight)
             .padding(bottom = 2.dp)
             .semantics { role = Role.Button }
-            .clip(RoundedCornerShape(Tokens.corner))
+            .clip(RoundedCornerShape(Tokens.buttonCorner))
             .background(if (look.dashed) Color.Transparent else if (kind == ActionKind.Main) Tokens.p.shade.copy(alpha = 0.35f) else edge)
             .padding(bottom = 2.dp) // creates the raised / set down 2pt edge effect
             .clip(shape)
             .background(fill)
-            .then(if (look.dashed) Modifier.dashedEdge(edge, Tokens.corner) else Modifier.border(1.dp, edge, shape))
+            .then(if (look.dashed) Modifier.dashedEdge(edge, Tokens.buttonCorner) else Modifier.border(Tokens.outline, edge, shape))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = Tokens.inner * 2, vertical = Tokens.inner),
         contentAlignment = Alignment.Center
@@ -194,10 +194,11 @@ fun ActionButton(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (icon != null) AppIcon(icon, tint = ink)
             Text(
-                text = text,
+                text = text.uppercase(),
                 style = Type.button,
                 color = ink,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.asWritten(text),
             )
         }
     }
@@ -634,23 +635,23 @@ fun AppMark(size: Dp = 28.dp, modifier: Modifier = Modifier) {
     // The app icon as a tile, as a home screen shows it: the icon's back layer fills a rounded square and the front
     // layer is drawn at 1.5 times (108 / 72), so its safe zone fills the tile.
     val context = androidx.compose.ui.platform.LocalContext.current
-    val back = androidx.compose.runtime.remember(context) {
-        (androidx.core.content.ContextCompat.getDrawable(context, com.midknightltd.returnwitness.R.mipmap.ic_launcher)
-            as? android.graphics.drawable.AdaptiveIconDrawable)?.background
+    // Both layers come from the launcher icon itself, so a vector or a picture foreground both work.
+    val icon = androidx.compose.runtime.remember(context) {
+        androidx.core.content.ContextCompat.getDrawable(context, com.midknightltd.returnwitness.R.mipmap.ic_launcher)
+            as? android.graphics.drawable.AdaptiveIconDrawable
     }
     Box(
         modifier = modifier.size(size).clip(RoundedCornerShape(size * 0.22f)).drawBehind {
-            back?.let { d ->
-                d.setBounds(0, 0, this.size.width.toInt(), this.size.height.toInt())
+            val w = this.size.width.toInt()
+            val h = this.size.height.toInt()
+            icon?.background?.let { d ->
+                d.setBounds(0, 0, w, h)
+                drawIntoCanvas { c -> d.draw(c.nativeCanvas) }
+            }
+            icon?.foreground?.let { d ->
+                d.setBounds(-w / 4, -h / 4, w + w / 4, h + h / 4)
                 drawIntoCanvas { c -> d.draw(c.nativeCanvas) }
             }
         },
-        contentAlignment = Alignment.Center,
-    ) {
-        androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(com.midknightltd.returnwitness.R.drawable.ic_launcher_foreground),
-            contentDescription = null,
-            modifier = Modifier.requiredSize(size * 1.5f),
-        )
-    }
+    )
 }

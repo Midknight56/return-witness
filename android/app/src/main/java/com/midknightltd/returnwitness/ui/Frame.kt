@@ -238,7 +238,7 @@ fun BottomBar(
 
 // ---------- Screens ----------
 
-private val titleStyle @Composable get() = Type.title.copy(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold)
+private val titleStyle @Composable get() = Type.title
 
 @Composable
 fun ScreenFrame(
@@ -340,7 +340,7 @@ private fun FitTitle(title: String) {
         val room = constraints.maxWidth
         val scale = if (wide > room && wide > 0) room.toFloat() / wide * 0.98f else 1f
         val fitted = if (scale < 1f) style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale) else style
-        Text(text = title, style = fitted, color = Tokens.p.text, modifier = Modifier.semantics { heading() })
+        Text(text = title.uppercase(), style = fitted, color = Tokens.p.text, modifier = Modifier.asWritten(title, asHeading = true))
     }
 }
 

@@ -44,6 +44,7 @@ class TitleFitTest {
 
     @Test fun aShortTitleKeepsItsSize() {
         val layout = lines("Home")
-        assertEquals(30f, layout.layoutInput.style.fontSize.value, 0.01f)
+        // The redesign sets a title at 34 (the board; it was 30).
+        assertEquals(34f, layout.layoutInput.style.fontSize.value, 0.01f)
     }
 }

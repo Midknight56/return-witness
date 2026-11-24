@@ -86,7 +86,9 @@ object Tokens {
     val touch = 48.dp
     val buttonHeight = 52.dp
     val chipHeight = 28.dp
+    /** Slots, cards and chips; a button is 8 (the redesign boards). */
     val corner = 14.dp
+    val buttonCorner = 8.dp
     val outline = 2.dp
     val hairline = 1.dp
     /** True when the app's boards draw its status chips with no fill of their own and a line edge. */
