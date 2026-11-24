@@ -141,6 +141,10 @@ try {
     await click('Confirm');
   }
   await page.locator('[data-screen="S8"]').waitFor();
+  // The board shows Camera body, the part with the note: step back to it.
+  const prev = page.getByRole('button', { name: 'Previous', exact: true });
+  for (let i = 0; i < 8 && await prev.isEnabled(); i++) await prev.click();
+  await page.getByText('Camera body', { exact: true }).first().waitFor();
   await shoot(SCREENS[1]);
   await click('Missing parts');
   await page.locator('[data-screen="S9"]').waitFor();
@@ -167,8 +171,12 @@ async function compose(name, boardPng, appPng, row) {
   await p.setContent(`<body style="margin:0;padding:16px;background:#fff;font:14px system-ui;display:flex;gap:40px;align-items:flex-start;width:max-content">
     <div><div style="margin:0 0 8px">Board</div><img src="${img(boardPng)}" style="width:${row.w}px"></div>
     <div><div style="margin:0 0 8px">App (Return Witness web, ${row.w} pt${row.text === 2 ? ', text 200%' : ''}, ${row.scheme})</div><img src="${img(appPng)}" style="width:${row.w}px"></div></body>`);
+  // Wait for both pictures, then grow the window to the page so the whole screen, pinned bar included, is in the file.
+  await p.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalHeight > 0));
+  const tall = await p.evaluate(() => document.documentElement.scrollHeight);
+  await p.setViewportSize({ width: 1000, height: tall });
   const file = join(out, `${name}.png`);
-  writeFileSync(file, await p.locator('body').screenshot());
+  writeFileSync(file, await p.screenshot({ fullPage: true }));
   await p.close();
   console.log(file);
 }

@@ -21,7 +21,11 @@ const platePicture = Buffer.from(
   'IQxggDBCGMEAYHMYfaNgYHSPvCi4AAAAASUVORK5CYII=',
   'base64',
 );
-const button = (page: Page, name: string) => page.getByRole('main').getByRole('button', { name, exact: true });
+// Back and Close sit in the header of the redesign frame (a Back that goes Home reads Home), outside main.
+const inHeader = new Set(['Back', 'Close', 'Home']);
+const button = (page: Page, name: string) => (inHeader.has(name)
+  ? page.locator('header.topbar').getByRole('button', { name, exact: true })
+  : page.getByRole('main').getByRole('button', { name, exact: true }));
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
 const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
 const words = (page: Page, text: string) => page.getByText(text, { exact: true });

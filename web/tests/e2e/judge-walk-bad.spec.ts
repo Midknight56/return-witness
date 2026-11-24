@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 import example from '../../../shared/fixtures/returns/r01.json' with { type: 'json' };
 
 test('a judge can keep a typed note offline and close with a reason', async ({ page }) => {
-  const click = (name: string) => page.getByRole('main').getByRole('button', { name, exact: true }).click();
+  // Back is in the header of the redesign frame, outside main.
+  const click = (name: string) => (name === 'Back' ? page.locator('header.topbar') : page.getByRole('main')).getByRole('button', { name, exact: true }).click();
   const field = (name: string) => page.getByRole('textbox', { name, exact: true });
   const words = (value: string) => page.getByText(value, { exact: true });
   const note = 'Label unreadable in picture';

@@ -24,7 +24,7 @@ html, body { font-size: var(--fs-body); }
 .content { padding-top: 12px; }
 
 /* Header: Back (or Home) in condensed capitals; the large title. */
-.head-back { font-family: var(--head); font-size: var(--fs-btn); font-weight: 700; letter-spacing: .03em; text-transform: uppercase; line-height: 1.1; padding: 0 8px 0 0; }
+.head-back { font-family: var(--head); font-size: var(--fs-btn); font-weight: 700; letter-spacing: .03em; text-transform: uppercase; line-height: 1.1; }
 .head-title { font-family: var(--head); font-size: var(--fs-title); font-weight: 800; line-height: 1; text-transform: uppercase; padding: 4px 0 0; }
 .topbar .mark-name { font-family: var(--head); font-size: var(--fs-btn); font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
 .topbar .strip { margin-left: 0; justify-content: flex-start; }
@@ -34,7 +34,7 @@ h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.1; }
 
 /* Buttons: one filled button per screen (the next step); the rest are outlined in foam grey green, not lime. */
 .btn { font-family: var(--head); font-size: var(--fs-btn); font-weight: 700; line-height: 1.1; letter-spacing: .03em; text-transform: uppercase;
-  min-height: 48px; padding: 6px 12px; gap: 6px; border-radius: var(--btn-radius); border: 2px solid var(--line); }
+  min-height: 48px; padding: 8px 12px; gap: 6px; border-radius: var(--btn-radius); border: 2px solid var(--line); }
 .btn.main { background: var(--main); color: var(--main-text); border-color: var(--main); min-height: 52px; }
 .btn.small-btn { font-size: var(--fs-btn); }
 .btn:is([disabled], [aria-disabled='true']) { border-bottom-width: 2px; }
@@ -42,7 +42,7 @@ h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.1; }
 .btn[aria-pressed='true'] { background: var(--raised); border-color: var(--text); }
 .seg .btn[aria-pressed='true'] { border-color: var(--text); }
 /* A text step (Skip, Previous, Next): capitals, underlined or with a chevron, a 44 high target. */
-.rw-link { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-height: 48px; padding: 6px 8px; border: 0; background: transparent; color: var(--text);
+.rw-link { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-height: 48px; padding: 8px; border: 0; background: transparent; color: var(--text);
   font-family: var(--head); font-size: var(--fs-btn); font-weight: 700; letter-spacing: .03em; text-transform: uppercase; cursor: pointer; }
 .rw-link.under { text-decoration: underline; text-underline-offset: 4px; }
 .rw-link[aria-pressed='true'] { text-decoration-thickness: 3px; }
@@ -53,7 +53,7 @@ h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.1; }
 .row-btns > .btn { flex: 1 1 4.8em; }
 .bottom-action > .btn { flex: 1 1 6.4em; }
 .rw-steps { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--gap); border-top: 1px solid var(--hair); padding-top: 6px; }
-.rw-tool { min-height: 44px; padding: 4px 12px 4px 8px; font-family: var(--font); font-size: var(--fs-chip); font-weight: 700; letter-spacing: 0; text-transform: none; }
+.rw-tool { min-height: 44px; padding: 8px 12px 8px 8px; font-family: var(--font); font-size: var(--fs-chip); font-weight: 700; letter-spacing: 0; text-transform: none; }
 
 /* Cards are foam: white (or charcoal) with a hairline edge, no lime. */
 .card { border: 0; box-shadow: inset 0 0 0 1px var(--hair); border-radius: var(--radius); padding: 14px; }
@@ -108,3 +108,12 @@ h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.1; }
 .rw-openitem { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px var(--gap); padding: 12px 14px; }
 .rw-kitname { color: var(--text2); margin-top: calc(-1 * var(--gap)); }
 .rw-missline { color: var(--missing); font-weight: 600; }
+
+/* The pinned bar keeps 16 from the screen's foot (the kit's 12 failed the layout gate). With the keyboard open or a short
+   screen (under 480 high) two stacked buttons at large text would cover most of it, so the bar then sits at the foot of the
+   content and scrolls with it. */
+.bottom-action { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+@media (max-height: 480px) {
+  .bottom-action { position: static; margin: var(--edge) calc(-1 * var(--edge)) calc(-1 * var(--edge)); }
+  .content:has(> [data-bottom-action], > * [data-bottom-action]) { padding-bottom: calc(var(--edge) + env(safe-area-inset-bottom)); }
+}

@@ -58,8 +58,21 @@ test('checks out and returns eight parts with a missing charger and one unsure m
   const [out, back] = await pair.locator(':scope > .card').all();
   const outBounds = (await out!.boundingBox())!;
   const backBounds = (await back!.boundingBox())!;
-  if (info.project.name === 'phone') expect(backBounds.y).toBeGreaterThan(outBounds.y);
-  else expect(backBounds.x).toBeGreaterThan(outBounds.x);
+  // The redesign sets Out and Back side by side as two slots (the README's Pair board), on the phone too.
+  expect(backBounds.x).toBeGreaterThan(outBounds.x);
+  expect(Math.abs(backBounds.y - outBounds.y)).toBeLessThan(2);
+  // They stack at 320 wide with text at 200%, as the board draws it (the text is doubled as reach-320.mjs does).
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.evaluate(() => {
+    const els = [...document.querySelectorAll('body *')];
+    const sizes = els.map((el) => parseFloat(getComputedStyle(el).fontSize));
+    els.forEach((el, i) => { if (sizes[i]) (el as HTMLElement).style.setProperty('font-size', `${sizes[i]! * 2}px`, 'important'); });
+  });
+  const outBig = (await out!.boundingBox())!;
+  const backBig = (await back!.boundingBox())!;
+  expect(backBig.y).toBeGreaterThan(outBig.y + outBig.height - 1);
+  await page.evaluate(() => document.querySelectorAll<HTMLElement>('body *').forEach((el) => el.style.removeProperty('font-size')));
+  await page.setViewportSize({ width: 393, height: 851 });
   await click(page, 'Missing parts');
   await expect(page.getByText('Battery charger', { exact: true })).toBeVisible();
   await expect(page.getByText('1 missing', { exact: true })).toBeVisible();
