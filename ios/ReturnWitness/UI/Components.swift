@@ -148,7 +148,7 @@ struct ChipView: View {
     let pill = RoundedRectangle(cornerRadius: T.radius.card)
     HStack(spacing: T.space.chipGap) {
       if let icon { SymbolIcon(icon, scale: T.iconSize.chip) }
-      Text(text).font(T.chip).lineLimit(1)
+      Text(text).font(T.chip).lineLimit(2).multilineTextAlignment(.leading)
     }
     .foregroundStyle(fg)
     .padding(.vertical, T.space.tight)

@@ -110,18 +110,20 @@ struct TopBar: View {
 /// The two status chips (signal, sync) with an icon and a word each. The tab header makes sync a button to the ledger;
 /// a task screen shows both as words only, so a tap cannot leave a half filled form.
 enum StatusChips {
-  static func signal(_ app: AppModel) -> some View {
-    ChipView(text: app.signalWords, kind: app.online ? .plain : .waiting, icon: app.online ? T.icon.online : T.icon.offline)
-      .fixedSize()
+  /// `fixed` keeps a chip on one line at its own width (the header's rows); a chip that is not fixed may wrap.
+  static func signal(_ app: AppModel, fixed: Bool = true) -> some View {
+    let chip = ChipView(text: app.signalWords, kind: app.online ? .plain : .waiting, icon: app.online ? T.icon.online : T.icon.offline)
+    return Group { if fixed { chip.fixedSize() } else { chip } }
   }
 
-  static func sync(_ app: AppModel) -> some View {
+  static func sync(_ app: AppModel, fixed: Bool = true) -> some View {
     let icon = switch app.syncState {
     case .savedHere: T.icon.device
     case .synced: T.icon.synced
     case .waiting: T.icon.waiting
     }
-    return ChipView(text: app.syncWords, kind: .plain, icon: icon).fixedSize()
+    let chip = ChipView(text: app.syncWords, kind: .plain, icon: icon)
+    return Group { if fixed { chip.fixedSize() } else { chip } }
   }
 }
 
