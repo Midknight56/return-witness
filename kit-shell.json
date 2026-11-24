@@ -1,5 +1,5 @@
 {
-  "kit_commit": "91ad9d99217e870ed550ae1d353729227e93ac25",
+  "kit_commit": "aad60b13b12c70ea7356eaa040172015e433fe02",
   "name": "Return Witness",
   "short": "Return Witness",
   "slug": "return-witness",
@@ -17,6 +17,7 @@
     "android/app/src/main/java/com/midknightltd/returnwitness/ui/Icons.kt": "d5b6f3076752df332fcf715517285c54d35d1217",
     "web/src/ui/icons.gen.ts": "d5b6f3076752df332fcf715517285c54d35d1217",
     "web/src/ui/parts.tsx": "d5b6f3076752df332fcf715517285c54d35d1217",
-    "web/src/ui/frame.tsx": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46"
+    "web/src/ui/frame.tsx": "ea5b6cc48ac7bc8e581928f1911e98f21ea98c46",
+    "android/app/src/main/java/com/midknightltd/returnwitness/ui/Components.kt": "aad60b13b12c70ea7356eaa040172015e433fe02"
   }
 }
