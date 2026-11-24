@@ -1,8 +1,10 @@
 package com.midknightltd.returnwitness.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.midknightltd.hybridkit.queue.JobStatus
 import com.midknightltd.hybridkit.queue.CloudJob
@@ -24,35 +26,55 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val kitJob = ObserveKitComparison(core, id)
-    ScreenFrame(title = S("pair.title"), onBack = { nav.systemBack() }) {
+    ScreenFrame(
+        title = S("pair.title"), onBack = { nav.systemBack() },
+        bottom = { RwButton(S("missing.title"), primary = true, enabled = !busy, icon = "arrow_forward") { nav.advance(Screen.Missing(id)) } },
+    ) {
         val pair = sorted.getOrNull(index)
         if (pair == null) RwText(S("pair.no_pair"))
         else {
-            kit?.parts?.find { it.part_id == pair.part_id }?.let { SectionTitle(it.label) }
-            RwText(viewWords(pair.view))
-            if (pair.out == null || pair.back == null) RwText(S("pair.no_pair"))
-            PairViews(core, pair)
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                ActionButton(S("pair.previous"), false, Modifier.weight(1f), enabled = index > 0 && !busy) { index--; message = null }
-                ActionButton(S("pair.next"), false, Modifier.weight(1f), enabled = index < sorted.lastIndex && !busy) { index++; message = null }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                RwTool(S("pair.zoom"), "zoom_in", enabled = pair.out?.photo_local_id != null || pair.back?.photo_local_id != null) { zoom = true }
             }
-            RwButton(S("pair.zoom"), enabled = pair.out?.photo_local_id != null || pair.back?.photo_local_id != null) { zoom = true }
+            RwCard {
+                RwHead(kit?.parts?.find { it.part_id == pair.part_id }?.label.orEmpty(), viewWords(pair.view))
+                if (pair.out == null || pair.back == null) RwText(S("pair.no_pair"))
+                PairViews(core, pair)
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    StepLink(S("pair.previous"), before = "chevron_left", enabled = index > 0 && !busy) { index--; message = null }
+                    StepLink(S("pair.next"), after = "chevron_right", enabled = index < sorted.lastIndex && !busy) { index++; message = null }
+                }
+            }
             if (zoom) ThemedDialog(onDismissRequest = { zoom = false },
                 title = { SectionTitle(S("pair.zoom")) },
                 text = { PairViews(core, pair, zoom = true) },
                 confirmButton = { QuietButton(S("common.close"), onClick = { zoom = false }) })
-            if (rental?.state == RentalState.BACK) RwButton(S("compare.part"), enabled = !busy && pair.back != null) {
-                busy = true
-                scope.launch {
-                    try {
-                        message = if (core.comparePart(id, pair)) null else S("reason.part_compare_refused")
-                    } finally {
-                        busy = false
+            if (rental?.state == RentalState.BACK) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap), maxItemsInEachRow = 2) {
+                    ActionButton(S("compare.part"), false, Modifier.weight(1f), enabled = !busy && pair.back != null) {
+                        busy = true
+                        scope.launch {
+                            try {
+                                message = if (core.comparePart(id, pair)) null else S("reason.part_compare_refused")
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                    ActionButton(S("compare.kit"), false, Modifier.weight(1f), enabled = !busy) {
+                        busy = true
+                        scope.launch {
+                            try {
+                                message = if (core.compareKit(id) == null) S("reason.kit_compare_refused") else null
+                            } finally {
+                                busy = false
+                            }
+                        }
                     }
                 }
             }
         }
-        if (rental?.state == RentalState.BACK) RwButton(S("compare.kit"), enabled = !busy) {
+        if (pair == null && rental?.state == RentalState.BACK) RwButton(S("compare.kit"), enabled = !busy) {
             busy = true
             scope.launch {
                 try {
@@ -70,7 +92,6 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
             else -> Unit
         }
         message?.let { RwText(it) }
-        RwButton(S("missing.title"), primary = true, enabled = !busy) { nav.advance(Screen.Missing(id)) }
     }
 }
 
@@ -84,26 +105,28 @@ internal fun ObserveKitComparison(core: Core, id: String): CloudJob? {
     return job
 }
 
+/** Out and Back side by side as two slots; they stack when there is no room (320 dp with the largest text). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun PairViews(core: Core, pair: ObservationPair, zoom: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-            ObservationView(core, pair.out, S("pair.out"), S("pair.no_out"), zoom)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-            ObservationView(core, pair.back, S("pair.back"), S("pair.no_back"), zoom)
-        }
+    FlowRow(
+        Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+        verticalArrangement = Arrangement.spacedBy(Tokens.gap), maxItemsInEachRow = 2,
+    ) {
+        RwSlot(Modifier.weight(1f).fillMaxRowHeight()) { ObservationView(core, pair.out, S("pair.out"), S("pair.no_out"), zoom) }
+        RwSlot(Modifier.weight(1f).fillMaxRowHeight()) { ObservationView(core, pair.back, S("pair.back"), S("pair.no_back"), zoom) }
     }
 }
 
 @Composable
 private fun ObservationView(core: Core, record: Observation?, title: String, empty: String, zoom: Boolean) {
-    SectionTitle(title)
+    Text(title.uppercase(), style = Type.heading, color = Tokens.p.secondText, modifier = Modifier.asWritten(title))
     if (record?.confirmed == null) RwText(empty)
     else {
         StoredPicture(core, record.photo_local_id, title, zoom = zoom)
         if (record.confirmed.label_text.isNotEmpty()) RwText(record.confirmed.label_text)
-        if (record.confirmed.note.isNotEmpty()) RwText(record.confirmed.note)
-        RwText(S(if (record.confirmed.present) "capture.present" else "capture.absent"))
+        if (record.confirmed.note.isNotEmpty()) NoteChip(record.confirmed.note)
+        if (record.confirmed.present) PresentChip("${S("capture.present")} ${record.confirmed.count}")
+        else MissingChip("${S("capture.absent")} ${record.confirmed.count}")
     }
 }

@@ -3,6 +3,13 @@ package com.midknightltd.returnwitness.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import com.midknightltd.returnwitness.data.*
 import com.midknightltd.returnwitness.logic.*
@@ -19,7 +26,9 @@ internal fun CaptureScreen(core: Core, nav: NavState, id: String, phase: Phase) 
     var index by rememberSaveable(id, phase) { mutableIntStateOf(0) }
     val current = slots.getOrNull(index)
     val title = S(if (phase == Phase.OUT) "capture.out_title" else "capture.back_title")
-    ScreenFrame(title = title, onBack = { nav.systemBack() }) {
+    // Confirm is the one filled button: the part card below hands it up, and it sits pinned under the screen.
+    var pinned by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    ScreenFrame(title = title, onBack = { nav.systemBack() }, bottom = pinned, task = true) {
         if (current == null || kit == null) {
             RwText(S("desk.empty"))
             return@ScreenFrame
@@ -35,24 +44,23 @@ internal fun CaptureScreen(core: Core, nav: NavState, id: String, phase: Phase) 
         val prior = if (phase == Phase.OUT) pair?.out else pair?.back
         val previousCount = rows.filter { it.phase == phase && it.part_id == part.part_id && it.confirmed != null }
             .maxByOrNull { it.at }?.confirmed?.count
-        RwText("${index + 1} / ${slots.size}")
-        FoamSlot(empty = prior?.confirmed?.present == false) {
-            SectionTitle(part.label)
-            RwText(viewWords(view))
-        }
-        key(part.part_id, view) {
-            CaptureView(core, id, phase, kit.parts, part, view, pair, previousCount, prior?.let(ws::skipReason).orEmpty()) {
-                if (index < slots.lastIndex) index++
-                else if (phase == Phase.OUT) nav.advance(Screen.SignOff(id, phase))
-                else nav.advance(Screen.Pairs(id))
+        RwCard {
+            RwHead(part.label, viewWords(view))
+            Text("${index + 1} / ${slots.size}", style = Type.small, color = Tokens.p.secondText)
+            key(part.part_id, view) {
+                CaptureView(core, id, phase, kit.parts, part, view, pair, previousCount, prior?.let(ws::skipReason).orEmpty(), { pinned = it }) {
+                    if (index < slots.lastIndex) index++
+                    else if (phase == Phase.OUT) nav.advance(Screen.SignOff(id, phase))
+                    else nav.advance(Screen.Pairs(id))
+                }
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            ActionButton(S("pair.previous"), false, Modifier.weight(1f), enabled = index > 0) { index-- }
-            ActionButton(S("pair.next"), false, Modifier.weight(1f), enabled = prior != null) {
-                if (index < slots.lastIndex) index++
-                else if (phase == Phase.OUT) nav.advance(Screen.SignOff(id, phase))
-                else nav.advance(Screen.Pairs(id))
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                StepLink(S("pair.previous"), before = "chevron_left", enabled = index > 0) { index-- }
+                StepLink(S("pair.next"), after = "chevron_right", enabled = prior != null) {
+                    if (index < slots.lastIndex) index++
+                    else if (phase == Phase.OUT) nav.advance(Screen.SignOff(id, phase))
+                    else nav.advance(Screen.Pairs(id))
+                }
             }
         }
     }
@@ -69,6 +77,7 @@ private fun CaptureView(
     pair: ObservationPair?,
     previousCount: Int?,
     savedSkipReason: String,
+    pin: ((@Composable () -> Unit)?) -> Unit,
     advance: () -> Unit,
 ) {
     val previous = if (phase == Phase.OUT) pair?.out else pair?.back
@@ -111,29 +120,37 @@ private fun CaptureView(
         }
     }
     if (phase == Phase.BACK) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-                SectionTitle(S("capture.out_picture"))
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap), maxItemsInEachRow = 2) {
+            RwSlot(Modifier.weight(1f)) {
+                Text(S("capture.out_picture"), style = Type.smallBold, color = Tokens.p.secondText)
                 StoredPicture(core, pair?.out?.photo_local_id, S("capture.out_picture"), S("capture.no_out_picture"))
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-                RwButton(S("capture.camera"), primary = true, enabled = !busy, onClick = camera)
-                photo?.let { Picture(it.bitmap, S("pair.back")) }
+            RwSlot(Modifier.weight(1f)) {
+                Text(S("pair.back"), style = Type.smallBold, color = Tokens.p.secondText)
+                if (photo != null) Picture(photo!!.bitmap, S("pair.back")) else PhotoSlot()
             }
         }
     } else {
-        RwButton(S("capture.camera"), primary = !typed, enabled = !busy, onClick = camera)
         photo?.let { Picture(it.bitmap, S("capture.out_picture")) }
     }
     if (photo == null && previous?.photo_local_id != null) {
         StoredPicture(core, previous.photo_local_id, S("capture.camera"))
+    } else if (photo == null && phase == Phase.OUT) PhotoSlot()
+    // Camera and Type are outlined (the filled button is Confirm, pinned); Skip is a link.
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap), itemVerticalAlignment = Alignment.CenterVertically) {
+        val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        ActionButton(S("capture.camera"), false, Modifier.weight(1f).widthIn(min = (90 * fs).dp), enabled = !busy, icon = "photo_camera", onClick = camera)
+        ActionButton(S("capture.type"), false, Modifier.weight(1f).widthIn(min = (90 * fs).dp), enabled = !busy, icon = "keyboard") { typed = true; skip = false; message = S("capture.typed_path") }
+        StepLink(S("capture.skip"), underline = true, enabled = !busy) { skip = !skip; typed = true; message = null }
     }
-    RwButton(S("capture.type"), enabled = !busy) { typed = true; skip = false; message = S("capture.typed_path") }
-    RwButton(S("capture.skip"), enabled = !busy) { skip = !skip; typed = true; message = null }
     if (busy) RwText(S("common.reading"))
     if (message != null) RwText(checkNotNull(message))
     if (saved != null) RwText(S(if (savedSkipReason.isEmpty()) "capture.confirmed" else "capture.skipped"))
-    if (!typed) return
+    if (!typed) {
+        // Confirm is there from the start, off until a part is typed (the board's pinned bar).
+        PinConfirm(pin, enabled = false) {}
+        return
+    }
 
     val maxCount = ReturnRules.returnLimit("confirmed_count_max")
     val minCount = ReturnRules.returnLimit("confirmed_count_min")
@@ -191,7 +208,7 @@ private fun CaptureView(
         }
     }
     val canSave = if (skip) why.isNotBlank() else n != null && n in minCount..maxCount
-    RwButton(S("capture.confirm"), primary = true, enabled = !busy && canSave) {
+    PinConfirm(pin, enabled = !busy && canSave) {
         busy = true
         scope.launch {
             try {
@@ -215,4 +232,34 @@ private fun CaptureView(
             }
         }
     }
+}
+
+/** Confirm is the screen's one filled button: it is handed up to the frame and pinned under the screen. */
+@Composable
+private fun PinConfirm(pin: ((@Composable () -> Unit)?) -> Unit, enabled: Boolean, onClick: () -> Unit) {
+    val on = rememberUpdatedState(enabled)
+    val click = rememberUpdatedState(onClick)
+    DisposableEffect(Unit) {
+        pin { RwButton(S("capture.confirm"), primary = true, enabled = on.value, icon = "check") { click.value() } }
+        onDispose { pin(null) }
+    }
+}
+
+/** The place a picture goes, before there is one: a foam slot with diagonal stripes. */
+@Composable
+private fun PhotoSlot() {
+    val pal = Tokens.p
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(Tokens.corner)
+    androidx.compose.foundation.layout.Box(
+        Modifier.fillMaxWidth().height(150.dp).clip(shape).background(pal.foam)
+            .border(Tokens.hairline, pal.shade.copy(alpha = 0.25f), shape)
+            .drawBehind {
+                val step = 20.dp.toPx()
+                var x = -size.height
+                while (x < size.width) {
+                    drawLine(pal.raised, androidx.compose.ui.geometry.Offset(x, size.height), androidx.compose.ui.geometry.Offset(x + size.height, 0f), strokeWidth = 10.dp.toPx())
+                    x += step
+                }
+            },
+    )
 }

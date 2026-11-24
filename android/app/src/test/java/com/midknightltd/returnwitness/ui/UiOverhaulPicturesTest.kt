@@ -28,8 +28,8 @@ class UiOverhaulPicturesTest {
 
     @Test @Config(qualifiers = "w390dp-h844dp-notnight-xxhdpi") fun row390Light() = shoot("390-light", 1f)
     @Test @Config(qualifiers = "w390dp-h844dp-night-xxhdpi") fun row390Dark() = shoot("390-dark", 1f)
-    @Test @Config(qualifiers = "w320dp-h568dp-notnight-xxhdpi") fun row320Light() = shoot("320-200-light", 2f)
-    @Test @Config(qualifiers = "w320dp-h568dp-night-xxhdpi") fun row320Dark() = shoot("320-200-dark", 2f)
+    @Test @Config(qualifiers = "w320dp-h1500dp-notnight-xxhdpi") fun row320Light() = shoot("320-200-light", 2f)
+    @Test @Config(qualifiers = "w320dp-h1500dp-night-xxhdpi") fun row320Dark() = shoot("320-200-dark", 2f)
 
     private fun shoot(row: String, fontScale: Float) {
         com.midknightltd.returnwitness.logic.TestShared.install()

@@ -13,8 +13,10 @@ import android.text.TextPaint
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
@@ -68,6 +70,30 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
         }
     }
 
+    fun shareFile() {
+        runFile {
+            val file = withContext(Dispatchers.IO) {
+                val directory = File(context.cacheDir, "export").apply { mkdirs() }
+                File.createTempFile("return-witness-", ".pdf", directory).also { target ->
+                    try {
+                        target.outputStream().use(::export)
+                    } catch (error: Exception) {
+                        target.delete()
+                        throw error
+                    }
+                }
+            }
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.copies", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(send, null))
+            core.telemetry.log("packet_export", mapOf("format" to "pdf"))
+        }
+    }
+
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) runFile {
             withContext(Dispatchers.IO) {
@@ -100,29 +126,49 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
         }
     }
 
-    ScreenFrame(title = S("packet.title"), onBack = { nav.systemBack() }) {
+    val pdfShare: (@Composable () -> Unit)? = if (rental == null || report == null || count == null) null else ({
+        // The file steps are pinned: PDF beside Share, Share the one filled button unless closing the rental is the next step.
+        val closing = rental.state == RentalState.BACK
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
+            ActionButton(S("packet.pdf"), false, Modifier.weight(1f).widthIn(min = (110 * fs).dp), enabled = !busy, icon = "picture_as_pdf") { savePdf.launch("return-witness-${core.today()}.pdf") }
+            ActionButton(S("packet.share"), !closing, Modifier.weight(2f).widthIn(min = (140 * fs).dp), enabled = !busy, icon = "ios_share") { shareFile() }
+        }
+    })
+
+    ScreenFrame(title = S("packet.title"), onBack = { nav.systemBack() }, bottom = pdfShare) {
         if (rental == null || report == null || count == null) {
             RwText(S("desk.empty"))
             return@ScreenFrame
         }
-        SectionTitle(S("packet.preview"))
-        RwText(report.body)
+        RwCard {
+            RwLabel(S("packet.preview"))
+            RwText(report.body)
+            if (draft?.source == "model") draft?.body?.let { RwText(it) }
+            if (draft?.reason != null) RwText(S("reason.${draft?.reason}"))
+            if (busy) RwText(S("common.reading"))
+            RwLabel(S("packet.write_summary"))
+            RwButton(S("packet.on_device"), enabled = !busy, icon = "edit_note") { runFile { draft = core.writePacket(id, deviceOnly = true) } }
+            RwButton(S("packet.in_cloud"), enabled = !busy && core.online && core.cloudOpen()) {
+                runFile { draft = core.writePacket(id) }
+            }
+        }
         if (count.missing.isNotEmpty() || marks.any { it.status == MarkStatus.unsure }) {
-            SectionTitle(S("packet.unresolved"))
-            count.missing.forEach { AdaptiveTableRow(it.label, S("missing.line", "n" to it.missing)) }
+            RwLabel(S("packet.unresolved"))
+            count.missing.forEach {
+                RwSlot(empty = true) {
+                    RwHead(it.label)
+                    MissingChip(S("missing.line", "n" to it.missing))
+                }
+            }
             marks.filter { it.status == MarkStatus.unsure }.forEach {
-                AdaptiveTableRow(markStatusWords(it.status), it.text)
+                RwCard {
+                    RwLabel(markStatusWords(it.status))
+                    NoteChip(it.text)
+                }
             }
         }
         rental.close_reason?.let { AdaptiveTableRow(S("packet.close_reason"), it) }
-        if (draft?.source == "model") draft?.body?.let { RwText(it) }
-        if (draft?.reason != null) RwText(S("reason.${draft?.reason}"))
-        if (busy) RwText(S("common.reading"))
-        SectionTitle(S("packet.write_summary"))
-        RwButton(S("packet.on_device"), enabled = !busy) { runFile { draft = core.writePacket(id, deviceOnly = true) } }
-        RwButton(S("packet.in_cloud"), enabled = !busy && core.online && core.cloudOpen()) {
-            runFile { draft = core.writePacket(id) }
-        }
         if (rental.state == RentalState.BACK) {
             if (!closeGuard(rental).ok) {
                 RwText(S("reason.signatures_or_reason_required"))
@@ -133,34 +179,11 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
                 message = S("reason.${closed.reason}")
             }
         }
-        SectionTitle(S("packet.export"))
-        RwButton(S("packet.pdf"), enabled = !busy) { savePdf.launch("return-witness-${core.today()}.pdf") }
-        RwButton(S("packet.share"), enabled = !busy) {
-            runFile {
-                val file = withContext(Dispatchers.IO) {
-                    val directory = File(context.cacheDir, "export").apply { mkdirs() }
-                    File.createTempFile("return-witness-", ".pdf", directory).also { target ->
-                        try {
-                            target.outputStream().use(::export)
-                        } catch (error: Exception) {
-                            target.delete()
-                            throw error
-                        }
-                    }
-                }
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.copies", file)
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "application/pdf"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                context.startActivity(Intent.createChooser(send, null))
-                core.telemetry.log("packet_export", mapOf("format" to "pdf"))
-            }
-        }
         RwText(S("packet.copy_contents"))
-        RwButton(S("packet.save_copy"), enabled = !busy) { saveCopy.launch(core.copyName()) }
-        RwButton(S("packet.open_copy"), enabled = !busy) { openCopy.launch(arrayOf("application/json", "application/octet-stream")) }
+        ListCard {
+            ListRow(S("packet.save_copy"), lead = "save", onClick = { saveCopy.launch(core.copyName()) }, enabled = !busy)
+            ListRow(S("packet.open_copy"), lead = "folder_open", divider = true, onClick = { openCopy.launch(arrayOf("application/json", "application/octet-stream")) }, enabled = !busy)
+        }
         message?.let { RwText(it) }
     }
 

@@ -1,16 +1,16 @@
 package com.midknightltd.returnwitness.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.midknightltd.returnwitness.data.*
 import com.midknightltd.returnwitness.logic.*
 
@@ -20,54 +20,91 @@ internal fun MissingScreen(core: Core, nav: NavState, id: String) {
     val rental = ws.rentals().find { it.id == id }
     val kit = rental?.let { kitForRental(ws.allKits(), it) }
     val count = if (rental != null && kit != null) countReturn(kit, rental, ws.observations(id)) else null
-    ScreenFrame(title = S("missing.title"), onBack = { nav.systemBack() }) {
+    ScreenFrame(
+        title = S("missing.title"), onBack = { nav.systemBack() },
+        bottom = { RwButton(S("marks.title"), primary = true, icon = "arrow_forward") { nav.advance(Screen.Marks(id)) } },
+    ) {
         if (count == null || kit == null) {
             RwText(S("desk.empty"))
             return@ScreenFrame
         }
-        AdaptiveTableRow(S("missing.expected"), count.counts.expected.toString(), numeric = true)
-        AdaptiveTableRow(S("missing.counted_out"), count.counts.out.toString(), numeric = true)
-        AdaptiveTableRow(S("missing.counted_back"), count.counts.back.toString(), numeric = true)
-        if (count.missing.isEmpty()) RwText(S("missing.none"))
         val missing = count.missing.associateBy { it.part_id }
+        // The three counts and the tray itself: a lime slot for each part that is back, a dashed one for each that is not.
+        RwCard {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                CountCell(count.counts.expected, S("missing.expected"), false)
+                CountCell(count.counts.out, S("missing.counted_out"), false)
+                CountCell(count.counts.back, S("missing.counted_back"), count.counts.back < count.counts.expected)
+            }
+            if (count.missing.isEmpty()) RwText(S("missing.none"))
+            // The slots that are back come first and the empty ones last, as the board draws the tray.
+            Tray(kit.parts.map { missing[it.part_id] == null }.sortedByDescending { it })
+        }
         kit.parts.forEach { part ->
+            val row = missing[part.part_id] ?: return@forEach
             key(part.part_id) {
-                val row = missing[part.part_id]
-                FoamSlot(empty = row != null) {
-                    SectionTitle(part.label)
-                    if (row != null) {
-                        RwText(S("missing.line", "n" to row.missing))
-                        if (rental.state == RentalState.BACK) {
-                            var writing by remember { mutableStateOf(false) }
-                            var note by remember { mutableStateOf("") }
-                            var failed by remember { mutableStateOf(false) }
-                            if (!writing) RwButton(S("missing.mark_found_late")) { writing = true }
-                            else {
-                                RwField(S("missing.found_note"), note) { note = it.take(ReturnRules.returnLimit("confirmed_note_max")) }
-                                if (failed) ErrorLine(S("err.save"))
-                                RwButton(S("missing.found_late"), enabled = note.isNotBlank()) {
-                                    if (core.markFound(id, part, note)) { writing = false; note = "" } else failed = true
-                                }
+                RwSlot(empty = true) {
+                    Text(part.label, style = Type.heading, color = Tokens.p.text)
+                    MissingLine(S("missing.line", "n" to row.missing))
+                    if (rental.state == RentalState.BACK) {
+                        var writing by remember { mutableStateOf(false) }
+                        var note by remember { mutableStateOf("") }
+                        var failed by remember { mutableStateOf(false) }
+                        if (!writing) RwButton(S("missing.mark_found_late")) { writing = true }
+                        else {
+                            RwField(S("missing.found_note"), note) { note = it.take(ReturnRules.returnLimit("confirmed_note_max")) }
+                            if (failed) ErrorLine(S("err.save"))
+                            RwButton(S("missing.found_late"), enabled = note.isNotBlank()) {
+                                if (core.markFound(id, part, note)) { writing = false; note = "" } else failed = true
                             }
                         }
                     }
                 }
             }
         }
-        RwButton(S("marks.title"), primary = true) { nav.advance(Screen.Marks(id)) }
+    }
+}
+
+/** A large count with its words under it; the short count is magenta with an icon, so colour is not the only sign. */
+@Composable
+private fun CountCell(n: Int, words: String, short: Boolean) {
+    val pal = Tokens.p
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(n.toString(), style = Type.hero, color = if (short) pal.error else pal.text)
+            if (short) AppIcon("error", tint = pal.error, size = 24.sp)
+        }
+        Text(words, style = Type.smallBold, color = if (short) pal.error else pal.secondText)
+    }
+}
+
+/** The tray: one slot for each part. A part that is back is lime with a tick; one that is not is a dashed empty slot. */
+@Composable
+private fun Tray(back: List<Boolean>) {
+    val pal = Tokens.p
+    val shape = RoundedCornerShape(Tokens.inner + 2.dp)
+    FlowRow(
+        Modifier.fillMaxWidth().clip(shape).background(pal.foam).border(Tokens.hairline, pal.shade.copy(alpha = 0.25f), shape).padding(Tokens.inner),
+        horizontalArrangement = Arrangement.spacedBy(Tokens.inner), verticalArrangement = Arrangement.spacedBy(Tokens.inner), maxItemsInEachRow = 4,
+    ) {
+        back.forEach { present ->
+            val slot = Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(Tokens.inner))
+            if (present) Box(slot.background(pal.slot).border(Tokens.hairline, pal.shade.copy(alpha = 0.5f), RoundedCornerShape(Tokens.inner)), contentAlignment = Alignment.Center) {
+                AppIcon("check", tint = pal.slotText, size = 16.sp)
+            } else Box(slot.dashedBox(pal.error, 2.dp, Tokens.inner + 2.dp))
+        }
+    }
+}
+
+/** 1 missing: magenta words with an icon. */
+@Composable
+private fun MissingLine(words: String) {
+    val pal = Tokens.p
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        AppIcon("error", tint = pal.error, size = 16.sp)
+        Text(words, style = Type.smallBold, color = pal.error)
     }
 }
 
 @Composable
-internal fun FoamSlot(empty: Boolean, content: @Composable ColumnScope.() -> Unit) {
-    val pal = Tokens.p
-    val outline = if (empty) pal.error else pal.line
-    val border = Modifier.drawBehind {
-        val stroke = Tokens.outline.toPx()
-        drawRoundRect(outline, topLeft = Offset(stroke / 2, stroke / 2),
-            size = Size(size.width - stroke, size.height - stroke), cornerRadius = CornerRadius(Tokens.corner.toPx()),
-            style = Stroke(stroke, pathEffect = if (empty) PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 6.dp.toPx())) else null))
-    }
-    Column(Modifier.fillMaxWidth().background(if (empty) pal.background else pal.surface).then(border).padding(Tokens.gap),
-        verticalArrangement = Arrangement.spacedBy(Tokens.inner), content = content)
-}
+internal fun FoamSlot(empty: Boolean, content: @Composable ColumnScope.() -> Unit) = RwSlot(empty = empty, content = content)

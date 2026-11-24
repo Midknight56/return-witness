@@ -178,11 +178,7 @@ fun ActionButton(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = Tokens.buttonHeight)
-            .padding(bottom = 2.dp)
             .semantics { role = Role.Button }
-            .clip(RoundedCornerShape(Tokens.buttonCorner))
-            .background(if (look.dashed) Color.Transparent else if (kind == ActionKind.Main) Tokens.p.shade.copy(alpha = 0.35f) else edge)
-            .padding(bottom = 2.dp) // creates the raised / set down 2pt edge effect
             .clip(shape)
             .background(fill)
             .then(if (look.dashed) Modifier.dashedEdge(edge, Tokens.buttonCorner) else Modifier.border(Tokens.outline, edge, shape))
