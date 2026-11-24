@@ -41,7 +41,7 @@ struct KitMenu: SwiftUI.View {
         Text(kits.first { $0.id == selection }?.name ?? "").multilineTextAlignment(.leading)
           .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 0)
-        Image(systemName: T.icon.pickMenu).accessibilityHidden(true)
+        SymbolIcon(T.icon.pickMenu)
       }
       .padding(.vertical, T.space.snug)
     }
