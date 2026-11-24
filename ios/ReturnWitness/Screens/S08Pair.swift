@@ -18,19 +18,19 @@ struct PairScreen: SwiftUI.View {
     let selected = pairs.isEmpty ? nil : pairs[min(index, pairs.count - 1)]
     let id = view.rental.id
     ScreenFrame(title: S.t("pair.title"), titleID: "pair.title") {
-      HStack(spacing: T.gap) {
+      RentalButtonRow {
         RentalButton(key: "common.back") { nav.rental = view.rental.route }
         RentalButton(key: "pair.zoom") { zoom = true }.disabled(selected == nil)
         RentalButton(key: "pair.print") { RentalPrint.present(app.pairDocument(view, pairs: selected.map { [$0] } ?? [])) }
       }
       if let selected { PairRow(kit: view.kit, pair: selected) }
       else { Text(S.t("pair.no_pair")).font(T.body) }
-      HStack(spacing: T.gap) {
+      RentalButtonRow {
         RentalButton(key: "pair.previous") { index = max(0, min(index, pairs.count - 1) - 1) }.disabled(index == 0)
         RentalButton(key: "pair.next") { index += 1 }.disabled(index + 1 >= pairs.count)
       }
       if view.rental.state == .back {
-        HStack(spacing: T.gap) {
+        RentalButtonRow {
           RentalButton(key: "compare.part") {
             if let selected { work = Task { await compare(selected) } }
           }

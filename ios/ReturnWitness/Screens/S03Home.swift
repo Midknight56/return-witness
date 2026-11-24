@@ -6,7 +6,29 @@ struct HomeScreen: SwiftUI.View {
   @Environment(Nav.self) private var nav
   let workspace: Workspace
 
-  var body: some SwiftUI.View { screen.id(nav.rental) }
+  var body: some SwiftUI.View {
+    #if DEBUG
+    if ShellTestScenario.launched == .tabLayout { layoutForm } else { screen.id(nav.rental) }
+    #else
+    screen.id(nav.rental)
+    #endif
+  }
+
+  #if DEBUG
+  /// The kit's 320 point layout test form in place of the desk.
+  private var layoutForm: some SwiftUI.View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: T.gap) {
+        Text(workspace.name).font(T.title).foregroundStyle(T.p.text).accessibilityAddTraits(.isHeader)
+        TabLayoutForm()
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(T.edge)
+    }
+    .scrollDismissesKeyboard(.never)
+    .accessibilityIdentifier("test.tabs.form")
+  }
+  #endif
 
   @ViewBuilder private var screen: some SwiftUI.View {
     switch nav.rental {
@@ -66,10 +88,7 @@ struct DeskScreen: SwiftUI.View {
         CardBox {
           VStack(alignment: .leading, spacing: T.gap) {
             FieldBox(label: S.t("rental.kit")) {
-              Picker(S.t("rental.kit"), selection: Binding(get: { kit?.id ?? "" }, set: { kitID = $0 })) {
-                ForEach(kits, id: \.id) { Text($0.name).tag($0.id) }
-              }
-              .pickerStyle(.menu)
+              KitMenu(label: S.t("rental.kit"), kits: kits, selection: Binding(get: { kit?.id ?? "" }, set: { kitID = $0 }))
             }
             FieldBox(label: S.t("rental.due_at")) {
               DatePicker(S.t("rental.due_at"), selection: $due, displayedComponents: .date).labelsHidden()
@@ -87,7 +106,7 @@ struct DeskScreen: SwiftUI.View {
       RentalButton(key: "desk.new_rental", main: true) {
         if kits.isEmpty { nav.rental = .kit(nil) } else { adding = true }
       }
-      HStack(spacing: T.gap) {
+      RentalButtonRow {
         RentalButton(key: "kits.title", id: "desk.kits") { nav.rental = .kits }
         RentalButton(key: "history.title", id: "desk.history") { nav.rental = .history }
       }

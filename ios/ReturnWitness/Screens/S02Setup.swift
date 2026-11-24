@@ -16,13 +16,9 @@ struct SetupScreen: View {
         .accessibilityHint(tooLong ?? "")
         .pointTarget("setup.name")
       FieldBox(label: S.t("shop_setup.starter_kit")) {
-        Picker(S.t("shop_setup.starter_kit"), selection: Binding(
-          get: { starter?.id ?? "" }, set: { starterID = $0 }
-        )) {
-          ForEach(kits, id: \.id) { kit in Text(kit.name).tag(kit.id) }
-        }
-        .pickerStyle(.menu)
-        .accessibilityIdentifier("shop_setup.starter_kit")
+        KitMenu(label: S.t("shop_setup.starter_kit"), kits: kits,
+                selection: Binding(get: { starter?.id ?? "" }, set: { starterID = $0 }))
+          .accessibilityIdentifier("shop_setup.starter_kit")
       }
       Text(S.t("shop_setup.first_run")).font(T.small).foregroundStyle(T.p.secondText)
       if saveFailed { ErrorLine(text: S.t("setup.save_failed")) }

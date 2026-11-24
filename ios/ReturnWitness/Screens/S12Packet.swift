@@ -16,11 +16,11 @@ struct PacketScreen: SwiftUI.View {
 
   var body: some SwiftUI.View {
     ScreenFrame(title: S.t("packet.title"), titleID: "packet.title") {
-      HStack(spacing: T.gap) {
+      RentalButtonRow {
         RentalButton(key: "home.title", id: "packet.home") { nav.rental = .desk }
         RentalButton(key: "pair.title") { nav.rental = .pair(view.rental.id) }
       }
-      HStack(spacing: T.gap) {
+      RentalButtonRow {
         RentalButton(key: "packet.pdf") {
           pdf = app.packetPDF(view, draft: draft)
           message = pdf == nil ? "err.save" : nil
@@ -28,13 +28,13 @@ struct PacketScreen: SwiftUI.View {
         ShareLink(item: app.packetShareText(view, draft: draft)) { Text(S.t("packet.share")) }
           .buttonStyle(.sandbagSecond)
       }
-      HStack(spacing: T.gap) {
+      RentalButtonRow {
         RentalButton(key: "packet.save_copy") { nav.sheet = .saveCopy }
         RentalButton(key: "packet.open_copy") { nav.sheet = .restore }
       }
       RentalButton(key: "packet.write_summary") { writing.toggle() }
       if writing {
-        HStack(spacing: T.gap) {
+        RentalButtonRow {
           RentalButton(key: "packet.on_device") { work = Task { await write() } }
           RentalButton(key: "packet.in_cloud") {
             if app.online, let request = app.packetRequest(view) { send = request }

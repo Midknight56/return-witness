@@ -26,7 +26,7 @@ struct CaptureScreen: SwiftUI.View {
     }
     let position = index ?? slots.firstIndex(where: { $0.old == nil }) ?? slots.count
     ScreenFrame(title: S.t(title), titleID: title) {
-      HStack(spacing: T.gap) {
+      RentalButtonRow {
         RentalButton(key: "home.title") { nav.rental = .desk }
         if inPhase {
           RentalButton(key: phase == .out ? "sign.out" : "sign.back") { nav.rental = .sign(id) }
@@ -51,7 +51,7 @@ struct CaptureScreen: SwiftUI.View {
           }
           .id(position)
         }
-        HStack(spacing: T.gap) {
+        RentalButtonRow {
           RentalButton(key: "pair.previous") { index = min(position - 1, slots.count - 1) }.disabled(position <= 0)
           if slots.indices.contains(position) {
             RentalButton(key: "pair.next") { index = position + 1 }.disabled(position + 1 >= slots.count)
@@ -135,7 +135,7 @@ private struct CaptureSlot: SwiftUI.View {
           }
         }
         EvidencePicture(data: photo?.data ?? old?.photoLocalId.flatMap { app.evidence(Evidence.picture($0)) }, key: "capture.camera")
-        HStack(spacing: T.space.snug) {
+        RentalButtonRow {
           RentalButton(key: "capture.camera") {
             if UIImagePickerController.isSourceTypeAvailable(.camera) { camera = true }
             else { picking = true }

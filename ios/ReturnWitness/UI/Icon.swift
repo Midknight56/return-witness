@@ -4,6 +4,7 @@ import SwiftUI
 extension T {
   enum icon {
     static let chevronRight = "chevron.right"
+    static let pickMenu = "chevron.up.chevron.down"
     static let chevronLeft = "chevron.left"
     static let chevronDown = "chevron.down"
     static let checkboxOn = "checkmark.square.fill"

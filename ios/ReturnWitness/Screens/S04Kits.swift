@@ -6,7 +6,7 @@ struct KitsScreen: View {
 
   var body: some View {
     ScreenFrame(title: S.t("kits.title"), titleID: "kits.title") {
-      HStack(spacing: T.gap) {
+      RentalButtonRow {
         RentalButton(key: "common.back", id: "kits.back") { nav.rental = .desk }
         RentalButton(key: "kits.new", main: true) { nav.rental = .kit(nil) }
       }

@@ -81,7 +81,7 @@ private struct SignatureCard: SwiftUI.View {
           .background(T.p.background)
           .border(T.p.line)
           .accessibilityLabel(S.t("sign.draw"))
-          HStack(spacing: T.gap) {
+          RentalButtonRow {
             RentalButton(key: "sign.clear") { strokes = []; current = [] }
             RentalButton(key: "sign.done", main: true) { save() }.disabled(strokes.isEmpty)
           }
