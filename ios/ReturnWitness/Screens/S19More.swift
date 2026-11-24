@@ -284,17 +284,18 @@ struct SaveCopyScreen: View {
 
   var body: some View {
     ScreenFrame(title: S.t("more.copy"), close: { nav.close() }, closeLabel: S.t("common.back")) {
-      Text(S.t("more.copy_holds")).font(T.body).foregroundStyle(T.p.text)
+      Text(S.t("packet.copy_contents")).font(T.body).foregroundStyle(T.p.text)
       if failed { ErrorLine(text: S.t("export.failed")) }
       if let url {
         Label(S.t("export.ready"), systemImage: T.icon.ready).font(T.bodyBold).foregroundStyle(T.p.text)
-        ShareLink(item: url) { Label(url.lastPathComponent, systemImage: T.icon.share).lineLimit(1) }.buttonStyle(.sandbagSecond)
+        ShareLink(item: url) { Label(S.t("packet.share"), systemImage: T.icon.share).lineLimit(1) }.buttonStyle(.sandbagSecond)
         Text(S.t("export.leaves")).font(T.small).foregroundStyle(T.p.secondText)
       } else {
         Button(S.t("export.make")) {
           app.log("save_copy_start", ["ok": .word("1")])
           url = app.makeArchive()
           failed = url == nil
+          if !failed { app.log("copy_save") }
           app.log("save_copy_end", ["ok": .word(url == nil ? "0" : "1")])
         }
         .buttonStyle(.sandbag)
@@ -390,7 +391,7 @@ struct OpenOlderButtons: View {
     Text(S.t("restore.kept")).font(T.small).foregroundStyle(T.p.secondText)
     if failed { ErrorLine(text: S.t("restore.bad")) }
     Button(S.t("restore.open")) {
-      if app.openOlderWorkspace(key) { nav.close(); nav.tab = .home } else { failed = true }
+      if app.openOlderWorkspace(key) { nav.close(); nav.rental = .desk; nav.tab = .home } else { failed = true }
     }
     .buttonStyle(.sandbag).accessibilityIdentifier("restore.open")
     Button(cancel) { if let onCancel { onCancel() } else { nav.close() } }.buttonStyle(.sandbagSecond)

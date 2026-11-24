@@ -344,14 +344,16 @@ struct FlowLayout: Layout {
 /// A `bar` stays pinned under the scrolling content, for a main button and its reason.
 struct ScreenFrame<Content: View, Bar: View>: View {
   var title: String
+  var titleID: String?
   var close: (() -> Void)?
   var closeLabel: String
   @ViewBuilder var content: () -> Content
   @ViewBuilder var bar: () -> Bar
 
-  init(title: String, close: (() -> Void)? = nil, closeLabel: String = S.t("common.close"),
+  init(title: String, titleID: String? = nil, close: (() -> Void)? = nil, closeLabel: String = S.t("common.close"),
        @ViewBuilder content: @escaping () -> Content, @ViewBuilder bar: @escaping () -> Bar) {
     self.title = title
+    self.titleID = titleID
     self.close = close
     self.closeLabel = closeLabel
     self.content = content
@@ -362,6 +364,7 @@ struct ScreenFrame<Content: View, Bar: View>: View {
     VStack(spacing: T.space.none) {
       HStack(spacing: T.gap) {
         Text(title).font(T.title).foregroundStyle(T.p.text).accessibilityAddTraits(.isHeader)
+          .accessibilityIdentifier(titleID ?? "screen.title")
         Spacer(minLength: 0)
         if let close { Button(closeLabel, action: close).buttonStyle(QuietButtonStyle()) }
       }
@@ -381,8 +384,8 @@ struct ScreenFrame<Content: View, Bar: View>: View {
 }
 
 extension ScreenFrame where Bar == EmptyView {
-  init(title: String, close: (() -> Void)? = nil, closeLabel: String = S.t("common.close"), @ViewBuilder content: @escaping () -> Content) {
-    self.init(title: title, close: close, closeLabel: closeLabel, content: content, bar: { EmptyView() })
+  init(title: String, titleID: String? = nil, close: (() -> Void)? = nil, closeLabel: String = S.t("common.close"), @ViewBuilder content: @escaping () -> Content) {
+    self.init(title: title, titleID: titleID, close: close, closeLabel: closeLabel, content: content, bar: { EmptyView() })
   }
 }
 

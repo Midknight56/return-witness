@@ -79,13 +79,18 @@ extension AppModel {
     jobsUnreadable = await jobStore.loadError != nil
     jobs = await jobStore.all().filter { $0.status != .removed }
     await refreshLedger()
+    scheduleKitJobs()
   }
 
   /// Applies a saved result and its marker in a single write. A feature supplies its own result handler.
   func applyFinishedJobs() async {
     for job in await jobStore.all() where job.status == .done {
+      guard store.records["applied_job/\(job.id)"] == nil else { continue }
+      if job.kind == "f4_compare_kit" {
+        applyKitJob(job)
+        continue
+      }
       guard let workspace, let apply = finishedJobHandlers[job.kind], job.result != nil,
-            store.records["applied_job/\(job.id)"] == nil,
             let result = apply(job, workspace), result.id == workspace.id else { continue }
       var updated = result
       updated.revision = workspace.revision + 1

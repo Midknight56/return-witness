@@ -5,6 +5,7 @@ import HybridKitFirebase
 import HybridKitTesting
 #endif
 import Observation
+import ReturnWitnessLogic
 import os
 
 /// The app's state and its acts. Every write goes to the local store first; "Saved here" shows only after the file
@@ -14,6 +15,8 @@ final class AppModel {
   static let workspaceId = "00000000-0000-4000-8000-000000000001"
 
   let shared: URL
+  let returnRules: ReturnRules
+  let rentalAI: RentalAI
   let folder: URL
   let guards: [String: SchemaGuard]
   /// The app's own collections (`tables/collections.domain.json`): their rows sync beside the workspace.
@@ -43,6 +46,8 @@ final class AppModel {
   @ObservationIgnored let syncFlag = SyncFlag()
   /// Journal writes in the order the saves were made.
   @ObservationIgnored var syncChain: Task<Void, Never>?
+  @ObservationIgnored var kitQueueing: Set<String> = []
+  @ObservationIgnored var kitRetry: Task<Void, Never>?
   @ObservationIgnored var queueChain: Task<Void, Never>?
   /// Changes not yet in the account, and the ones that wait on a problem (path: reason).
   var syncWaiting = 0
@@ -77,6 +82,7 @@ final class AppModel {
   var remoteFresh = false
   /// `cloud_enabled` from the last fetch: on only in the allowed regions (condition `cloud_allow_region`).
   var remoteCloudEnabled = true
+  var remoteCloudCountries: [String]?
 
   // Cloud jobs and the ledger.
   var jobs: [CloudJob] = []
@@ -89,6 +95,8 @@ final class AppModel {
     self.finishedJobHandlers = finishedJobHandlers
     let sharedURL = shared ?? AppInfo.sharedURL
     self.shared = sharedURL
+    returnRules = DomainFiles.loadForLaunch { try ReturnRules(shared: sharedURL) }
+    rentalAI = DomainFiles.loadForLaunch { try RentalAI(shared: sharedURL) }
     let base = folder ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "local")
     self.folder = base
     exportFolder = base.appending(path: "exports")
@@ -123,6 +131,7 @@ final class AppModel {
     let kit = KitConfig(defaults: remoteDefaults, allowList: Set(ModelLists.allow(shared: sharedURL)), source: source, store: UserDefaultsStore(defaults))
     config = kit
     ai = AIService(backend: chosen, flags: flags, config: kit)
+    ai.register(features: RentalFeature.allCases.map(\.rawValue))
     #if DEBUG
     ai.autoScript = scripted
     #endif
@@ -174,6 +183,8 @@ final class AppModel {
     guard await HybridStart.connect() else { return }
     config.markFetched()
     remoteCloudEnabled = config.bool(KitConfig.cloudEnabledKey)
+    remoteCloudCountries = (try? JSONDecoder().decode([String].self,
+      from: Data((config.string("cloud_allowed_countries") ?? "").utf8))) ?? []
     remoteFresh = true
     refreshCloudFlag()
     await syncAccount()
@@ -212,11 +223,12 @@ final class AppModel {
   // MARK: Saving
 
   @discardableResult
-  func commit(_ put: [(kind: String, id: String, value: any Encodable)] = [], remove: [(kind: String, id: String)] = []) -> Bool {
+  func commit(_ put: [(kind: String, id: String, value: any Encodable)] = [], remove: [(kind: String, id: String)] = [],
+              preceding: [(kind: String, id: String, value: JSONValue)] = []) -> Bool {
     do {
       if !put.isEmpty || !remove.isEmpty { try store.put(put, removing: remove) }
       reload()
-      journalSync(put: put.map { ($0.kind, $0.id) }, remove: remove)
+      journalSync(put: put.map { ($0.kind, $0.id) }, remove: remove, preceding: preceding)
       return true
     } catch {
       lastError = "Not saved. \(error)"  // words-ok: for logs and tests, no screen shows it

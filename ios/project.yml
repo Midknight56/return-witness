@@ -74,6 +74,9 @@ targets:
       - name: Google sign in return address from the copied config
         script: sh "$SRCROOT/tools/google-url-scheme.sh"
         basedOnDependencyAnalysis: false
+      - name: Camera permission words from shared
+        script: sh "$SRCROOT/tools/camera-usage.sh"
+        basedOnDependencyAnalysis: false
   ReturnWitnessTests:
     type: bundle.unit-test
     platform: iOS

@@ -15,6 +15,6 @@ enum ModelLists {
   /// The in app Remote Config defaults: the app's cloud switch off, and both lists as the allow list in file order.
   static func remoteDefaults(shared: URL) -> [String: String] {
     let names = allow(shared: shared).joined(separator: ",")
-    return [KitConfig.cloudEnabledKey: "false", lightKey: names, heavyKey: names]
+    return [KitConfig.cloudEnabledKey: "false", "cloud_allowed_countries": "[]", lightKey: names, heavyKey: names]
   }
 }

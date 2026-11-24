@@ -1,8 +1,8 @@
 public struct ObservationPair: Equatable, Sendable {
   public let partId: String
   public let view: View
-  public var out: Observation?
-  public var back: Observation?
+  public var out: PartObservation?
+  public var back: PartObservation?
 }
 
 private struct PairKey: Hashable {
@@ -10,7 +10,7 @@ private struct PairKey: Hashable {
   let view: View
 }
 
-public func pairObservations(_ rentalId: String, observations: [Observation]) -> [ObservationPair] {
+public func pairObservations(_ rentalId: String, observations: [PartObservation]) -> [ObservationPair] {
   var positions: [PairKey: Int] = [:]
   var pairs: [ObservationPair] = []
   for observation in observations where observation.rentalId == rentalId {

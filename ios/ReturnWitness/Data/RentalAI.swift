@@ -1,0 +1,302 @@
+import Foundation
+import HybridKit
+import ReturnWitnessLogic
+import Vision
+
+enum RentalFeature: String, CaseIterable {
+  case picture = "f1_picture"
+  case noteMarks = "f2_note_marks"
+  case comparePart = "f3_compare_part"
+  case compareKit = "f4_compare_kit"
+  case packet = "f5_packet"
+
+  var mode: InferenceMode {
+    switch self {
+    case .picture, .noteMarks, .comparePart: .preferOnDevice
+    case .compareKit: .onlyInCloud
+    case .packet: .preferInCloud
+    }
+  }
+
+  var modelKey: String { self == .packet ? ModelLists.heavyKey : ModelLists.lightKey }
+  var schema: String { "ai/\(rawValue).schema.json" }
+}
+
+struct RentalAI {
+  let checks: AIChecks
+  let schemas: DomainSchemas
+  let markTextLimit: Int
+  private let prompts: [RentalFeature: String]
+  private let schemaText: [RentalFeature: String]
+
+  init(shared: URL) throws {
+    checks = try AIChecks(shared: shared)
+    schemas = try DomainSchemas(shared: shared)
+    func read(_ file: String) throws -> LogicJSON {
+      try LogicJSON(json: String(contentsOf: shared.appending(path: file), encoding: .utf8))
+    }
+    let rules = try read("rules/ai_rules.json")
+    guard let limit = rules["mark_text_max_length"]?["value"]?.integer else { throw LogicError.invalidRuleTable }
+    markTextLimit = limit
+    prompts = try Dictionary(uniqueKeysWithValues: RentalFeature.allCases.map { feature in
+      let file = feature == .comparePart ? "f3_compare" : feature.rawValue
+      let text = try String(contentsOf: shared.appending(path: "prompts/\(file).txt"), encoding: .utf8)
+      return (feature, text.trimmingCharacters(in: .whitespacesAndNewlines))
+    })
+    var documents = ["domain_enums.json": try read("schemas/domain_enums.json")]
+    for feature in RentalFeature.allCases {
+      documents[URL(fileURLWithPath: feature.schema).lastPathComponent] = try read("schemas/\(feature.schema)")
+    }
+    schemaText = try Dictionary(uniqueKeysWithValues: RentalFeature.allCases.map { feature in
+      let file = URL(fileURLWithPath: feature.schema).lastPathComponent
+      return (feature, try Self.inline(documents[file]!, in: file, documents: documents).jsonText())
+    })
+  }
+
+  private static func inline(_ value: LogicJSON, in file: String, documents: [String: LogicJSON]) throws -> LogicJSON {
+    if let reference = value["$ref"]?.text {
+      let parts = reference.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
+      let name = parts[0].isEmpty ? file : URL(fileURLWithPath: String(parts[0])).lastPathComponent
+      var target = documents[name]
+      if parts.count == 2 {
+        for key in parts[1].split(separator: "/") { target = target?[String(key)] }
+      }
+      guard let target else { throw LogicError.invalidRuleTable }
+      return try inline(target, in: name, documents: documents)
+    }
+    if let object = value.object {
+      return .object(try object.filter { !["$schema", "$id", "description"].contains($0.key) }
+        .mapValues { try inline($0, in: file, documents: documents) })
+    }
+    if let array = value.array { return .array(try array.map { try inline($0, in: file, documents: documents) }) }
+    return value
+  }
+
+  func prompt(_ feature: RentalFeature, values: [String: String] = [:], suffix: String = "", cloud: Bool = false) -> String {
+    let template = prompts[feature]!
+    let slots = try! NSRegularExpression(pattern: #"(?<!\{)\{([a-z_]+)\}(?!\})"#)
+    let range = NSRange(template.startIndex..., in: template)
+    let filled = NSMutableString(string: template)
+    for match in slots.matches(in: template, range: range).reversed() {
+      let key = (template as NSString).substring(with: match.range(at: 1))
+      if let value = values[key] { filled.replaceCharacters(in: match.range, with: value) }
+    }
+    let text = (filled as String) + suffix
+    return cloud ? text + "\n\n" + schemaText[feature]! : text
+  }
+
+  func instructions(_ feature: RentalFeature) -> String {
+    "Return only JSON matching this schema: \(schemaText[feature]!)"  // words-ok: model instruction or log reason, never on screen
+  }
+}
+
+struct RentalAnswer {
+  let value: LogicJSON
+  let side: Side
+  let chip: SourceChip.Side?
+
+  init(value: LogicJSON, answer: Answer<String>) {
+    self.value = value
+    chip = AppModel.side(answer.source, reported: answer.sourceReported)
+    side = answer.sourceReported ? (answer.source == .onDevice ? .device : .cloud) : .typed
+  }
+}
+
+extension AppModel {
+  var markTextLimit: Int { rentalAI.markTextLimit }
+  var renterValues: [String] { rentals.flatMap { [$0.renterName, $0.renterContact].compactMap { $0 } } }
+  var rentalOwner: String { defaults.string(forKey: Self.ownerKey) ?? "" }
+
+  func featureSpec(_ feature: RentalFeature, mode override: InferenceMode? = nil, models: [String] = []) -> FeatureSpec {
+    let mode = override ?? feature.mode
+    let allowed: Set<InferenceMode> = switch feature {
+    case .picture: [.preferOnDevice, .onlyOnDevice, .onlyInCloud]
+    case .noteMarks, .comparePart: [.preferOnDevice, .onlyOnDevice]
+    case .compareKit: [.onlyInCloud]
+    case .packet: [.preferInCloud, .onlyOnDevice]
+    }
+    return FeatureSpec(id: feature.rawValue, mode: mode, allowedModes: allowed, cloudModels: models,
+                       instructions: mode == .onlyOnDevice ? rentalAI.instructions(feature) : nil,
+                       cloudTimeout: feature == .packet ? .seconds(120) : .seconds(45),
+                       deviceAnswerTokens: 256, deviceAfterCloud: false)
+  }
+
+  nonisolated private static func answerJSON(_ text: String) -> LogicJSON? {
+    try? LogicJSON(json: text)
+  }
+
+  func readOnDevice(_ feature: FeatureSpec, text: String,
+                    check: @escaping @Sendable (LogicJSON) -> LogicJSON?) async -> RentalAnswer? {
+    let owner = rentalOwner
+    let shop = workspace?.createdAt
+    let outcome = await ai.router.run(feature.onlyOnDevice, prompt: text) { text in
+      if let value = Self.answerJSON(text), check(value) != nil { return .pass }
+      return .reject(reason: "schema", rule: "Use the requested fields and copy evidence exactly.")  // words-ok: model instruction or log reason, never on screen
+    }
+    await refreshLedger()
+    guard !Task.isCancelled, owner == rentalOwner, shop == workspace?.createdAt, let answer = outcome.answer,
+          let json = Self.answerJSON(answer.value), let value = check(json) else { return nil }
+    return RentalAnswer(value: value, answer: answer)
+  }
+
+  func rentalSend(_ feature: RentalFeature, text: String, files: [FilePart] = []) -> SendRequest? {
+    guard flags.isCloudOn, cloudBlock(text: text, personalFields: renterValues) == nil,
+          let model = config.modelList(feature.modelKey).first else { return nil }
+    return SendRequest(feature: feature.rawValue, title: S.t("up.feature_\(feature.rawValue)"), modelName: model,
+                       text: text, files: files,
+                       owner: rentalOwner, shop: workspace?.createdAt)
+  }
+
+  func loggedSend(_ request: SendRequest) -> Bool {
+    guard request.owner == rentalOwner, request.shop == workspace?.createdAt else { return false }
+    return confirm(feature: request.feature, id: request.id.uuidString.lowercased(), text: request.text)
+  }
+
+  func confirm(feature: String, id: String, text: String) -> Bool {
+    payloads.contains { $0.attemptId == id && $0.feature == feature && $0.payloadSha256 == Self.sha(text) }
+  }
+
+  /// The router's device retry adds a rule to its prompt. Cloud retries send the same approved text.
+  func readInCloud(_ spec: FeatureSpec, text: String, files: [FilePart] = [],
+                   sendId: String, check: (LogicJSON) -> LogicJSON?) async throws -> RentalAnswer {
+    let owner = rentalOwner
+    let shop = workspace?.createdAt
+    for _ in 0..<2 {
+      guard !Task.isCancelled, confirm(feature: spec.id, id: sendId, text: text),
+            flags.isCloudOn, owner == rentalOwner, shop == workspace?.createdAt,
+            cloudBlock(text: text, personalFields: renterValues) == nil else { throw HybridError(.cloudOff) }
+      let result = await ai.router.run(spec, prompt: text, files: files)
+      guard !Task.isCancelled, owner == rentalOwner, shop == workspace?.createdAt else { throw HybridError(.cloudOff) }
+      switch result {
+      case let .answer(answer):
+        if let value = Self.answerJSON(answer.value).flatMap(check) {
+          await refreshLedger()
+          return RentalAnswer(value: value, answer: answer)
+        }
+        await ai.ledger.record(LedgerEntry(feature: spec.id, source: answer.source, ok: false, rejectReason: "schema",
+                                           failure: .badOutput, modelName: answer.modelName,
+                                           milliseconds: answer.milliseconds, at: .now))
+      case let .failed(kind, detail):
+        await refreshLedger()
+        throw HybridError(kind, detail)
+      }
+    }
+    await refreshLedger()
+    throw HybridError(.badOutput)
+  }
+
+  private func pictureText(_ label: String, cloud: Bool = false) -> String {
+    let fields = (try? LogicJSON.object(["part_label": .string(label)]).jsonText()) ?? ""
+    return rentalAI.prompt(.picture, suffix: "\n\n" + fields, cloud: cloud)
+  }
+
+  func pictureRequest(_ photo: FilePart, label: String) -> SendRequest? {
+    guard Evidence(photo) != nil else { return nil }
+    var photo = photo
+    photo.label = label
+    return rentalSend(.picture, text: pictureText(label, cloud: true), files: [photo])
+  }
+
+  func readPicture(_ photo: FilePart, label: String) async -> RentalAnswer? {
+    guard Evidence(photo) != nil, !personalHit(label, denyList: renterValues) else { return nil }
+    let owner = rentalOwner
+    let shop = workspace?.createdAt
+    // The local model takes text. Vision reads the label and recognizes image subjects on the phone.
+    guard let hints = await Task.detached(operation: { Self.pictureHints(photo.data) }).value,
+          !Task.isCancelled, owner == rentalOwner, shop == workspace?.createdAt else { return nil }
+    return await readPictureHints(hints, label: label)
+  }
+
+  func readPictureHints(_ hints: String, label: String) async -> RentalAnswer? {
+    let instruction = "\n\nUse only these observations from the picture: "  // words-ok: model instruction or log reason, never on screen
+    let checks = rentalAI.checks
+    let spec = featureSpec(.picture, mode: .onlyOnDevice)
+    let observed = (try? LogicJSON(json: hints))?["label_text"]?.text ?? ""
+    return await readOnDevice(spec, text: pictureText(label) + instruction + hints) { raw in
+      guard let checked = Self.checkedPicture(raw, checks: checks), let proposal = checked["proposal"],
+            proposal["marks"]?.array?.isEmpty == true, let label = proposal["label_text"]?.text,
+            label.isEmpty || observed.range(of: label, options: .literal) != nil else { return nil }
+      return checked
+    }
+  }
+
+  func readPictureInCloud(_ request: SendRequest) async -> RentalAnswer? {
+    guard request.feature == RentalFeature.picture.rawValue, request.files.count == 1,
+          loggedSend(request), let file = request.files.first, let label = file.label,
+          request.text == pictureText(label, cloud: true),
+          (try? ReturnWitnessLogic.cloudBody(.f1, .object([
+            "part_label": .string(label), "image": .string(file.data.base64EncodedString()), "consent": .bool(true),
+          ]))) != nil else { return nil }
+    let spec = featureSpec(.picture, mode: .onlyInCloud, models: config.modelList(ModelLists.lightKey))
+    return try? await readInCloud(spec, text: request.text, files: request.files,
+                                  sendId: request.id.uuidString.lowercased(),
+                                  check: { Self.checkedPicture($0, checks: self.rentalAI.checks) })
+  }
+
+  nonisolated private static func checkedPicture(_ answer: LogicJSON, checks: AIChecks) -> LogicJSON? {
+    guard let value = checks.checkF1(answer),
+          let object = value["proposal"]?["object"]?.text,
+          !object.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+    return value
+  }
+
+  nonisolated private static func pictureHints(_ data: Data) -> String? {
+    let text = VNRecognizeTextRequest()
+    let objects = VNClassifyImageRequest()
+    do { try VNImageRequestHandler(data: data).perform([text, objects]) } catch { return nil }
+    let labels = (text.results ?? []).prefix(6).compactMap { $0.topCandidates(1).first?.string }
+    let subjects = (objects.results ?? []).filter { $0.confidence >= 0.15 }.prefix(4).map(\.identifier)
+    guard !labels.isEmpty || !subjects.isEmpty else { return nil }
+    return try? LogicJSON.object([
+      "label_text": .string(labels.joined(separator: " ")),
+      "subjects": .array(subjects.map(LogicJSON.string)),
+    ]).jsonText()
+  }
+
+  func readNoteMarks(_ note: String, labels: [String]) async -> RentalAnswer? {
+    let values = renterValues
+    guard !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+          !([note] + labels).contains(where: { personalHit($0, denyList: values) }),
+          let labelsJSON = try? LogicJSON.array(labels.map(LogicJSON.string)).jsonText() else { return nil }
+    let text = rentalAI.prompt(.noteMarks, values: ["note": note, "part_labels": labelsJSON])
+    let checks = rentalAI.checks
+    let spec = featureSpec(.noteMarks, mode: .onlyOnDevice)
+    return await readOnDevice(spec, text: text) { answer in
+      guard let checked = checks.checkF2(answer, note: note, labels: labels),
+            let kept = checked["marks"]?.array,
+            !kept.isEmpty || answer["marks"]?.array?.isEmpty == true else { return nil }
+      return checked
+    }
+  }
+
+  func comparePartNotes(out: String, back: String) async -> RentalAnswer? {
+    let values = renterValues
+    guard !back.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+          ![out, back].contains(where: { personalHit($0, denyList: values) }) else { return nil }
+    let text = rentalAI.prompt(.comparePart, values: ["out": out, "back": back])
+    let checks = rentalAI.checks
+    let spec = featureSpec(.comparePart, mode: .onlyOnDevice)
+    return await readOnDevice(spec, text: text) { answer in
+      guard let checked = checks.checkF3(answer, back: back),
+            let kept = checked["changes"]?.array,
+            !kept.isEmpty || answer["changes"]?.array?.isEmpty == true else { return nil }
+      return checked
+    }
+  }
+}
+
+extension LogicJSON {
+  nonisolated func jsonText() throws -> String {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+    return String(decoding: try encoder.encode(self), as: UTF8.self)
+  }
+}
+
+private extension FeatureSpec {
+  var onlyOnDevice: Self {
+    var local = self
+    local.mode = .onlyOnDevice
+    return local
+  }
+}

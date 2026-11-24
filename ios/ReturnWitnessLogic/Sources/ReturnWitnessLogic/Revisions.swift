@@ -3,8 +3,8 @@ public enum ConfirmedEdit: Sendable {
 }
 
 public func editConfirmedField(
-  _ observation: Observation, history: [Revision], edit: ConfirmedEdit, id: String, at: String, rules: ReturnRules
-) throws -> (record: Observation, revisions: [Revision]) {
+  _ observation: PartObservation, history: [Revision], edit: ConfirmedEdit, id: String, at: String, rules: ReturnRules
+) throws -> (record: PartObservation, revisions: [Revision]) {
   var record = observation
   let field: String
   let old: String

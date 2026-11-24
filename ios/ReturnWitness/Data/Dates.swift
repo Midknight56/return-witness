@@ -7,6 +7,19 @@ enum Dates {
     return format.string(from: now)
   }
 
+  static func instant(_ iso: String) -> Date? {
+    let format = ISO8601DateFormatter()
+    format.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    if let date = format.date(from: iso) { return date }
+    format.formatOptions = [.withInternetDateTime]
+    return format.date(from: iso)
+  }
+
+  static func saved(_ iso: String) -> String {
+    guard let date = instant(iso) else { return medium(iso) }
+    return DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .none)
+  }
+
   static func today(_ now: Date = .now) -> String {
     dateFormatter().string(from: now)
   }

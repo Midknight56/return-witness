@@ -1,0 +1,157 @@
+import ReturnWitnessLogic
+import SwiftUI
+
+struct PacketScreen: SwiftUI.View {
+  @Environment(AppModel.self) private var app
+  @Environment(Nav.self) private var nav
+  let view: RentalView
+  @State private var writing = false
+  @State private var busy = false
+  @State private var draft: String?
+  @State private var source: SourceChip.Side?
+  @State private var send: AppModel.SendRequest?
+  @State private var message: String?
+  @State private var pdf: URL?
+  @State private var work: Task<Void, Never>?
+
+  var body: some SwiftUI.View {
+    ScreenFrame(title: S.t("packet.title"), titleID: "packet.title") {
+      HStack(spacing: T.gap) {
+        RentalButton(key: "home.title", id: "packet.home") { nav.rental = .desk }
+        RentalButton(key: "pair.title") { nav.rental = .pair(view.rental.id) }
+      }
+      HStack(spacing: T.gap) {
+        RentalButton(key: "packet.pdf") {
+          pdf = app.packetPDF(view, draft: draft)
+          message = pdf == nil ? "err.save" : nil
+        }
+        ShareLink(item: app.packetShareText(view, draft: draft)) { Text(S.t("packet.share")) }
+          .buttonStyle(.sandbagSecond)
+      }
+      HStack(spacing: T.gap) {
+        RentalButton(key: "packet.save_copy") { nav.sheet = .saveCopy }
+        RentalButton(key: "packet.open_copy") { nav.sheet = .restore }
+      }
+      RentalButton(key: "packet.write_summary") { writing.toggle() }
+      if writing {
+        HStack(spacing: T.gap) {
+          RentalButton(key: "packet.on_device") { work = Task { await write() } }
+          RentalButton(key: "packet.in_cloud") {
+            if app.online, let request = app.packetRequest(view) { send = request }
+            else { work = Task { await write() } }
+          }
+        }
+        .disabled(busy)
+      }
+      if busy { ReadingMark() }
+      if let message { ErrorLine(text: S.t(message)) }
+      preview
+    }
+    .foregroundStyle(T.p.text)
+    .onChange(of: view.rental) { _, _ in clearDraft() }
+    .onChange(of: view.observations) { _, _ in clearDraft() }
+    .onChange(of: view.marks) { _, _ in clearDraft() }
+    .onChange(of: view.kit) { _, _ in clearDraft() }
+    .onChange(of: app.settings) { _, _ in clearDraft() }
+    .onDisappear { work?.cancel() }
+    .sheet(item: $send) { request in
+      SendSheet(request: request, onSend: {
+        send = nil
+        work = Task { await write(request) }
+      }, onNotNow: {
+        send = nil
+        work = Task { await write() }
+      })
+    }
+    .sheet(isPresented: Binding(get: { pdf != nil }, set: { if !$0 { pdf = nil } })) {
+      if let pdf {
+        ScreenFrame(title: S.t("packet.pdf"), close: { self.pdf = nil }) {
+          ShareLink(item: pdf) { Text(S.t("packet.share")) }.buttonStyle(.sandbag)
+        }
+      }
+    }
+  }
+
+  private var preview: some SwiftUI.View {
+    let marks = view.marks.filter { $0.status == .unsure }
+    let rental = view.rental
+    let signaturesMissing = !closeGuard(rental.signed, closeReason: nil, rules: app.returnRules).ok
+    return VStack(alignment: .leading, spacing: T.gap) {
+      SectionTitle(S.t("packet.preview"))
+      Text(view.kit.name).font(T.bodyBold)
+      CardBox {
+        VStack(alignment: .leading, spacing: T.space.snug) {
+          Text(draft ?? app.packetSummary(view)).font(T.body).textSelection(.enabled)
+          if let source { SourceChip(side: source) }
+        }
+      }
+      SectionTitle(S.t("packet.unresolved"))
+      if view.counts.missing.isEmpty && marks.isEmpty && !signaturesMissing {
+        Text(S.t("missing.none")).font(T.body)
+      }
+      ForEach(view.counts.missing, id: \.partId) { MissingCard(item: $0) {} }
+      ForEach(marks, id: \.id) { mark in
+        CardBox {
+          VStack(alignment: .leading, spacing: T.space.snug) {
+            Text(S.t("mark.status.unsure")).font(T.smallBold)
+            Text(mark.text).font(T.body)
+          }
+        }
+      }
+      if signaturesMissing {
+        let result = closeGuard(rental.signed, closeReason: rental.closeReason, rules: app.returnRules)
+        Text(S.t("reason.\(result.reason.rawValue)")).font(T.body)
+      }
+      if let reason = rental.closeReason {
+        CardBox {
+          VStack(alignment: .leading, spacing: T.space.snug) {
+            Text(S.t("packet.close_reason")).font(T.smallBold)
+            Text(reason).font(T.body)
+          }
+        }
+      }
+      ForEach(Phase.allCases, id: \.self) { phase in
+        SectionTitle(S.t("sign.\(phase.rawValue)"))
+        HStack(alignment: .top, spacing: T.space.snug) {
+          ForEach(SigningParty.allCases, id: \.self) { party in
+            signature(rental, phase: phase, party: party)
+          }
+        }
+      }
+      SectionTitle(S.t("pair.title"))
+      if view.pairs.isEmpty { Text(S.t("pair.no_pair")).font(T.body) }
+      ForEach(Array(view.pairs.enumerated()), id: \.offset) { _, pair in PairRow(kit: view.kit, pair: pair) }
+    }
+  }
+
+  private func signature(_ rental: Rental, phase: Phase, party: SigningParty) -> some SwiftUI.View {
+    CardBox {
+      VStack(alignment: .leading, spacing: T.space.snug) {
+        let key = "sign.\(party.rawValue)"
+        Text(S.t(key)).font(T.smallBold)
+        if let stamp = party.stamp(in: rental.signed, phase: phase) {
+          Text(Dates.saved(stamp)).font(T.small)
+          EvidencePicture(data: app.evidence(Evidence.signature(rental.id, phase: phase, party: party)), key: key, height: 120)
+        } else {
+          Text(S.t("sign.not_signed")).font(T.small)
+        }
+      }
+    }
+  }
+
+  private func clearDraft() {
+    draft = nil
+    source = nil
+  }
+
+  private func write(_ request: AppModel.SendRequest? = nil) async {
+    busy = true
+    message = nil
+    defer { busy = false }
+    let answer = await app.writePacket(view, approved: request)
+    guard !Task.isCancelled else { return }
+    draft = answer?.value["body"]?.text
+    source = answer?.chip
+    if draft == nil { message = "reason.schema" }
+  }
+}

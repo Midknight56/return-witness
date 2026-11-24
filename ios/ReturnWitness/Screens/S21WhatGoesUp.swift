@@ -43,7 +43,7 @@ struct SendSheet: View {
     } bar: {
       VStack(spacing: T.gap) {
         MainButton(title: S.t("up.send"), id: "up.send",
-                   why: app.online ? app.cloudBlock(text: request.text) : S.t("chip.offline"),
+                   why: app.online || request.canQueueOffline ? app.cloudBlock(text: request.text) : S.t("chip.offline"),
                    held: !request.files.isEmpty && !imageTicked) {
           if app.recordSend(request) { onSend() } else { saveFailed = true }
         }
@@ -108,7 +108,7 @@ struct PreviewScreen: View {
         CardBox {
           VStack(alignment: .leading, spacing: T.space.tight) {
             HStack {
-              Text(payload.feature).font(T.smallBold)
+              Text(app.featureWords(payload.feature)).font(T.smallBold)
               Spacer()
               Text(Bytes.text(payload.contentBytes)).font(T.moneyNote)
             }

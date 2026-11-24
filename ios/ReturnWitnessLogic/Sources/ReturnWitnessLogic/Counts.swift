@@ -21,11 +21,11 @@ public func validateConfirmedCount(_ confirmed: ConfirmedObservation, rules: Ret
   }
 }
 
-public func countReturn(_ kit: Kit, rental: Rental, observations: [Observation], rules: ReturnRules) throws -> ReturnCounts {
+public func countReturn(_ kit: Kit, rental: Rental, observations: [PartObservation], rules: ReturnRules) throws -> ReturnCounts {
   guard matchesVersion(kit, rental) else { throw LogicError.kitVersionMismatch }
 
   let parts = Set(kit.parts.map(\.partId))
-  var newest: [Phase: [String: Observation]] = [:]
+  var newest: [Phase: [String: PartObservation]] = [:]
   for observation in observations where observation.rentalId == rental.id && parts.contains(observation.partId) {
     try validateConfirmedCount(observation.confirmed, rules: rules)
     let previous = newest[observation.phase]?[observation.partId]

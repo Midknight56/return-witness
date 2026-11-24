@@ -91,11 +91,13 @@ extension AppModel {
 
   /// Pulled app rows as local store rows: each keeps this phone's device only fields, then the app hook fills its derived
   /// fields from the whole set. Rows the table or their schema refuse are left out.
-  func pulledRows(_ tree: [String: JSONValue]) -> [(kind: String, id: String, value: JSONValue)] {
+  func pulledRows(_ tree: [String: JSONValue], keepLocalFields: Bool = true) -> [(kind: String, id: String, value: JSONValue)] {
     var rows: [String: JSONValue] = [:]
     for (path, record) in tree where acceptsCloud(path, record) {
       guard let row = storeRow(path), row.kind != "workspace", case var .object(o) = record else { continue }
-      for (key, value) in syncTable.localFields(store.records["\(row.kind)/\(row.id)"]) { o[key] = value }
+      if keepLocalFields {
+        for (key, value) in syncTable.localFields(store.records["\(row.kind)/\(row.id)"]) { o[key] = value }
+      }
       rows[path] = .object(o)
     }
     return rows.keys.sorted().compactMap { path in
@@ -128,8 +130,12 @@ extension AppModel {
 
   /// Called by `commit` after the phone save: each synced record put or removed goes in the journal, in order, under its
   /// full path.
-  func journalSync(put: [(kind: String, id: String)], remove: [(kind: String, id: String)]) {
-    var changes: [(path: String, kind: String, after: JSONValue?)] = []
+  func journalSync(put: [(kind: String, id: String)], remove: [(kind: String, id: String)],
+                   preceding: [(kind: String, id: String, value: JSONValue)] = []) {
+    var changes: [(path: String, kind: String, after: JSONValue?)] = preceding.compactMap { row in
+      guard let path = cloudPath(kind: row.kind, id: row.id), let kind = syncKind(path) else { return nil }
+      return (path, kind, cloudShape(path: path, row.value))
+    }
     for p in put {
       guard let path = cloudPath(kind: p.kind, id: p.id), let kind = syncKind(path),
             let record = store.records["\(p.kind)/\(p.id)"] else { continue }
