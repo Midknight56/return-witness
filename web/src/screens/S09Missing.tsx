@@ -4,23 +4,34 @@ import rules from '@shared/rules/return_rules.json';
 import { app, guarded } from '../app/core';
 import { go, rentalRoute } from '../app/route';
 import type { RentalView } from '../logic/rentalView';
-import { Button, Field, t } from '../ui/parts';
+import { BottomAction, Button, Field, t } from '../ui/parts';
+import { Icon, ScreenHead } from '../ui/frame';
 import { keepFormFieldFocus } from './S06Out';
 
 export function MissingRows({ kit, rental, observations, onFound }: Pick<RentalView, 'kit' | 'rental' | 'observations'> & {
   onFound?: (item: MissingPart) => void;
 }) {
   const { counts, missing } = countReturn(kit, rental, observations);
+  // Board 03: three counts and the tray itself, a filled slot for each part counted back and a dashed one for each short.
+  const short = counts.back < counts.expected;
+  const filled = Math.min(counts.back, counts.expected);
   return <div class="stack">
-    <dl class="card flush">
-      <div><dt>{t('missing.expected')}</dt><dd>{counts.expected}</dd></div>
-      <div><dt>{t('missing.counted_out')}</dt><dd>{counts.out}</dd></div>
-      <div><dt>{t('missing.counted_back')}</dt><dd>{counts.back}</dd></div>
-    </dl>
+    <div class="card">
+      <dl class="rw-counts">
+        <div><dt>{t('missing.expected')}</dt><dd>{counts.expected}</dd></div>
+        <div><dt>{t('missing.counted_out')}</dt><dd>{counts.out}</dd></div>
+        <div class={short ? 'short' : undefined}><dt>{t('missing.counted_back')}</dt><dd>{counts.back}{short && <Icon name="error" />}</dd></div>
+      </dl>
+      {counts.expected > 0 && <div class="rw-tray" aria-hidden="true">
+        {Array.from({ length: counts.expected }, (_, i) => i < filled
+          ? <span class="full" key={i}><Icon name="check" /></span>
+          : <span class="empty" key={i} />)}
+      </div>}
+    </div>
     {missing.length ? <ul class="list">
       {missing.map((item) => <li class="card rw-missing rw-wrap" key={item.part_id}>
-        <strong>{item.label}</strong>
-        <span class="err">{t('missing.line', { n: item.missing })}</span>
+        <strong class="rw-name">{item.label}</strong>
+        <span class="rw-miss"><Icon name="error" />{t('missing.line', { n: item.missing })}</span>
         {onFound && <Button onClick={() => onFound(item)}>{t('missing.mark_found_late')}</Button>}
       </li>)}
     </ul> : <p>{t('missing.none')}</p>}
@@ -48,8 +59,7 @@ export function Missing(view: RentalView) {
     }
   }
   return <section data-screen="S9" class="stack">
-    <h1 class="title">{t('missing.title')}</h1>
-    <Button onClick={() => go(rentalRoute('pair', id))}>{t('common.back')}</Button>
+    <ScreenHead title={t('missing.title')} back={() => go(rentalRoute('pair', id))} />
     {found && <div class="card" role="status"><strong>{t('missing.found_late')}</strong><span>{found}</span></div>}
     <MissingRows {...view} onFound={view.rental.state === 'back' ? (row) => { setItem(row); setNote(''); } : undefined} />
     {item && <form class="card" onSubmit={(event) => { event.preventDefault(); void save(); }}>
@@ -59,11 +69,13 @@ export function Missing(view: RentalView) {
           onInput={(event) => setNote(event.currentTarget.value)} />
       </Field>
       <div class="row-btns">
-        <Button kind="main" type="submit" disabled={busy || !note.trim()}
+        <Button type="submit" disabled={busy || !note.trim()}
           onPointerDown={keepFormFieldFocus}>{t('missing.found_late')}</Button>
         <Button onClick={() => setItem(undefined)}>{t('common.cancel')}</Button>
       </div>
     </form>}
-    <Button kind="main" onClick={() => go(rentalRoute('marks', id))}>{t('common.next')}</Button>
+    <BottomAction>
+      <Button kind="main" onClick={() => go(rentalRoute('marks', id))}>{t('common.next')}<Icon name="arrow_forward" /></Button>
+    </BottomAction>
   </section>;
 }

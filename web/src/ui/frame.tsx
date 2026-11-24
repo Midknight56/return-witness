@@ -45,13 +45,18 @@ export function StatusChips() {
 }
 
 /** What a screen puts in the header: its title, and Back (or Close) when it has one. */
-export type Head = { title: string; back?: () => void; backWord?: 'back' | 'close' };
+export type Head = { title: string; back?: () => void; backWord?: BackWord };
+/** The word beside the Back arrow: Back, Close, or Home when the screen goes back to Home (as the boards draw it). */
+export type BackWord = 'back' | 'close' | 'home';
+const BACK_WORDS: Record<BackWord, string> = { back: 'common.back', close: 'common.close', home: 'home.title' };
 let current: Head | null = null;
 const listeners = new Set<() => void>();
 function setHead(next: Head | null) { current = next; listeners.forEach((l) => l()); }
 function useHeadValue() {
   const [, bump] = useState(0);
-  useEffect(() => { const l = () => bump((n) => n + 1); listeners.add(l); return () => { listeners.delete(l); }; }, []);
+  // Bump once on mount too: on a fresh load the screen's ScreenHead sets the head (a layout effect) before this listener
+  // exists, and the header would keep the app name in place of Back.
+  useEffect(() => { const l = () => bump((n) => n + 1); listeners.add(l); l(); return () => { listeners.delete(l); }; }, []);
   return current;
 }
 
@@ -72,11 +77,11 @@ export function ScreenHead(head: Head) {
 }
 
 /** Back or Close: an icon and the word, a 44 high target. */
-export function BackButton({ onClick, word = 'back' }: { onClick: () => void; word?: 'back' | 'close' }) {
+export function BackButton({ onClick, word = 'back' }: { onClick: () => void; word?: BackWord }) {
   return (
     <button class="head-back" data-head-back onClick={onClick}>
       <Icon name={word === 'close' ? 'close' : 'arrow_back'} />
-      <span>{t(word === 'close' ? 'common.close' : 'common.back')}</span>
+      <span>{t(BACK_WORDS[word])}</span>
     </button>
   );
 }

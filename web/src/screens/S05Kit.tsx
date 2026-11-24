@@ -6,6 +6,7 @@ import rules from '@shared/rules/return_rules.json';
 import { app, guarded } from '../app/core';
 import { go } from '../app/route';
 import { Button, Field, t } from '../ui/parts';
+import { ScreenHead } from '../ui/frame';
 import { keepFormFieldFocus } from './S06Out';
 
 const views = enums.$defs.view.enum as View[];
@@ -33,7 +34,7 @@ export function KitEditor({ kit, rentals }: { kit?: Kit; rentals: Rental[] }) {
   }
 
   return <section data-screen="S5" class="stack">
-    <h1 class="title">{t(kit ? 'kit.edit_title' : 'kit.new_title')}</h1>
+    <ScreenHead title={t(kit ? 'kit.edit_title' : 'kit.new_title')} />
     {inUse && <p>{t('kit.in_use')}</p>}
     <form class="stack" onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <Field id="kit-name" label={t('kit.name')}>

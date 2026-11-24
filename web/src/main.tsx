@@ -3,6 +3,7 @@ import { render } from 'preact';
 import 'virtual:app-theme.css';
 import './ui/tokens.css';
 import './app/fonts.css';
+import './ui/rw.css';
 import './ui/tapGuard';
 import { start } from './app/core';
 import { t } from './app/copy';

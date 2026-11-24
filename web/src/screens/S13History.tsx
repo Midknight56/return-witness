@@ -4,6 +4,7 @@ import { kitForRental } from '@shared/logic/kitVersion';
 import { savedText } from '../app/format';
 import { go, rentalRoute } from '../app/route';
 import { Button, Field, t } from '../ui/parts';
+import { ScreenHead } from '../ui/frame';
 
 export function History({ rentals, kits, marks }: { rentals: Rental[]; kits: Kit[]; marks: Mark[] }) {
   const [search, setSearch] = useState('');
@@ -20,8 +21,7 @@ export function History({ rentals, kits, marks }: { rentals: Rental[]; kits: Kit
   }).sort((a, b) => a.mark.created_at.localeCompare(b.mark.created_at)) : [];
 
   return <section data-screen="S13" class="stack">
-    <h1 class="title">{t('history.title')}</h1>
-    <Button onClick={() => go('home')}>{t('common.back')}</Button>
+    <ScreenHead title={t('history.title')} back={() => go('home')} />
     <Field id="history-tag" label={t('history.search')}>
       <input id="history-tag" type="search" class="input" value={search} onInput={(event) => setSearch(event.currentTarget.value)} />
     </Field>

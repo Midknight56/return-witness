@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { pairObservations } from '@shared/logic/pair';
 import type { Kit, Observation } from '@shared/logic/records';
@@ -7,32 +8,39 @@ import { sourceSide } from '../ai/jobNote';
 import { app, guarded, useApp } from '../app/core';
 import { go, rentalRoute } from '../app/route';
 import type { RentalView } from '../logic/rentalView';
-import { Button, Sheet, SourceChip, t, type ChipSource } from '../ui/parts';
+import { BottomAction, Button, Sheet, SourceChip, t, type ChipSource } from '../ui/parts';
+import { Icon, ScreenHead } from '../ui/frame';
 import { EvidencePicture } from './S06Out';
 
+// Board 02: Out and Back are two slots cut into the foam, side by side; they stack when there is no room.
 function side(row: Observation | null, phase: 'out' | 'back') {
-  return <div class="card">
+  return <div class="card rw-slot">
     <h3>{t(`pair.${phase}`)}</h3>
     {row ? <>
       <EvidencePicture id={row.photo_local_id} label={t(`pair.${phase}`)} />
       {row.confirmed.label_text && <strong>{row.confirmed.label_text}</strong>}
-      {row.confirmed.note && <p class="flush">{row.confirmed.note}</p>}
-      <span>{t(row.confirmed.present ? 'capture.present' : 'capture.absent')} {row.confirmed.count}</span>
+      {row.confirmed.note && <p class="flush rw-note"><Icon name="flag" /><span>{row.confirmed.note}</span></p>}
+      {row.confirmed.present
+        ? <span class="rw-present"><Icon name="check" />{t('capture.present')} {row.confirmed.count}</span>
+        : <span class="rw-absent"><Icon name="error" />{t('capture.absent')} {row.confirmed.count}</span>}
     </> : <p class="flush">{t(`pair.no_${phase}`)}</p>}
   </div>;
 }
 
-export function PairRows({ rentalId, observations, kit, index }: {
-  rentalId: string; observations: readonly Observation[]; kit?: Kit; index?: number;
+export function PairRows({ rentalId, observations, kit, index, children }: {
+  rentalId: string; observations: readonly Observation[]; kit?: Kit; index?: number; children?: ComponentChildren;
 }) {
   const pairs = pairObservations(rentalId, observations);
   const visible = index === undefined ? pairs : pairs.slice(index, index + 1);
   return <div class="stack">
     {!visible.length && <p>{t('pair.no_pair')}</p>}
-    {visible.map((pair) => <article class="stack" key={pair.part_id + ':' + pair.view}>
-      <h3 class="rw-wrap">{kit?.parts.find((part) => part.part_id === pair.part_id)?.label ?? t('capture.object')}</h3>
-      <span class="small">{t(`view.${pair.view}`)}</span>
+    {visible.map((pair) => <article class="card stack" key={pair.part_id + ':' + pair.view}>
+      <div class="rw-cardhead">
+        <h3 class="rw-wrap">{kit?.parts.find((part) => part.part_id === pair.part_id)?.label ?? t('capture.object')}</h3>
+        <span class="rw-tag">{t(`view.${pair.view}`)}</span>
+      </div>
       <div class="rw-pairs">{side(pair.out, 'out')}{side(pair.back, 'back')}</div>
+      {children}
     </article>)}
   </div>;
 }
@@ -83,17 +91,19 @@ export function PairBoard(view: RentalView) {
 
   const pairProps = { rentalId: rental.id, observations, kit, index: Math.max(0, Math.min(index, pairs.length - 1)) };
   return <section data-screen="S8" class="stack rw-print">
-    <h1 class="title">{t('pair.title')}</h1>
-    <div class="row-btns rw-noprint">
-      <Button onClick={() => go(rentalRoute(rental.state === 'closed' ? 'packet' : rental.state, rental.id))}>{t('common.back')}</Button>
-      <Button onClick={() => setZoom(true)} disabled={!selected}>{t('pair.zoom')}</Button>
-      <Button onClick={() => window.print()}>{t('pair.print')}</Button>
+    <div class="rw-titlerow">
+      <ScreenHead title={t('pair.title')} back={() => go(rentalRoute(rental.state === 'closed' ? 'packet' : rental.state, rental.id))} />
+      <div class="row-btns tight rw-noprint">
+        <Button class="rw-tool" onClick={() => setZoom(true)} disabled={!selected}><Icon name="zoom_in" />{t('pair.zoom')}</Button>
+        <Button class="rw-tool" onClick={() => window.print()}><Icon name="print" />{t('pair.print')}</Button>
+      </div>
     </div>
-    <PairRows {...pairProps} />
-    <div class="row-btns rw-noprint">
-      <Button disabled={index === 0} onClick={() => setIndex(index - 1)}>{t('pair.previous')}</Button>
-      <Button disabled={index >= pairs.length - 1} onClick={() => setIndex(index + 1)}>{t('pair.next')}</Button>
-    </div>
+    <PairRows {...pairProps}>
+      <div class="rw-steps rw-noprint">
+        <button type="button" class="rw-link" disabled={index === 0} onClick={() => setIndex(index - 1)}><Icon name="chevron_left" />{t('pair.previous')}</button>
+        <button type="button" class="rw-link" disabled={index >= pairs.length - 1} onClick={() => setIndex(index + 1)}>{t('pair.next')}<Icon name="chevron_right" /></button>
+      </div>
+    </PairRows>
     {rental.state === 'back' && <div class="stack rw-noprint">
       <div class="row-btns">
         <Button disabled={busy || !selected?.back?.confirmed.note} onClick={() => void compare('part')}>{t('compare.part')}</Button>
@@ -103,7 +113,9 @@ export function PairBoard(view: RentalView) {
       {message && <p class="flush" role="status">{t(message)}</p>}
       <SourceChip source={source} />
     </div>}
-    <Button class="rw-noprint" kind="main" onClick={() => go(rentalRoute('missing', rental.id))}>{t('missing.title')}</Button>
+    <BottomAction>
+      <Button class="rw-noprint" kind="main" onClick={() => go(rentalRoute('missing', rental.id))}>{t('missing.title')}<Icon name="arrow_forward" /></Button>
+    </BottomAction>
     {zoom && <Sheet title={t('pair.zoom')} onClose={() => setZoom(false)}>
       <div class="rw-zoom"><PairRows {...pairProps} /></div>
     </Sheet>}

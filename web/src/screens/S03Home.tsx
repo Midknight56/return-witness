@@ -26,10 +26,8 @@ export function Home() {
 function RentalStyles() {
   return <style>{`
     .rw-wrap { overflow-wrap: anywhere; }
-    .rw-pairs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
     .rw-pairs > * { min-width: auto; overflow-wrap: anywhere; }
     .rw-summary { white-space: pre-wrap; overflow-wrap: anywhere; }
-    .rw-missing { border-style: dashed; border-color: var(--error); }
     .rw-photo { display: block; max-width: min(100%, var(--bp-wide)); max-height: calc(var(--btn-h) * 6); object-fit: contain; }
     .rw-signature { max-width: min(100%, var(--bp-wide)); height: auto; background: var(--bg); }
     canvas.rw-signature { width: min(100%, var(--bp-wide)); min-height: var(--btn-h); touch-action: none; border: thin solid var(--line); }
@@ -39,7 +37,7 @@ function RentalStyles() {
     .rw-zoom .rw-pairs { grid-template-columns: minmax(0, 1fr); }
     .rw-zoom .rw-photo { width: min(100%, var(--bp-wide)); max-height: none; }
     @media print {
-      .shell .tabbar, .shell .topbar, .shell .dlbar, .rw-noprint, .scrim, .toast { display: none !important; }
+      .shell .tabbar, .shell .topbar, .shell .dlbar, .bottom-action, .rw-noprint, .scrim, .toast { display: none !important; }
       .shell .content { padding: unset; }
       .rw-print .card { break-inside: avoid; }
     }

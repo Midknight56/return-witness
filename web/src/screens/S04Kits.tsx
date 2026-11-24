@@ -1,12 +1,12 @@
 import type { Kit } from '@shared/logic/records';
 import { go } from '../app/route';
 import { Button, t } from '../ui/parts';
+import { ScreenHead } from '../ui/frame';
 
 export function Kits({ kits }: { kits: Kit[] }) {
   return <section data-screen="S4" class="stack">
-    <h1 class="title">{t('kits.title')}</h1>
+    <ScreenHead title={t('kits.title')} back={() => go('home')} />
     <div class="row-btns">
-      <Button onClick={() => go('home')}>{t('common.back')}</Button>
       <Button kind="main" onClick={() => go('kit')}>{t('kits.new')}</Button>
     </div>
     {kits.length ? <ul class="list">{kits.map((kit) => <li key={kit.id}>

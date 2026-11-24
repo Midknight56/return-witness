@@ -1,5 +1,5 @@
 {
-  "style": "outlined",
-  "weight": 400,
-  "names": ["home", "more_horiz", "check"]
+  "style": "sharp",
+  "weight": 600,
+  "names": ["home", "more_horiz", "check", "photo_camera", "keyboard", "info", "mobile", "draw", "zoom_in", "print", "flag", "chevron_left", "arrow_forward", "error", "edit_note", "compare", "save", "folder_open", "picture_as_pdf", "ios_share", "cloud"]
 }

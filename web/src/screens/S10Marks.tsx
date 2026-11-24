@@ -4,7 +4,8 @@ import enums from '@shared/schemas/domain_enums.json';
 import { app, guarded } from '../app/core';
 import { go, rentalRoute } from '../app/route';
 import type { RentalView } from '../logic/rentalView';
-import { Button, t } from '../ui/parts';
+import { BottomAction, Button, t } from '../ui/parts';
+import { Icon, ScreenHead } from '../ui/frame';
 
 const statuses = enums.$defs.mark_status.enum as MarkStatus[];
 
@@ -31,12 +32,13 @@ export function Marks({ kit, rental, marks }: RentalView) {
   }
 
   return <section data-screen="S10" class="stack">
-    <h1 class="title">{t('marks.title')}</h1>
-    <Button onClick={() => go(rentalRoute('missing', rental.id))}>{t('common.back')}</Button>
+    <ScreenHead title={t('marks.title')} back={() => go(rentalRoute('missing', rental.id))} />
     {rows.length ? <div class="stack">
       {rows.map((mark) => <MarkRow key={mark.id} mark={mark} label={kit.parts.find((part) => part.part_id === mark.part_id)?.label}
         onSet={reviewing ? (changed) => void set(changed) : undefined} />)}
     </div> : <p>{t('marks.empty')}</p>}
-    <Button kind="main" onClick={() => go(rentalRoute(reviewing ? 'sign' : 'packet', rental.id))}>{t('common.next')}</Button>
+    <BottomAction>
+      <Button kind="main" onClick={() => go(rentalRoute(reviewing ? 'sign' : 'packet', rental.id))}>{t('common.next')}<Icon name="arrow_forward" /></Button>
+    </BottomAction>
   </section>;
 }

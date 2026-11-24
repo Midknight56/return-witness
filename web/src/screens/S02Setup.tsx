@@ -4,6 +4,7 @@ import { act } from '../app/act';
 import { go } from '../app/route';
 import { WorkspaceExistsError } from '../data/repo';
 import { Field, t } from '../ui/parts';
+import { ScreenHead } from '../ui/frame';
 import { nameHint } from '../app/strings';
 import camera from '@shared/fixtures/returns/r01.json';
 import clamp from '@shared/fixtures/returns/r02.json';
@@ -42,7 +43,7 @@ export function Setup() {
 
   return (
     <section data-screen="S2" class="stack">
-      <h1 class="title">{t('shop_setup.title')}</h1>
+      <ScreenHead title={t('shop_setup.title')} />
       <form class="stack" onSubmit={(e) => { e.preventDefault(); void start(); }}>
         <div class="field">
           <label for="workspace-name">{t('shop_setup.shop_name')}<span class="sr-only"> {t('setup.name')}</span></label>

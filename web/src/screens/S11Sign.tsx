@@ -6,7 +6,8 @@ import { app, guarded } from '../app/core';
 import { go, rentalRoute } from '../app/route';
 import { signatureKey } from '../data/photos';
 import type { RentalView } from '../logic/rentalView';
-import { Button, Field, t } from '../ui/parts';
+import { BottomAction, Button, Field, t } from '../ui/parts';
+import { Icon, ScreenHead } from '../ui/frame';
 import { keepFormFieldFocus, useEvidenceUrl } from './S06Out';
 
 type Reason = ReturnType<typeof closeGuard>['reason'];
@@ -118,7 +119,7 @@ function Signature({ rental, phase, party }: { rental: Rental; phase: Phase; par
       />
       <div class="row-btns">
         <Button disabled={busy} onClick={clear}>{t('sign.clear')}</Button>
-        <Button disabled={busy || !marked} kind="main" onClick={() => void finish()}>{t('sign.done')}</Button>
+        <Button disabled={busy || !marked} onClick={() => void finish()}><Icon name="check" />{t('sign.done')}</Button>
       </div>
     </> : <>
       {rental.signed[slot] ? <SignaturePicture rentalId={rental.id} slot={slot} label={label} draft={saved} />
@@ -152,26 +153,27 @@ export function Sign({ rental }: RentalView) {
   }
 
   if (phase === 'closed') return <section data-screen="S11" class="stack">
-    <h1 class="title">{t('sign.title')}</h1>
+    <ScreenHead title={t('sign.title')} />
     <Button onClick={() => go(rentalRoute('packet', id))}>{t('packet.title')}</Button>
   </section>;
 
   const signed = parties.map((party) => rental.signed[`${phase}_${party}`]);
   const signatureStatus = signed.every(Boolean) ? 'sign.both_signed' : signed.some(Boolean) ? 'sign.one_signed' : 'sign.not_signed';
   return <section data-screen="S11" class="stack">
-    <h1 class="title">{t('sign.title')}</h1>
-    <Button onClick={() => go(rentalRoute(phase === 'out' ? 'out' : 'marks', id))}>{t('common.back')}</Button>
+    <ScreenHead title={t('sign.title')} back={() => go(rentalRoute(phase === 'out' ? 'out' : 'marks', id))} />
     <h2>{t(phase === 'out' ? 'sign.out' : 'sign.back')}</h2>
     <p class="flush" role="status">{t(signatureStatus)}</p>
     {parties.map((party) => <Signature key={party} rental={rental} party={party} phase={phase} />)}
-    {phase === 'out' ? <Button kind="main" onClick={() => go(rentalRoute('out', id))}>{t('sign.done')}</Button> :
-      <form class="stack" onSubmit={(event) => { event.preventDefault(); void close(); }}>
+    {phase === 'out' ? <BottomAction><Button kind="main" onClick={() => go(rentalRoute('out', id))}>{t('sign.done')}</Button></BottomAction> :
+      <form class="stack" id="rw-close" onSubmit={(event) => { event.preventDefault(); void close(); }}>
         {!closeGuard(rental).ok && <Field id="close-reason" label={t('rental.close_reason')}>
           <textarea class="input" id="close-reason" value={reason} maxLength={rules.close_reason_max.value}
             onInput={(event) => setReason(event.currentTarget.value)} />
         </Field>}
         {result && <CloseReason reason={result} />}
-        <Button kind="main" type="submit" disabled={busy} onPointerDown={keepFormFieldFocus}>{t('rental.close')}</Button>
+        <BottomAction>
+          <Button kind="main" type="submit" disabled={busy} onPointerDown={keepFormFieldFocus}>{t('rental.close')}</Button>
+        </BottomAction>
       </form>}
   </section>;
 }

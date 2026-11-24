@@ -3,7 +3,7 @@ import type { ComponentChildren, JSX, ButtonHTMLAttributes } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { t } from '../app/strings';
-import { BackButton, StatusChips } from './frame';
+import { BackButton, Icon, StatusChips } from './frame';
 import { useBarHeight } from './fit';
 export { t };
 
@@ -35,8 +35,8 @@ export type ChipSource = 'device' | 'cloud' | 'unknown' | null | undefined;
 /** The source chip: set from the answer's reported source only (3a). Typed and built in values show none. */
 export function SourceChip({ source }: { source: ChipSource }) {
   if (!source) return null;
-  if (source === 'device') return <span class="chip device" data-chip="device">{t('chip.device')}</span>;
-  if (source === 'cloud') return <span class="chip cloud" data-chip="cloud">{t('chip.cloud')}</span>;
+  if (source === 'device') return <span class="chip device" data-chip="device"><Icon name="mobile" />{t('chip.device')}</span>;
+  if (source === 'cloud') return <span class="chip cloud" data-chip="cloud"><Icon name="cloud" />{t('chip.cloud')}</span>;
   return <span class="chip plain" data-chip="unknown">{t('chip.unknown')}</span>;
 }
 

@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Signed } from '@shared/logic/records';
 import { closeGuard } from '@shared/logic/closeGuard';
@@ -9,34 +10,39 @@ import { exportCopy } from '../app/copy';
 import { savedText } from '../app/format';
 import { go, rentalRoute } from '../app/route';
 import { packetFacts, type RentalView } from '../logic/rentalView';
-import { Button, SourceChip, t, type ChipSource } from '../ui/parts';
+import { BottomAction, Button, SourceChip, t, type ChipSource } from '../ui/parts';
+import { Icon, ListCard, ListRow, ScreenHead } from '../ui/frame';
 import { PairRows } from './S08Pair';
 import { CloseReason, SignaturePicture } from './S11Sign';
 
-type PacketView = RentalView & { shop: string; draft?: unknown; source?: ChipSource };
+type PacketView = RentalView & { shop: string; draft?: unknown; source?: ChipSource; summaryTools?: ComponentChildren; afterOpen?: ComponentChildren };
 const slots = (view: PacketView) => ({ SHOP: view.shop, DATE: savedText(view.rental.back_at ?? view.rental.out_at) });
 const phases = ['out', 'back'] as const;
 const parties = ['staff', 'renter'] as const;
 
 export function PacketPreview(view: PacketView) {
-  const { rental, kit, observations, marks, draft, source } = view;
+  const { rental, kit, observations, marks, draft, source, summaryTools, afterOpen } = view;
   const facts = packetFacts(view);
   const summary = checkF5(draft, facts, slots(view));
   const unresolved = marks.filter((mark) => mark.status === 'unsure');
   const needsSignatures = !phases.every((phase) => parties.every((party) => rental.signed[`${phase}_${party}`]));
+  // Board 04: the kit name, the preview card with Write summary in it, the open items, then the copy steps as rows.
   return <article class="stack rw-wrap">
-    <h2>{t('packet.preview')}</h2>
-    <h3>{kit.name}</h3>
-    <div class="card">
-      <p class="flush rw-summary">{summary.body}</p>
+    <h2 class="rw-name rw-kitname">{kit.name}</h2>
+    <div class="card rw-summary-card">
+      <h3 class="rw-section">{t('packet.preview')}</h3>
+      {/* One paragraph per line of the summary; a missing part's line is in the missing colour (it is also worded). */}
+      <div class="rw-summary stack-s">{summary.body.split('\n').filter((line) => line.trim()).map((line, i) =>
+        <p key={i} class={facts.missing.some(({ label }) => line.startsWith(label + ':')) ? 'flush rw-missline' : 'flush'}>{line}</p>)}</div>
       {summary.source === 'model' && <SourceChip source={source} />}
       {draft != null && summary.source === 'builtin' && <p class="flush">{t(`reason.${summary.reason}`)}</p>}
+      {summaryTools}
     </div>
     <section class="stack">
-      <h3>{t('packet.unresolved')}</h3>
+      <h3 class="rw-section">{t('packet.unresolved')}</h3>
       {!facts.missing.length && !unresolved.length && !needsSignatures && <p class="flush">{t('missing.none')}</p>}
-      {facts.missing.map(({ part_id, label, missing }) => <div class="card rw-missing" key={part_id}>
-        <strong>{label}</strong><span class="err">{t('missing.line', { n: missing })}</span>
+      {facts.missing.map(({ part_id, label, missing }) => <div class="card rw-missing rw-openitem" key={part_id}>
+        <strong class="rw-name">{label}</strong><span class="rw-miss"><Icon name="error" />{t('missing.line', { n: missing })}</span>
       </div>)}
       {unresolved.map((mark) => <div class="card" key={mark.id}>
         <strong>{t('mark.status.unsure')}</strong><span>{mark.text}</span>
@@ -44,8 +50,9 @@ export function PacketPreview(view: PacketView) {
       {needsSignatures && <CloseReason reason={closeGuard(rental).reason} />}
       {rental.close_reason && <div class="card"><strong>{t('packet.close_reason')}</strong><span>{rental.close_reason}</span></div>}
     </section>
+    {afterOpen}
     {phases.map((phase) => <section class="stack" key={phase}>
-      <h3>{t(`sign.${phase}`)}</h3>
+      <h3 class="rw-section">{t(`sign.${phase}`)}</h3>
       <div class="rw-pairs">
         {parties.map((party) => {
           const key: keyof Signed = `${phase}_${party}`;
@@ -61,7 +68,7 @@ export function PacketPreview(view: PacketView) {
         })}
       </div>
     </section>)}
-    <h3>{t('pair.title')}</h3>
+    <h3 class="rw-section">{t('pair.title')}</h3>
     <PairRows rentalId={rental.id} observations={observations} kit={kit} />
   </article>;
 }
@@ -111,25 +118,27 @@ export function Packet(view: PacketView) {
     }
   }
 
+  const id = view.rental.id;
+  const summaryTools = <div class="stack rw-noprint">
+    <Button aria-expanded={writing} onClick={() => setWriting(!writing)}><Icon name="edit_note" />{t('packet.write_summary')}</Button>
+    {writing && <div class="row-btns">
+      <Button disabled={busy} onClick={() => void write(false)}><Icon name="mobile" />{t('packet.on_device')}</Button>
+      <Button disabled={busy} onClick={() => void write(true)}><Icon name="cloud" />{t('packet.in_cloud')}</Button>
+    </div>}
+    {busy && <p role="status" class="flush">{t('common.reading')}</p>}
+    {refused && <p role="status" class="flush">{t('reason.schema')}</p>}
+  </div>;
+  const copies = <div class="rw-noprint"><ListCard>
+    <ListRow lead="compare" name={t('pair.title')} onClick={() => go(rentalRoute('pair', id))} />
+    <ListRow lead="save" name={t('packet.save_copy')} onClick={() => void exportCopy().then(() => app.telemetry.log('copy_save'))} />
+    <ListRow lead="folder_open" name={t('packet.open_copy')} onClick={() => go('more?sheet=restore')} />
+  </ListCard></div>;
   return <section data-screen="S12" class="stack rw-print">
-    <h1 class="title">{t('packet.title')}</h1>
-    <div class="row-btns rw-noprint">
-      <Button onClick={() => go('home')}>{t('home.title')}</Button>
-      <Button onClick={() => go(rentalRoute('pair', view.rental.id))}>{t('pair.title')}</Button>
-      <Button onClick={() => { app.telemetry.log('packet_export', { format: 'pdf' }); window.print(); }}>{t('packet.pdf')}</Button>
-      <Button onClick={() => void share()}>{t('packet.share')}</Button>
-      <Button onClick={() => void exportCopy().then(() => app.telemetry.log('copy_save'))}>{t('packet.save_copy')}</Button>
-      <Button onClick={() => go('more?sheet=restore')}>{t('packet.open_copy')}</Button>
-    </div>
-    <div class="stack rw-noprint">
-      <Button aria-expanded={writing} onClick={() => setWriting(!writing)}>{t('packet.write_summary')}</Button>
-      {writing && <div class="row-btns">
-        <Button disabled={busy} onClick={() => void write(false)}>{t('packet.on_device')}</Button>
-        <Button disabled={busy} onClick={() => void write(true)}>{t('packet.in_cloud')}</Button>
-      </div>}
-      {busy && <p role="status" class="flush">{t('common.reading')}</p>}
-      {refused && <p role="status" class="flush">{t('reason.schema')}</p>}
-    </div>
-    <PacketPreview {...view} draft={draft} source={source} />
+    <ScreenHead title={t('packet.title')} back={() => go('home')} backWord="home" />
+    <PacketPreview {...view} draft={draft} source={source} summaryTools={summaryTools} afterOpen={copies} />
+    <BottomAction>
+      <Button class="rw-noprint" onClick={() => { app.telemetry.log('packet_export', { format: 'pdf' }); window.print(); }}><Icon name="picture_as_pdf" />{t('packet.pdf')}</Button>
+      <Button class="rw-noprint rw-wide" kind="main" onClick={() => void share()}><Icon name="ios_share" />{t('packet.share')}</Button>
+    </BottomAction>
   </section>;
 }

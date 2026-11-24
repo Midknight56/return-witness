@@ -1,4 +1,4 @@
-import type { TargetedPointerEvent } from 'preact';
+import type { ComponentChildren, TargetedPointerEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { MarkKind, Observation, Part, Phase, View } from '@shared/logic/records';
 import { countReturn } from '@shared/logic/counts';
@@ -12,7 +12,8 @@ import { go, rentalRoute } from '../app/route';
 import { photoFor, preparePhoto } from '../data/photos';
 import type { MarkDraft } from '../data/rentals';
 import type { RentalView } from '../logic/rentalView';
-import { Button, Field, Reading, Seg, SourceChip, t, type ChipSource } from '../ui/parts';
+import { BottomAction, Button, Field, Reading, Seg, SourceChip, t, type ChipSource } from '../ui/parts';
+import { Icon, ScreenHead } from '../ui/frame';
 
 export function keepFormFieldFocus(event: TargetedPointerEvent<HTMLButtonElement>) {
   const form = event.currentTarget.form;
@@ -81,29 +82,33 @@ export function Capture(props: RentalView & { phase: Phase }) {
     else go(rentalRoute(phase === 'out' ? 'sign' : 'pair', id));
   }
 
+  // Board 01: Home in the header, the part in one foam card, the next steps pinned at the bottom. Sign is the one filled button.
   return <section data-screen={phase === 'out' ? 'S6' : 'S7'} class="stack">
-    <h1 class="title">{phaseTitle}</h1>
-    <div class="row-btns">
-      <Button onClick={() => go('home')}>{t('home.title')}</Button>
-      {inPhase && <Button onClick={() => go(rentalRoute('sign', id))}>{signLabel}</Button>}
-      {!inPhase && <Button onClick={() => go(rentalRoute(rental.state === 'closed' ? 'packet' : rental.state, id))}>{t('rental.open')}</Button>}
-      {inPhase && phase === 'out' && <Button disabled={startingReturn} onClick={() => void startReturn()}>{t('capture.back_title')}</Button>}
-      {inPhase && phase === 'back' && <Button onClick={() => go(rentalRoute('pair', id))}>{t('pair.title')}</Button>}
-    </div>
+    <ScreenHead title={phaseTitle} back={() => go('home')} backWord="home" />
     {slot && <CaptureSlot key={slot.part.part_id + ':' + slot.view}
       {...props} part={slot.part} view={slot.view} old={slot.pair?.[phase] ?? null} out={slot.pair?.out ?? null}
-      advance={advance} />}
-    {inPhase && <div class="row-btns">
-      <Button disabled={index === 0} onClick={() => setIndex(Math.min(index - 1, slots.length - 1))}>{t('pair.previous')}</Button>
-      {slot && <Button disabled={index >= slots.length - 1} onClick={() => setIndex(index + 1)}>{t('pair.next')}</Button>}
+      advance={advance}>
+      {inPhase && <div class="rw-steps">
+        <button type="button" class="rw-link" disabled={index === 0} onClick={() => setIndex(Math.min(index - 1, slots.length - 1))}><Icon name="chevron_left" />{t('pair.previous')}</button>
+        <button type="button" class="rw-link" disabled={index >= slots.length - 1} onClick={() => setIndex(index + 1)}>{t('pair.next')}<Icon name="chevron_right" /></button>
+      </div>}
+    </CaptureSlot>}
+    {inPhase && !slot && <div class="rw-steps">
+      <button type="button" class="rw-link" disabled={index === 0} onClick={() => setIndex(Math.min(index - 1, slots.length - 1))}><Icon name="chevron_left" />{t('pair.previous')}</button>
     </div>}
+    <BottomAction>
+      {inPhase && phase === 'out' && <Button disabled={startingReturn} onClick={() => void startReturn()}>{t('capture.back_title')}</Button>}
+      {inPhase && phase === 'back' && <Button onClick={() => go(rentalRoute('pair', id))}><Icon name="compare" />{t('pair.title')}</Button>}
+      {inPhase && <Button kind="main" class="rw-wide" onClick={() => go(rentalRoute('sign', id))}><Icon name="draw" />{signLabel}</Button>}
+      {!inPhase && <Button kind="main" onClick={() => go(rentalRoute(rental.state === 'closed' ? 'packet' : rental.state, id))}>{t('rental.open')}</Button>}
+    </BottomAction>
   </section>;
 }
 
 type DraftMark = { text: string; kind: MarkKind; part_id: string; picked: boolean };
 
-function CaptureSlot({ rental, kit, observations, phase, part, view, old, out, advance }: RentalView & {
-  phase: Phase; part: Part; view: View; old: Observation | null; out: Observation | null; advance: () => void;
+function CaptureSlot({ rental, kit, observations, phase, part, view, old, out, advance, children }: RentalView & {
+  phase: Phase; part: Part; view: View; old: Observation | null; out: Observation | null; advance: () => void; children?: ComponentChildren;
 }) {
   const [mode, setMode] = useState<'type' | 'skip' | 'picture' | null>(old ? 'type' : null);
   const [label, setLabel] = useState(old?.confirmed.label_text ?? '');
@@ -205,8 +210,10 @@ function CaptureSlot({ rental, kit, observations, phase, part, view, old, out, a
   const chips = Array.from({ length: Math.min(part.qty, 5) + 1 }, (_, i) => [String(i), String(i)] as [string, string]);
 
   return <div class="card raised rw-wrap">
-    <h2 class="rw-wrap">{part.label}</h2>
-    <span class="small">{t(`view.${view}`)}</span>
+    <div class="rw-cardhead">
+      <h2 class="rw-wrap">{part.label}</h2>
+      <span class="rw-tag">{t(`view.${view}`)}</span>
+    </div>
     {old && <span class="small">{t('capture.confirmed')}</span>}
     <div class={phase === 'back' ? 'rw-pairs' : 'stack'}>
       {phase === 'back' && <div class="stack">
@@ -216,9 +223,9 @@ function CaptureSlot({ rental, kit, observations, phase, part, view, old, out, a
       <div class="stack">
         <EvidencePicture id={old?.photo_local_id} draft={photo} label={t('capture.camera')} />
         <div class="row-btns">
-          <Button disabled={busy} onClick={() => camera.current?.click()}>{t('capture.camera')}</Button>
-          <Button disabled={busy} aria-pressed={mode === 'type'} onClick={() => setMode('type')}>{t('capture.type')}</Button>
-          <Button disabled={busy} aria-pressed={mode === 'skip'} onClick={() => setMode('skip')}>{t('capture.skip')}</Button>
+          <Button disabled={busy} onClick={() => camera.current?.click()}><Icon name="photo_camera" />{t('capture.camera')}</Button>
+          <Button disabled={busy} aria-pressed={mode === 'type'} onClick={() => setMode('type')}><Icon name="keyboard" />{t('capture.type')}</Button>
+          <button type="button" class="rw-link under" disabled={busy} aria-pressed={mode === 'skip'} onClick={() => setMode('skip')}>{t('capture.skip')}</button>
         </div>
         <input ref={camera} type="file" accept="image/*" capture="environment" hidden
           onChange={(event) => { const input = event.currentTarget; void picture(input.files?.[0]); input.value = ''; }} />
@@ -231,11 +238,16 @@ function CaptureSlot({ rental, kit, observations, phase, part, view, old, out, a
         <textarea class="input" id="capture-skip" required value={skip}
           maxLength={rules.confirmed_note_max.value - t('capture.skipped').length - 2} onInput={(event) => setSkip(event.currentTarget.value)} />
       </Field> : <>
-        {proposal ? <div class="stack">
-          <p class="flush">{t('capture.proposal_waiting')}</p>
-          <span>{t('capture.object')} {proposal.object}</span>
-        </div> : <p class="flush">{t('capture.typed_path')}</p>}
-        <SourceChip source={source} />
+        {proposal ? <>
+          <p class="flush rw-hint"><Icon name="info" /><span>{t('capture.proposal_waiting')}</span></p>
+          <div class="rw-kv">
+            <span class="stack-s"><span class="rw-kv-label">{t('capture.object')}</span> <span class="rw-name">{proposal.object}</span></span>
+            <SourceChip source={source} />
+          </div>
+        </> : <>
+          <p class="flush rw-hint"><Icon name="info" /><span>{t('capture.typed_path')}</span></p>
+          <SourceChip source={source} />
+        </>}
         <Field id="capture-label" label={t('capture.label_text')}>
           <input class="input" id="capture-label" maxLength={rules.confirmed_label_max.value} value={label} onInput={(event) => setLabel(event.currentTarget.value)} />
         </Field>
@@ -269,8 +281,9 @@ function CaptureSlot({ rental, kit, observations, phase, part, view, old, out, a
           </Field>}
         </div>}
       </>}
-      <Button kind="main" type="submit" onPointerDown={keepFormFieldFocus}
-        disabled={busy || mode === 'skip' && !skip.trim()}>{t('capture.confirm')}</Button>
+      <Button type="submit" onPointerDown={keepFormFieldFocus}
+        disabled={busy || mode === 'skip' && !skip.trim()}><Icon name="check" />{t('capture.confirm')}</Button>
     </form>}
+    {children}
   </div>;
 }
