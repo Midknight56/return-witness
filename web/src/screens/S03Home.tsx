@@ -7,6 +7,7 @@ import { go, rentalRoute, useRoute } from '../app/route';
 import { currentKits } from '../data/rentals';
 import type { RentalSnapshot } from '../data/repo';
 import { Button, Field, t } from '../ui/parts';
+import { ScreenHead } from '../ui/frame';
 import { Kits } from './S04Kits';
 import { KitEditor } from './S05Kit';
 import { keepFormFieldFocus, OutCapture } from './S06Out';
@@ -117,7 +118,7 @@ function Desk({ snap }: { snap: RentalSnapshot }) {
 
   return (
     <section data-screen="S3" class="stack">
-      <h1 class="title">{t('home.title')}</h1>
+      <ScreenHead title={t('home.title')} />
       <section class="stack" aria-labelledby="desk-title">
         <h2 class="title" id="desk-title">{t('desk.title')}</h2>
         {!snap.rentals.length && <p class="flush" role="status">{t('home.empty')}</p>}
