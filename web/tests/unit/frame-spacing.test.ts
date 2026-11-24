@@ -34,3 +34,13 @@ it('only the sync chip (a button) shows the hand pointer', () => {
 it('tabs in the desktop rail are 12 px apart', () => {
   expect(rule('.tabbar', desktop)).toMatch(/gap:\s*var\(--gap\)/);
 });
+
+it('rows in one list card keep their tap areas 12 px apart, the hairline in the gap', () => {
+  const p = padding('.list-item');
+  expect(p[0]).toBeGreaterThanOrEqual(6);
+});
+
+it('a row that is off has the off look of a button', () => {
+  expect(rule('.list-row:disabled')).toMatch(/border-style:\s*dashed|outline:[^;]*dashed/);
+  expect(rule('.list-row:disabled')).toMatch(/background:\s*var\(--raised\)/);
+});
