@@ -136,7 +136,8 @@ function Desk({ snap }: { snap: RentalSnapshot }) {
           </div>
         </form>}
         <div class="row-btns">
-          <Button kind="main" onClick={() => kits.length ? setAdding(true) : go('kit')}>{t('desk.new_rental')}</Button>
+          {/* One filled button per screen: with the form open, Open rental is the filled one. */}
+          <Button kind={adding ? 'second' : 'main'} onClick={() => kits.length ? setAdding(true) : go('kit')}>{t('desk.new_rental')}</Button>
           <Button onClick={() => go('kits')}>{t('kits.title')}</Button>
           <Button onClick={() => go('history')}>{t('history.title')}</Button>
         </div>

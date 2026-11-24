@@ -1,3 +1,3 @@
-billing_gate 2026-11-24T18:47:52.058Z
-return-witness: ERROR no sign in: run "firebase login" on this machine, or set GCP_ACCESS_TOKEN
-result: FAIL
+billing_gate 2026-11-24T18:55:21.975Z
+return-witness: HTTP 200 billingEnabled=false billingAccountName=none
+result: PASS
