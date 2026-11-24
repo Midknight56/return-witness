@@ -48,3 +48,16 @@ it('a row that is off has the off look of a button', () => {
 it('the pinned bar keeps 16 or more under its step, as the board pads it 12 16 34', () => {
   expect(rule('.bottom-action')).toMatch(/padding:\s*12px var\(--edge\) calc\(34px \+ env\(safe-area-inset-bottom\)\)/);
 });
+
+it('a tab keeps 8 px between its icon and label and its edges', () => {
+  expect(rule('.tab')).toMatch(/padding:\s*8px 4px/);
+});
+
+it('a task screen (data-task) hides the phone tab bar even with nothing pinned', () => {
+  expect(css).toMatch(/body:has\(\.content \[data-task\]\) \.tabbar \{ display: none; \}/);
+});
+
+it('a long word wraps only when it is wider than its box', () => {
+  const r = rule('.long-word');
+  for (const part of [/display:\s*inline-block/, /width:\s*max-content/, /max-width:\s*100%/, /overflow-wrap:\s*anywhere/]) expect(r).toMatch(part);
+});

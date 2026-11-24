@@ -141,6 +141,20 @@ class FrameTest {
         rule.runOnIdle { assertTrue(head.hasBottom) }
     }
 
+    // A task screen with no single next step (the board's Verdict) still drops the tab bar, and pins nothing.
+    @Test fun aTaskScreenWithNothingPinnedHidesTheTabBar() {
+        TestShared.install()
+        lateinit var head: HeadState
+        rule.setContent {
+            ProvideHead {
+                head = LocalHead.current
+                ScreenFrame(title = "Verdict", onClose = {}, task = true) { Text("body") }
+            }
+        }
+        rule.onNodeWithTag("bottom-action").assertDoesNotExist()
+        rule.runOnIdle { assertTrue(head.hasBottom) }
+    }
+
     @Test fun aButtonDrawsItsIconBeforeItsWords() {
         TestShared.install()
         rule.setContent { ActionButton(text = "New", onClick = {}, icon = "check") }

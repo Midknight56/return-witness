@@ -122,7 +122,5 @@ h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.1; }
 /* A whole word stays on one line while the line is wide enough (the layout gate never lets a word break at its hyphens):
    its box is as wide as the word, and only a line narrower than the word makes it break. */
 .mono .whole-word, .model-list .whole-word, .table-record .whole-word { display: inline-block; width: max-content; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-/* A tab keeps 8 px round its icon and label (the kit's icon grew to 22 and its 4 px padding failed the layout gate). */
-@media (max-width: 899.98px) { .tab { min-height: 56px; padding: 8px 4px; } }
 /* In a stacked table row the value may be narrower than its word: the word then breaks instead of leaving the screen. */
 .table-record dd { min-width: 0; max-width: 100%; }
