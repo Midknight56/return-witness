@@ -59,6 +59,14 @@ final class KeyboardTapTests: XCTestCase {
     XCTAssertTrue(input.waitForExistence(timeout: 5))
     input.tap()
     XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard did not open")
+    // Read the buttons only when the keyboard has stopped moving, so a button at its edge counts the same each time.
+    var top = app.keyboards.firstMatch.frame.minY
+    for _ in 0..<20 {
+      Thread.sleep(forTimeInterval: 0.25)
+      let now = app.keyboards.firstMatch.frame.minY
+      if now == top { break }
+      top = now
+    }
     XCTAssertTrue(app.buttons["tab.home"].isSelected)
     return app
   }
