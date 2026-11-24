@@ -67,19 +67,24 @@ final class KeyboardTapTests: XCTestCase {
       if now == top { break }
       top = now
     }
-    XCTAssertTrue(app.buttons["tab.home"].isSelected)
+    // A task screen (the kit form) has no tab bar since the redesign; where the bar shows, Home is the chosen tab.
+    let home = app.buttons["tab.home"]
+    if home.exists { XCTAssertTrue(home.isSelected) }
     return app
   }
 
   /// The app's own buttons (the keyboard is in its own window) that lie whole between the screen top and the keyboard.
+  /// A button that scrolled under the pinned bottom bar is out of view, so it is not counted; the bar's own button is.
   private func visibleButtons(_ app: XCUIApplication) -> [(name: String, element: XCUIElement)] {
     let window = app.windows.firstMatch.frame
     let keyboardTop = app.keyboards.firstMatch.frame.minY
     let buttons = app.windows.firstMatch.buttons.allElementsBoundByIndex
+    let barTop = app.buttons["kit.save"].exists ? app.buttons["kit.save"].frame.minY : keyboardTop
     return buttons.compactMap { button in
       let frame = button.frame
       guard !button.identifier.hasPrefix("tab."), !frame.isEmpty,
-            frame.minY >= window.minY, frame.maxY <= keyboardTop else { return nil }
+            frame.minY >= window.minY, frame.maxY <= keyboardTop,
+            button.identifier == "kit.save" || frame.maxY <= barTop else { return nil }
       return (button.identifier.isEmpty ? button.label : button.identifier, button)
     }
   }

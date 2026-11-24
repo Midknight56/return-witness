@@ -127,6 +127,16 @@ enum Theme {
     return out
   }
 
+  /// The app icon's missing mark: the palette's "also" missing value, brighter than the screen colour. Only the
+  /// -renderIcon tool reads it; a file without the value draws the mark black, which the icon review shows at once.
+  static var iconMissing: UInt32 {
+    let url = AppInfo.sharedURL.appending(path: "tables/theme.json")
+    guard let json = try? DomainFiles.read(url, decode: JSONValue.init(data:)), let name = json["default"]?.stringValue,
+          let text = json["palettes"]?[name]?["also"]?["missing"]?.stringValue,
+          let n = UInt32(text.dropFirst(), radix: 16) else { return 0 }
+    return n
+  }
+
   static func uiColor(_ hex: UInt32) -> UIColor {
     UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
   }

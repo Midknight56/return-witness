@@ -14,23 +14,28 @@ struct SignScreen: SwiftUI.View {
     let id = rental.id
     let phase: Phase = rental.state == .out ? .out : .back
     let stamps = SigningParty.allCases.compactMap { $0.stamp(in: rental.signed, phase: phase) }
-    ScreenFrame(title: S.t("sign.title"), titleID: "sign.title") {
-      if rental.state == .closed {
-        RentalButton(key: "packet.title") { nav.rental = .packet(id) }
-      } else {
-        RentalButton(key: "common.back") { nav.rental = phase == .out ? .out(id) : .marks(id) }
+    let lead = rental.state == .closed
+      ? HeaderLead(key: "packet.title") { nav.rental = .packet(id) }
+      : HeaderLead(key: "common.back") { nav.rental = phase == .out ? .out(id) : .marks(id) }
+    ScreenFrame(title: S.t("sign.title"), titleID: "sign.title", lead: lead) {
+      if rental.state != .closed {
         SectionTitle(S.t(phase == .out ? "sign.out" : "sign.back"))
         Text(S.t(stamps.count == 2 ? "sign.both_signed" : stamps.isEmpty ? "sign.not_signed" : "sign.one_signed")).font(T.body)
         ForEach(SigningParty.allCases, id: \.self) { party in
           SignatureCard(rental: rental, phase: phase, party: party)
         }
-        if phase == .out {
-          RentalButton(key: "sign.done", main: true) { nav.rental = .out(id) }
-        } else {
+        if phase == .back {
           if !closeGuard(rental.signed, closeReason: nil, rules: app.returnRules).ok {
             RentalField(key: "rental.close_reason", text: $reason, limit: app.returnRules[.closeReasonMax], multiline: true)
           }
           if let result { ErrorLine(text: S.t(result)) }
+        }
+      }
+    } bar: {
+      if rental.state != .closed {
+        if phase == .out {
+          RentalButton(key: "sign.done", main: true) { nav.rental = .out(id) }
+        } else {
           RentalButton(key: "rental.close", main: true) {
             if let closed = app.closeRental(id, reason: reason) {
               if closed.ok { nav.rental = .packet(id) }

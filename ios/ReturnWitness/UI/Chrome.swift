@@ -130,33 +130,78 @@ enum StatusChips {
 struct Header<Lead: View>: View {
   var title: String
   var titleID: String? = nil
+  /// Controls beside the large title (Zoom and Print on the pair board); they move under it when the line is too narrow.
+  var accessory: AnyView? = nil
+  /// The line under the title (the kit name on the packet).
+  var subtitle: String? = nil
+  /// Row 1 is left out when it would be empty: the tab screen's top bar already holds the chips.
+  var hasLead = true
   @ViewBuilder var lead: () -> Lead
   @Environment(AppModel.self) private var app: AppModel?
+  @Environment(\.headerChips) private var showChips
 
   var body: some View {
     VStack(alignment: .leading, spacing: T.space.none) {
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: T.gap) { lead(); Spacer(minLength: 0); chips }
-        VStack(alignment: .leading, spacing: T.space.none) { lead(); chips }
-        VStack(alignment: .leading, spacing: T.space.none) {
-          lead()
-          if let app { StatusChips.signal(app); StatusChips.sync(app) }
+      if hasLead || showChips {
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: T.gap) { lead(); Spacer(minLength: 0); chips }
+          VStack(alignment: .leading, spacing: T.space.none) { lead(); chips }
+          VStack(alignment: .leading, spacing: T.space.none) {
+            lead()
+            if showChips, let app { StatusChips.signal(app); StatusChips.sync(app) }
+          }
         }
+        .frame(maxWidth: .infinity, minHeight: T.size.touch, alignment: .leading)
+        .padding(.top, T.space.snug)
       }
-      .frame(maxWidth: .infinity, minHeight: T.size.touch, alignment: .leading)
-      .padding(.top, T.space.snug)
-      Text(title).font(T.title).textCase(.uppercase).foregroundStyle(T.p.text).accessibilityAddTraits(.isHeader)
-        .accessibilityLabel(title)
-        .accessibilityIdentifier(titleID ?? "screen.title")
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, T.space.hair)
-        .padding(.bottom, T.gap)
+      ViewThatFits(in: .horizontal) {
+        HStack(alignment: .center, spacing: T.gap) { titleText.fixedSize(); Spacer(minLength: 0); accessory }
+        VStack(alignment: .leading, spacing: T.gap) { titleText; accessory }
+      }
+      .padding(.top, T.space.hair)
+      if let subtitle {
+        Text(subtitle).font(T.headFont(22, .bold, relativeTo: .title3)).foregroundStyle(T.p.secondText)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      Color.clear.frame(height: T.gap)
     }
     .padding(.horizontal, T.edge)
   }
 
+  private var titleText: some View {
+    Text(title).font(T.title).textCase(.uppercase).foregroundStyle(T.p.text).accessibilityAddTraits(.isHeader)
+      .accessibilityLabel(title)
+      .accessibilityIdentifier(titleID ?? "screen.title")
+      .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
   @ViewBuilder private var chips: some View {
-    if let app { HStack(spacing: T.gap) { StatusChips.signal(app); StatusChips.sync(app) } }
+    if showChips, let app { HStack(spacing: T.gap) { StatusChips.signal(app); StatusChips.sync(app) } }
+  }
+}
+
+extension EnvironmentValues {
+  /// False under the tab screen's top bar, which shows the chips itself.
+  @Entry var headerChips = true
+}
+
+/// Row 1's lead on a task screen: "Home" or "Back" with the back arrow. It keeps the identifier and action of the
+/// button it replaces.
+struct HeaderLead {
+  var key: String
+  var id: String? = nil
+  var action: () -> Void
+}
+
+/// Row 1's "Home" or "Back" button.
+struct LeadButton: View {
+  var lead: HeaderLead
+
+  var body: some View {
+    Button(action: lead.action) { BackLabel(text: S.t(lead.key)) }
+      .buttonStyle(QuietButtonStyle())
+      .accessibilityLabel(S.t(lead.key))
+      .accessibilityIdentifier(lead.id ?? lead.key)
   }
 }
 

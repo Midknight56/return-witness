@@ -45,6 +45,27 @@ struct ContrastTests {
     }
   }
 
+  /// The redesign's foam roles, in every palette that has them: words on the foam slot and the lime slot, the missing
+  /// words on the card, the page and the slot, and the dashed missing slot edge on the foam (3 to 1).
+  @Test func theFoamSlotPairsPass() throws {
+    var checked = 0
+    for (mode, set) in try Self.sets(Rig.sharedURL) where set["foam"] != nil {
+      var pairs: [Contrast.Pair] = []
+      func add(_ text: String, _ back: String, _ ratio: Double = 4.5) {
+        pairs.append(.init("\(text) on \(back) (\(mode))", text: set[text]!, background: set[back]!, large: ratio < 4.5))
+      }
+      for t in ["text", "second_text", "missing"] { add(t, "foam") }
+      for b in ["background", "surface"] { add("missing", b) }
+      add("slot_text", "slot")
+      add("wait_text", "wait")
+      add("missing", "foam", 3)
+      let faults = Contrast.faults(pairs)
+      #expect(faults == [], "\(faults)")
+      checked += 1
+    }
+    #expect(checked >= 2, "the default palette's light and dark sets have the foam roles")
+  }
+
   /// Red test 2: a failing pair names itself and the ratio it needed.
   @Test func aFailingPairNamesThePairAndTheRatio() {
     var set = [String: UInt32]()

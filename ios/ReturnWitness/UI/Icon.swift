@@ -43,6 +43,17 @@ extension T {
     static let lockFilled = "lock.fill"
     static let tabHome = "home"
     static let tabMore = "more_horiz"
+    static let camera = "photo_camera"
+    static let type = "keyboard"
+    static let sign = "draw"
+    static let zoom = "zoom_in"
+    static let print = "print"
+    static let forward = "arrow_forward"
+    static let writeSummary = "edit_note"
+    static let pairBoard = "compare"
+    static let openFolder = "folder_open"
+    static let pdf = "picture_as_pdf"
+    static let missing = "error"
   }
 
   /// Icon size: 22 at normal text and 33 at 200% (11 + 11 times the text size). Chips use 80% of it.
@@ -88,9 +99,12 @@ struct SymbolIcon: View {
 @MainActor
 enum Icon {
   static func render(to path: String) {
-    // The icon always uses the default palette's light colours.
-    let light = Theme.light
-    let view = AppMark(size: 1024, background: light.background, line: light.main, ink: light.text, square: true)
+    // The icon always uses the default palette's dark colours (charcoal, lime) and its brighter icon magenta.
+    let file = DomainFiles.loadForLaunch { try Theme.file(shared: AppInfo.sharedURL) }
+    let dark = file.palettes[file.name]!.dark ?? file.palettes[file.name]!.light
+    func c(_ role: String) -> Color { Color(uiColor: Theme.uiColor(dark[role] ?? 0)) }
+    let view = AppMark(size: 1024, background: c("background"), slot: c("slot"), tick: c("slot_text"),
+                       missing: Color(uiColor: Theme.uiColor(Theme.iconMissing)), square: true)
     let r = ImageRenderer(content: view)
     r.scale = 1
     if let data = r.uiImage?.pngData() { try? data.write(to: URL(fileURLWithPath: path)) }

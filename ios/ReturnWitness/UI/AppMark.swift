@@ -1,27 +1,32 @@
 import SwiftUI
 
+/// The app mark: two foam slots side by side, the left one filled in lime with a tick (present), the right one an
+/// empty dashed magenta slot (missing). Drawn on a 1024 grid; the app icon draws it on the charcoal ground.
 struct AppMark: View {
   var size: CGFloat
   var background: Color?
-  var line: Color = T.p.main
-  var ink: Color = T.p.text
+  var slot: Color = T.p.slot
+  var tick: Color = T.p.slotText
+  var missing: Color = T.p.missing
   var square = false
 
   var body: some View {
     Canvas { context, frame in
-      let edge = frame.width
+      let k = frame.width / 1024
       if let background {
         let rect = CGRect(origin: .zero, size: frame)
-        context.fill(Path(roundedRect: rect, cornerRadius: square ? 0 : edge * 0.22), with: .color(background))
+        context.fill(Path(roundedRect: rect, cornerRadius: square ? 0 : frame.width * 0.22), with: .color(background))
       }
-      for row in 0..<2 {
-        for column in 0..<2 {
-          let rect = CGRect(x: edge * (0.21 + 0.32 * CGFloat(column)), y: edge * (0.21 + 0.32 * CGFloat(row)),
-                            width: edge * 0.26, height: edge * 0.26)
-          let cell = Path(roundedRect: rect, cornerRadius: edge * 0.055)
-          context.fill(cell, with: .color(row == 0 && column == 0 ? line : ink))
-        }
-      }
+      let left = CGRect(x: 172 * k, y: 272 * k, width: 304 * k, height: 480 * k)
+      context.fill(Path(roundedRect: left, cornerRadius: 72 * k), with: .color(slot))
+      var check = Path()
+      check.move(to: CGPoint(x: 252 * k, y: 520 * k))
+      check.addLine(to: CGPoint(x: 310 * k, y: 578 * k))
+      check.addLine(to: CGPoint(x: 410 * k, y: 456 * k))
+      context.stroke(check, with: .color(tick), style: StrokeStyle(lineWidth: 44 * k, lineCap: .round, lineJoin: .round))
+      let right = CGRect(x: 548 * k, y: 272 * k, width: 304 * k, height: 480 * k)
+      context.stroke(Path(roundedRect: right, cornerRadius: 72 * k), with: .color(missing),
+                     style: StrokeStyle(lineWidth: 28 * k, lineCap: .round, dash: [66 * k, 46 * k]))
     }
     .frame(width: size, height: size)
     .accessibilityHidden(true)

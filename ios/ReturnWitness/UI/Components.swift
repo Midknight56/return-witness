@@ -355,10 +355,18 @@ struct ScreenFrame<Content: View, Bar: View>: View {
   @ViewBuilder var content: () -> Content
   @ViewBuilder var bar: () -> Bar
 
+  var lead: HeaderLead?
+  var accessory: AnyView?
+  var subtitle: String?
+
   init(title: String, titleID: String? = nil, close: (() -> Void)? = nil, closeLabel: String = S.t("common.close"),
+       lead: HeaderLead? = nil, accessory: AnyView? = nil, subtitle: String? = nil,
        @ViewBuilder content: @escaping () -> Content, @ViewBuilder bar: @escaping () -> Bar) {
     self.title = title
     self.titleID = titleID
+    self.lead = lead
+    self.accessory = accessory
+    self.subtitle = subtitle
     self.close = close
     self.closeLabel = closeLabel
     self.content = content
@@ -367,9 +375,11 @@ struct ScreenFrame<Content: View, Bar: View>: View {
 
   var body: some View {
     VStack(spacing: T.space.none) {
-      Header(title: title, titleID: titleID) {
+      Header(title: title, titleID: titleID, accessory: accessory, subtitle: subtitle, hasLead: close != nil || lead != nil) {
         if let close {
           Button(action: close) { BackLabel(text: closeLabel) }.buttonStyle(QuietButtonStyle()).accessibilityLabel(closeLabel)
+        } else if let lead {
+          LeadButton(lead: lead)
         }
       }
       PointingScroll {
@@ -385,8 +395,10 @@ struct ScreenFrame<Content: View, Bar: View>: View {
 }
 
 extension ScreenFrame where Bar == EmptyView {
-  init(title: String, titleID: String? = nil, close: (() -> Void)? = nil, closeLabel: String = S.t("common.close"), @ViewBuilder content: @escaping () -> Content) {
-    self.init(title: title, titleID: titleID, close: close, closeLabel: closeLabel, content: content, bar: { EmptyView() })
+  init(title: String, titleID: String? = nil, close: (() -> Void)? = nil, closeLabel: String = S.t("common.close"),
+       lead: HeaderLead? = nil, accessory: AnyView? = nil, subtitle: String? = nil, @ViewBuilder content: @escaping () -> Content) {
+    self.init(title: title, titleID: titleID, close: close, closeLabel: closeLabel, lead: lead, accessory: accessory, subtitle: subtitle,
+              content: content, bar: { EmptyView() })
   }
 }
 

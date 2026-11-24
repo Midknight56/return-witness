@@ -25,23 +25,8 @@ struct CaptureScreen: SwiftUI.View {
       }
     }
     let position = index ?? slots.firstIndex(where: { $0.old == nil }) ?? slots.count
-    ScreenFrame(title: S.t(title), titleID: title) {
-      RentalButtonRow {
-        RentalButton(key: "home.title") { nav.rental = .desk }
-        if inPhase {
-          RentalButton(key: phase == .out ? "sign.out" : "sign.back") { nav.rental = .sign(id) }
-        } else {
-          RentalButton(key: "rental.open") { nav.rental = view.rental.route }
-        }
-      }
+    ScreenFrame(title: S.t(title), titleID: title, lead: HeaderLead(key: "home.title") { nav.rental = .desk }) {
       if inPhase {
-        if phase == .out {
-          RentalButton(key: "capture.back_title", id: "capture.start_return") {
-            if app.startReturn(id) { nav.rental = .back(id) } else { failed = true }
-          }
-        } else {
-          RentalButton(key: "pair.title", id: "capture.pairs") { nav.rental = .pair(id) }
-        }
         if failed { ErrorLine(text: S.t("err.save")) }
         if slots.indices.contains(position) {
           let slot = slots[position]
@@ -51,11 +36,29 @@ struct CaptureScreen: SwiftUI.View {
           }
           .id(position)
         }
-        RentalButtonRow {
-          RentalButton(key: "pair.previous") { index = min(position - 1, slots.count - 1) }.disabled(position <= 0)
+        StepRow {
+          StepButton(key: "pair.previous") { index = min(position - 1, slots.count - 1) }.disabled(position <= 0)
+        } next: {
           if slots.indices.contains(position) {
-            RentalButton(key: "pair.next") { index = position + 1 }.disabled(position + 1 >= slots.count)
+            StepButton(key: "pair.next", forward: true) { index = position + 1 }.disabled(position + 1 >= slots.count)
           }
+        }
+      }
+    } bar: {
+      // The next step is pinned: sign, and check back in (or the pair board once the kit is back).
+      RentalButtonRow {
+        if inPhase {
+          if phase == .out {
+            RentalButton(key: "capture.back_title", id: "capture.start_return") {
+              if app.startReturn(id) { nav.rental = .back(id) } else { failed = true }
+            }
+            RentalButton(key: "sign.out", main: true, icon: T.icon.sign) { nav.rental = .sign(id) }
+          } else {
+            RentalButton(key: "sign.back", icon: T.icon.sign) { nav.rental = .sign(id) }
+            RentalButton(key: "pair.title", id: "capture.pairs", main: true, icon: T.icon.pairBoard) { nav.rental = .pair(id) }
+          }
+        } else {
+          RentalButton(key: "rental.open", main: true) { nav.rental = view.rental.route }
         }
       }
     }
@@ -121,11 +124,14 @@ private struct CaptureSlot: SwiftUI.View {
   }
 
   var body: some SwiftUI.View {
-    CardBox(raised: true) {
+    CardBox {
       VStack(alignment: .leading, spacing: T.gap) {
-        Text(part.label).font(T.bodyBold)
-        Text(S.t("view.\(angle.rawValue)")).font(T.small)
-        if old != nil { ChipView(text: S.t("capture.confirmed")) }
+        HStack(alignment: .firstTextBaseline, spacing: T.gap) {
+          Text(part.label).font(T.row).fixedSize(horizontal: false, vertical: true)
+          Spacer(minLength: 0)
+          ViewTag(text: S.t("view.\(angle.rawValue)"))
+        }
+        if old != nil { StateChip(text: S.t("capture.confirmed")) }
         if phase == .back {
           SectionTitle(S.t("capture.out_picture"))
           if let id = out?.photoLocalId, let data = app.evidence(Evidence.picture(id)) {
@@ -134,15 +140,22 @@ private struct CaptureSlot: SwiftUI.View {
             Text(S.t("capture.no_out_picture")).font(T.small)
           }
         }
-        EvidencePicture(data: photo?.data ?? old?.photoLocalId.flatMap { app.evidence(Evidence.picture($0)) }, key: "capture.camera")
+        // The picture sits in a foam slot; with no picture yet the slot shows the foam stripes.
+        FoamSlot(padding: T.space.none) {
+          if let data = photo?.data ?? old?.photoLocalId.flatMap({ app.evidence(Evidence.picture($0)) }) {
+            EvidencePicture(data: data, key: "capture.camera")
+          } else {
+            FoamStripes().frame(height: T.size.photoPreview)
+          }
+        }
         RentalButtonRow {
-          RentalButton(key: "capture.camera") {
+          RentalButton(key: "capture.camera", icon: T.icon.camera) {
             if UIImagePickerController.isSourceTypeAvailable(.camera) { camera = true }
             else { picking = true }
           }
-          RentalButton(key: "capture.type") { mode = .type; message = nil }
+          RentalButton(key: "capture.type", icon: T.icon.type) { mode = .type; message = nil }
             .accessibilityAddTraits(mode == .type ? .isSelected : [])
-          RentalButton(key: "capture.skip") { mode = .skip; message = nil }
+          LinkWordButton(key: "capture.skip") { mode = .skip; message = nil }
             .accessibilityAddTraits(mode == .skip ? .isSelected : [])
         }
         .disabled(busy)
@@ -155,7 +168,8 @@ private struct CaptureSlot: SwiftUI.View {
           } else {
             fields
           }
-          RentalButton(key: "capture.confirm", main: true) { save() }
+          // Outlined: the screen's one filled button is the pinned next step.
+          RentalButton(key: "capture.confirm") { save() }
             .disabled(busy || (mode == .skip ? clean(skip).isEmpty : marks.contains { $0.picked && $0.partId.isEmpty }))
         }
       }

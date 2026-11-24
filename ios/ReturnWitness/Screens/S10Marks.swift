@@ -11,8 +11,7 @@ struct MarksScreen: SwiftUI.View {
     let id = view.rental.id
     let rows = view.marks.filter { $0.firstSeen == .back }
     let reviewing = view.rental.state == .back
-    ScreenFrame(title: S.t("marks.title"), titleID: "marks.title") {
-      RentalButton(key: "common.back") { nav.rental = .missing(id) }
+    ScreenFrame(title: S.t("marks.title"), titleID: "marks.title", lead: HeaderLead(key: "common.back") { nav.rental = .missing(id) }) {
       if failed { ErrorLine(text: S.t("err.save")) }
       if rows.isEmpty { Text(S.t("marks.empty")).font(T.body) }
       ForEach(rows, id: \.id) { mark in
@@ -21,8 +20,7 @@ struct MarksScreen: SwiftUI.View {
             if let part = view.kit.parts.first(where: { $0.partId == mark.partId }) {
               Text(part.label).font(T.bodyBold)
             }
-            Text(S.t("mark.kind.\(mark.kind.rawValue)")).font(T.small)
-            Text(mark.text).font(T.body)
+            StateChip(text: "\(S.t("mark.kind.\(mark.kind.rawValue)")) \(mark.text)", kind: .mark)
             if reviewing {
               FlowLayout(spacing: T.space.snug) {
                 ForEach(MarkStatus.allCases, id: \.self) { status in
@@ -30,7 +28,7 @@ struct MarksScreen: SwiftUI.View {
                     failed = !app.reviewMark(mark, status: status)
                   }
                   .buttonStyle(QuietButtonStyle())
-                  .background(status == mark.status ? T.p.raised : Color.clear)
+                  .background(RoundedRectangle(cornerRadius: T.radius.field).fill(status == mark.status ? T.p.raised : Color.clear))
                   .accessibilityAddTraits(status == mark.status ? .isSelected : [])
                 }
               }
@@ -40,7 +38,8 @@ struct MarksScreen: SwiftUI.View {
           }
         }
       }
-      RentalButton(key: "common.next", id: "marks.next", main: true) {
+    } bar: {
+      RentalButton(key: "common.next", id: "marks.next", main: true, icon: T.icon.forward, iconAfter: true) {
         nav.rental = reviewing ? .sign(id) : .packet(id)
       }
     }
