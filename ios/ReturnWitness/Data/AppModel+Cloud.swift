@@ -22,8 +22,14 @@ extension AppModel {
     if let remoteCloudCountries, remoteCloudCountries.map({ $0.uppercased() }).sorted() != countries.sorted() {
       return S.t("more.cloud_reason_off")
     }
-    if personalScan.hit(text, values: personalFields + personalValues()) { return S.t("up.personal") }
+    if personalScan.hit(text, values: personalFields + personalValues() + storedPersonalValues()) { return S.t("up.personal") }
     return nil
+  }
+
+  /// The saved values the send check holds, read again at every check: device only fields at any depth in the app
+  /// rows, and typed text in the private rows whatever the field name (PrivateValues), as web and Android.
+  func storedPersonalValues() -> [String] {
+    Array(Set(syncTable.storedPersonalValues(appRows().values) + PrivateValues.values(privateStore.records, enumWords: enumWords)))
   }
 
   var cloudReason: String? {
