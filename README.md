@@ -36,7 +36,7 @@ node "$kit/tools/build_lock.mjs" run --owner "return-witness debug" -- sh ./grad
 In PowerShell, use the Windows Gradle script from the `android` folder.
 
 ```powershell
-$kit = 'C:/Users/adria/projects/hybrid-kit'
+$kit = $env:HYBRID_KIT  # the hybrid-kit folder
 Set-Location android
 node "$kit/tools/build_lock.mjs" run --owner "return-witness debug" -- cmd.exe /d /c gradlew.bat :app:assembleDebug
 ```
