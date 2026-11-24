@@ -132,7 +132,9 @@ fun BackButton(onClick: () -> Unit, close: Boolean = false, modifier: Modifier =
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         AppIcon(if (close) "close" else "arrow_back", tint = Tokens.p.text)
-        Text(S(if (close) "common.close" else "common.back"), style = Type.bodyBold, color = Tokens.p.text)
+        // Set in capitals as the boards draw it (BACK); the words stay as written for a screen reader and for tests.
+        val words = S(if (close) "common.close" else "common.back")
+        Text(words.uppercase(), style = Type.button, color = Tokens.p.text, modifier = Modifier.asWritten(words))
     }
 }
 
