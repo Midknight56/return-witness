@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The app mark: two foam slots side by side, the left one filled in lime with a tick (present), the right one an
 /// empty dashed magenta slot (missing). Drawn on a 1024 grid; the app icon draws it on the charcoal ground.
@@ -29,6 +30,25 @@ struct AppMark: View {
                      style: StrokeStyle(lineWidth: 28 * k, lineCap: .round, dash: [66 * k, 46 * k]))
     }
     .frame(width: size, height: size)
+    .accessibilityHidden(true)
+  }
+}
+
+/// The mark beside the app name: the app icon as a tile, as a home screen shows it. The AppMark image set
+/// (tools/app_mark.py, from the board's icon SVG) is the icon; without it the drawn mark shows on the page colour.
+struct AppTile: View {
+  var size: CGFloat
+
+  var body: some View {
+    Group {
+      if let image = UIImage(named: "AppMark") {
+        Image(uiImage: image).resizable().interpolation(.high).scaledToFill()
+      } else {
+        AppMark(size: size, background: T.p.background, square: true)
+      }
+    }
+    .frame(width: size, height: size)
+    .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
     .accessibilityHidden(true)
   }
 }
