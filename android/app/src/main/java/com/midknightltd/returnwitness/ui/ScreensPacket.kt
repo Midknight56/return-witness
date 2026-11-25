@@ -145,11 +145,10 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
         }
         RwCard {
             RwLabel(S("packet.preview"))
-            RwText(report.body)
-            if (draft?.source == "model") {
-                draft?.body?.let { RwText(it) }
-                AnswerChip(draft?.side)
-            }
+            // The model is asked for the whole summary: its summary takes the built in one's place, as on web.
+            val written = draft?.takeIf { it.source == "model" }
+            RwText(written?.body ?: report.body)
+            AnswerChip(written?.side)
             if (draft?.reason != null) RwText(S("reason.${draft?.reason}"))
             if (busy) RwText(S("common.reading"))
             RwLabel(S("packet.write_summary"))
@@ -238,8 +237,7 @@ private fun writePdf(
     try {
         paper.line(S("packet.title"))
         paper.line(kit.name)
-        paper.line(facts)
-        if (draft != null) paper.line(draft)
+        packetText(facts, draft).forEach(paper::line)
         rental.close_reason?.let { paper.line(S("packet.close_reason")); paper.line(it) }
         paper.line(S("pair.title"))
         for (pair in pairs) {

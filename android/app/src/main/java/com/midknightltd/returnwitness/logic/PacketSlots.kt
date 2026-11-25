@@ -95,6 +95,17 @@ private fun fillSlots(body: String, values: Map<String, String?>): String? {
     return filled.takeIf { used == values.keys && !braces.containsMatchIn(it) }
 }
 
+/** The packet's words in order: the code's heading and facts, then a model's summary without its own copy of the
+ *  heading, so the packet says it once. */
+fun packetText(facts: String, draft: String?): List<String> =
+    listOfNotNull(facts, draft?.let { withoutHeading(it, facts) }?.takeIf(String::isNotBlank))
+
+private fun withoutHeading(model: String, facts: String): String {
+    val heading = facts.substringBefore('\n').trim()
+    val body = model.trimStart()
+    return if (heading.isNotEmpty() && body.startsWith(heading)) body.removePrefix(heading).trimStart() else model
+}
+
 fun checkF5(answer: JsonElement?, input: JsonObject, slots: JsonObject): PacketSummary {
     val facts = cloudBody("F5", input)
     val values = listOf("SHOP", "DATE").associateWith { slots[it].strictText() }

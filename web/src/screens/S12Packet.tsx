@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Signed } from '@shared/logic/records';
 import { closeGuard } from '@shared/logic/closeGuard';
-import { checkF5, skippedLine } from '@shared/logic/packetSlots';
+import { checkF5, skippedLine, withoutHeading } from '@shared/logic/packetSlots';
 import { plainAnswer } from '@kit';
 import { writePacket } from '../ai/features';
 import { sourceSide } from '../ai/jobNote';
@@ -108,8 +108,9 @@ export function Packet(view: PacketView) {
     const summary = checkF5(plainDraft(draft), facts, slots(view));
     const reason = view.rental.close_reason;
     const signatures = t(`reason.${closeGuard(view.rental).reason}`);
+    // The heading once: the code's heading and facts, then the model's summary without its own copy of the heading.
     const text = [
-      view.kit.name, summary.source === 'model' ? summary.body : null, basic, signatures,
+      view.kit.name, basic, summary.source === 'model' ? withoutHeading(summary.body, basic) : null, signatures,
       reason ? t('packet.close_reason') + ': ' + reason : null,
     ].filter(Boolean).join('\n\n');
     try {
