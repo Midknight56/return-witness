@@ -1,3 +1,4 @@
+import HybridKit
 import ReturnWitnessLogic
 import UIKit
 
@@ -51,7 +52,7 @@ extension AppModel {
     let rental = view.rental
     let reason = closeGuard(rental.signed, closeReason: rental.closeReason, rules: returnRules).reason
     var sections = [view.kit.name]
-    if let draft { sections.append(draft) }
+    if let draft { sections.append(plainAnswer(draft)) }
     sections += [packetSummary(view), S.t("reason.\(reason.rawValue)")]
     if let reason = rental.closeReason { sections.append(S.t("packet.close_reason") + ": " + reason) }
     return sections.joined(separator: "\n\n")

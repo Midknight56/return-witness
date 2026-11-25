@@ -6,7 +6,7 @@ import SwiftUI
 /// Launch fixtures for XCUITest. Screens and controls still use the app's views and model actions.
 enum ShellTestScenario: String {
   case savedWorkspace, finishTour, cancelledLink, blockedLink, clashCard, accountWorkspace
-  case unknownSource, deviceSource, cloudSource, topBars, imageSend, tabLayout, phoneProofNote
+  case unknownSource, deviceSource, cloudSource, markedAnswer, topBars, imageSend, tabLayout, phoneProofNote
 
   static var launched: Self? {
     guard Launch.fresh else { return nil }
@@ -37,6 +37,9 @@ enum ShellTestScenario: String {
       (app.ai.backend as? FakeBackend)?.push(.answer(
         #"{"marks":[{"part_label":"Camera body","text":"deep scratch on the front","kind":"scratch"}]}"#,
         source: .onDevice))
+    case .markedAnswer:
+      app.ai.autoScript = false
+      (app.ai.backend as? FakeBackend)?.push(.answer("1. **Circle**", source: .onDevice))
     case .imageSend:
       // Cloud help on, so the image tick is the only thing that holds Send.
       app.setSync(true)

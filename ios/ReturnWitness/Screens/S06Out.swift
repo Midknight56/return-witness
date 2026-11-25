@@ -218,7 +218,7 @@ private struct CaptureSlot: SwiftUI.View {
   @ViewBuilder private var fields: some SwiftUI.View {
     if let proposal {
       Text(S.t("capture.proposal_waiting")).font(T.body)
-      Text("\(S.t("capture.object")) \(proposal.object)").font(T.bodyBold)
+      Text("\(S.t("capture.object")) \(plainAnswer(proposal.object))").font(T.bodyBold)
     } else {
       Text(S.t("capture.typed_path")).font(T.body)
     }
