@@ -1,6 +1,52 @@
 {
   "facts": {"counts":{"expected":12,"out":12,"back":11},"missing":[{"label":"Cap","missing":1}],"marks":[{"text":"Dent on tray 24","status":"unsure"}]},
   "slots": {"SHOP":"Gear Desk 9","DATE":"2026-11-23"},
+  "returnCases": [
+    {
+      "facts": {"counts":{"expected":1,"out":1,"back":1},"missing":[],"marks":[]},
+      "slots": {"SHOP":"Pine Camera","DATE":"2026-11-24"},
+      "cases": [
+        {"name":"Zero after missing","answer":{"body":"Return summary for {{SHOP}} on {{DATE}}. Expected: 1. Out: 1. Back: 1. Missing: 0."},"source":"model"},
+        {"name":"Zero parts missing","answer":{"body":"{{SHOP}} on {{DATE}}. 0 parts missing."},"source":"model"},
+        {"name":"Zero missing in words","answer":{"body":"{{SHOP}} on {{DATE}}. Expected one, out one, back one. Zero missing."},"source":"model"},
+        {"name":"Missing zero followed by punctuation","answer":{"body":"{{SHOP}} on {{DATE}}. Missing: zero parts."},"source":"model"},
+        {"name":"Counts in words","answer":{"body":"At {{SHOP}} on {{DATE}}, one part went out and one came back."},"source":"model"},
+        {"name":"One of one","answer":{"body":"{{SHOP}} on {{DATE}}. 1 of 1 parts returned."},"source":"model"},
+        {"name":"Numbered line","answer":{"body":"{{SHOP}} on {{DATE}}.\n1. All parts returned."},"source":"model"},
+        {"name":"Missing parts label","answer":{"body":"{{SHOP}} on {{DATE}}. Missing parts: 0."},"source":"model"},
+        {"name":"Wrong zero back","answer":{"body":"{{SHOP}} on {{DATE}}. Back: 0."},"source":"builtin","reason":"number"},
+        {"name":"Wrong zero back with right missing count","answer":{"body":"{{SHOP}} on {{DATE}}. Back: zero. Missing: 0."},"source":"builtin","reason":"number"},
+        {"name":"Wrong two missing","answer":{"body":"{{SHOP}} on {{DATE}}. 2 missing."},"source":"builtin","reason":"number"},
+        {"name":"Wrong one missing","answer":{"body":"{{SHOP}} on {{DATE}}. 1 part missing."},"source":"builtin","reason":"number"},
+        {"name":"Unrelated zero","answer":{"body":"{{SHOP}} on {{DATE}}. Missing: 0. Packed in 0 cases."},"source":"builtin","reason":"number"},
+        {"name":"Hardcoded date alongside date slot","answer":{"body":"{{SHOP}} on {{DATE}}. Date: 2026-11-24."},"source":"builtin","reason":"number"},
+        {"name":"Literal shop and date in place of slots","answer":{"body":"Pine Camera on 2026-11-24. Back: 1."},"source":"builtin","reason":"slots"},
+        {"name":"Numbered line with unrelated number","answer":{"body":"{{SHOP}} on {{DATE}}.\n2. All parts returned."},"source":"builtin","reason":"number"},
+        {"name":"Amount with right missing count","answer":{"body":"{{SHOP}} on {{DATE}}. Missing: 0. Fee: $1."},"source":"builtin","reason":"wording"}
+      ]
+    },
+    {
+      "facts": {"counts":{"expected":1,"out":1,"back":0},"missing":[{"label":"Part","missing":1}],"marks":[]},
+      "slots": {"SHOP":"Pine Camera","DATE":"2026-11-25"},
+      "cases": [
+        {"name":"Older phone draft through slots","answer":{"body":"Expected 1, out 1, back 0. Missing: 1 Part. Location: {{SHOP}}. Date: {{DATE}}."},"source":"model","body":"Expected 1, out 1, back 0. Missing: 1 Part. Location: Pine Camera. Date: 2026-11-25."},
+        {"name":"Missing part in words","answer":{"body":"{{SHOP}} on {{DATE}}. Expected one, out one, back zero. One Part is missing."},"source":"model"},
+        {"name":"Wrong one back","answer":{"body":"{{SHOP}} on {{DATE}}. Back: 1."},"source":"builtin","reason":"number"},
+        {"name":"Wrong zero missing","answer":{"body":"{{SHOP}} on {{DATE}}. Missing: 0."},"source":"builtin","reason":"number"}
+      ]
+    },
+    {
+      "facts": {"counts":{"expected":5,"out":5,"back":2},"missing":[{"label":"Cap","missing":1},{"label":"Lid","missing":2}],"marks":[{"text":"Back 24 scratched","status":"unsure"}]},
+      "slots": {"SHOP":"Gear Desk 9","DATE":"2026-11-23"},
+      "cases": [
+        {"name":"Total missing across parts","answer":{"body":"{{SHOP}} on {{DATE}}. Missing: 3 parts."},"source":"model"},
+        {"name":"Counts for two named parts","answer":{"body":"{{SHOP}} on {{DATE}}. Missing: 1 Cap. Lid: 2 missing."},"source":"model"},
+        {"name":"Copied mark with a count label","answer":{"body":"{{SHOP}} on {{DATE}}. Unsure: Back 24 scratched."},"source":"model"},
+        {"name":"Wrong count for a named part","answer":{"body":"{{SHOP}} on {{DATE}}. 2 Cap is missing."},"source":"builtin","reason":"number"},
+        {"name":"Wrong back count copied from a mark","answer":{"body":"{{SHOP}} on {{DATE}}. Back: 24."},"source":"builtin","reason":"number"}
+      ]
+    }
+  ],
   "cases": [
     {"name":"Counts","answer":{"body":"{{SHOP}} on {{DATE}}. Expected 12 and received 11."},"source":"model","body":"Gear Desk 9 on 2026-11-23. Expected 12 and received 11."},
     {"name":"Missing","answer":{"body":"{{SHOP}} on {{DATE}}. Missing 1 Cap."},"source":"model","body":"Gear Desk 9 on 2026-11-23. Missing 1 Cap."},

@@ -42,3 +42,12 @@ it.each(packets.cases)('checks packet draft: $name', ({ answer, source, reason, 
   const result = checkF5(answer, packets.facts as PacketFacts, packets.slots);
   expect(result).toMatchObject(reason ? { source, reason } : { source, body });
 });
+
+it.each(packets.returnCases.flatMap(({ facts, slots, cases }) =>
+  cases.map(row => ({ ...row, facts, slots })),
+))('checks starter kit draft: $name', ({ answer, facts, slots, source, reason, body }) => {
+  const result = checkF5(answer, facts as PacketFacts, slots);
+  const details = JSON.stringify({ facts, slots, draft: answer.body, result });
+  if (source === 'model' && result.source !== 'model') console.error(details);
+  expect(result, details).toMatchObject(reason ? { source, reason } : body ? { source, body } : { source });
+});

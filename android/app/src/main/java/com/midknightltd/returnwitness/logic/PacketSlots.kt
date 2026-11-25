@@ -20,22 +20,69 @@ private val largerWords = ("twenty thirty forty fifty sixty seventy eighty ninet
     "million billion trillion").split(' ')
 private val wordOptions = (numberWords + largerWords).joinToString("|")
 private val wordNumbers = Regex("""\b(?:$wordOptions)(?:[ -]+(?:$wordOptions))*\b""", RegexOption.IGNORE_CASE)
+private val countLabel = Regex("""\b(expected|out|back|missing)(?:[ \t]+parts?)?(?:[ \t]*:[ \t]*|[ \t]+)\z""")
+private val missingAfter = Regex("""^[ \t]+(?:parts?[ \t]+)?(?:(?:is|are)[ \t]+)?missing\b""")
+private val wordCharacter = Regex("""^[\p{L}\p{N}_]""")
 
-private fun numbers(text: String) =
-    numberPattern.findAll(digitHyphen.replace(Normalizer.normalize(text, Normalizer.Form.NFKC), " "))
-        .map { it.value.replace(",", "").replace('−', '-').toDoubleOrNull() }
+// A hyphen between digits separates numbers, as in an asset label.
+private fun normalizeNumbers(text: String) =
+    digitHyphen.replace(Normalizer.normalize(text, Normalizer.Form.NFKC), " ").lowercase()
+
+private fun numericValue(token: String) = token.replace(",", "").replace('−', '-').toDoubleOrNull()
 
 private fun numbersMatch(body: String, facts: JsonObject): Boolean {
     val missing = facts.getValue("missing").jsonArray.map { it.jsonObject }
     val marks = facts.getValue("marks").jsonArray.map { it.jsonObject }
-    val words = missing.map { it.getValue("label").jsonPrimitive.content } +
-        marks.map { it.getValue("text").jsonPrimitive.content }
-    val allowed = facts.getValue("counts").jsonObject.values.map { it.jsonPrimitive.double } +
-        missing.map { it.getValue("missing").jsonPrimitive.double } +
-        words.flatMap { numbers(it).filterNotNull().toList() }
-    val copiedWords = words.flatMap { text -> wordNumbers.findAll(text.lowercase()).map { it.value }.toList() }.toSet()
-    return numbers(body).all { it != null && it.isFinite() && it in allowed } &&
-        wordNumbers.findAll(body.lowercase()).all { it.value in copiedWords || numberWords.indexOf(it.value).toDouble() in allowed }
+    val parts = missing.map {
+        normalizeNumbers(it.getValue("label").jsonPrimitive.content) to it.getValue("missing").jsonPrimitive.double
+    }
+    val factText = (parts.map { it.first } + marks.map { normalizeNumbers(it.getValue("text").jsonPrimitive.content) })
+        .filter { it.isNotBlank() }
+    val counts = facts.getValue("counts").jsonObject.mapValues { it.value.jsonPrimitive.double }
+    val allowed = (counts.values + parts.map { it.second } +
+        factText.flatMap { text -> numberPattern.findAll(text).mapNotNull { numericValue(it.value) }.toList() }).toSet()
+    val copiedWords = factText.flatMap { text -> wordNumbers.findAll(text).map { it.value }.toList() }.toSet()
+    val draft = normalizeNumbers(body)
+    val missingTotal = parts.sumOf { it.second }
+
+    fun matchesCount(match: MatchResult, value: Double, matchesFacts: Boolean): Boolean {
+        val start = match.range.first
+        val end = match.range.last + 1
+        val before = draft.substring(0, start)
+        val after = draft.substring(end)
+        val prefix = countLabel.find(before)
+        val suffix = missingAfter.find(after)
+        val field = prefix?.groupValues?.get(1)
+        val claimStart = prefix?.range?.first ?: start
+        val claimEnd = if (prefix != null) end else end + (suffix?.value?.length ?: 0)
+        // A count phrase copied inside a part label or mark is descriptive text.
+        if (factText.any { text ->
+                val position = draft.indexOf(text, (claimEnd - text.length).coerceAtLeast(0))
+                position in 0..claimStart
+            }) return matchesFacts
+
+        if (field != null) counts[field]?.let { return value == it }
+        val rest = after.trimStart()
+        val beforeLabel = before.trimEnd()
+        // Keep both total and per-part forms, such as “Missing: 1 Cap” and “1 Cap is missing”.
+        val part = parts.firstOrNull { (label, _) ->
+            val name = label.trim()
+            val tail = rest.drop(name.length)
+            name.isNotEmpty() && ((suffix != null && beforeLabel.endsWith("$name:")) ||
+                (rest.startsWith(name) && !wordCharacter.containsMatchIn(tail) &&
+                    (field == "missing" || missingAfter.containsMatchIn(tail))))
+        }
+        if (field != "missing" && suffix == null && part == null) return matchesFacts
+        return value == (part?.second ?: missingTotal)
+    }
+
+    return numberPattern.findAll(draft).all { match ->
+        val value = numericValue(match.value)
+        value != null && value.isFinite() && matchesCount(match, value, value in allowed)
+    } && wordNumbers.findAll(draft).all { match ->
+        val value = numberWords.indexOf(match.value).toDouble()
+        matchesCount(match, value, match.value in copiedWords || value in allowed)
+    }
 }
 
 private fun fillSlots(body: String, values: Map<String, String?>): String? {

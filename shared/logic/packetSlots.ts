@@ -27,26 +27,70 @@ const wordNumberPattern = new RegExp(
   ')(?:[ -]+(?:' + [...numberWords, ...largerNumberWords].join('|') + '))*\\b',
   'gi',
 );
+const countLabel = /\b(expected|out|back|missing)(?:[ \t]+parts?)?(?:[ \t]*:[ \t]*|[ \t]+)(?![\s\S])/;
+const missingAfter = /^[ \t]+(?:parts?[ \t]+)?(?:(?:is|are)[ \t]+)?missing\b/;
+const wordCharacter = /^[\p{L}\p{N}_]/u;
 
-function normalizedNumbers(text: string): number[] {
+function normalizeNumbers(text: string): string {
   // A hyphen between digits separates numbers, as in an asset label.
-  return (text.normalize('NFKC').replace(/(?<=\p{Nd})-(?=\p{Nd})/gu, ' ').match(numberPattern) ?? [])
-    .map(token => Number(token.replaceAll(',', '').replace('−', '-')));
+  return text.normalize('NFKC').replace(/(?<=\p{Nd})-(?=\p{Nd})/gu, ' ').toLowerCase();
+}
+
+function numericValue(token: string): number {
+  return Number(token.replaceAll(',', '').replace('−', '-'));
 }
 
 function numbersInFacts(body: string, facts: PacketFacts): boolean {
-  const factText = [...facts.missing.map(item => item.label), ...facts.marks.map(mark => mark.text)];
+  const factText = [...facts.missing.map(item => item.label), ...facts.marks.map(mark => mark.text)]
+    .filter(text => text.trim()).map(normalizeNumbers);
+  const draft = normalizeNumbers(body);
   const allowed = new Set([
     ...Object.values(facts.counts),
     ...facts.missing.map(item => item.missing),
-    ...factText.flatMap(normalizedNumbers),
+    ...factText.flatMap(text => (text.match(numberPattern) ?? []).map(numericValue)),
   ]);
-  if (!normalizedNumbers(body).every(number => Number.isFinite(number) && allowed.has(number))) {
-    return false;
+
+  const copiedWords = new Set(factText.flatMap(text => text.match(wordNumberPattern) ?? []));
+  const missingTotal = facts.missing.reduce((total, item) => total + item.missing, 0);
+  function matchesCount(match: RegExpMatchArray, value: number, matchesFacts: boolean): boolean {
+    const start = match.index!;
+    const end = start + match[0].length;
+    const before = draft.slice(0, start);
+    const after = draft.slice(end);
+    const prefix = before.match(countLabel);
+    const suffix = after.match(missingAfter);
+    const field = prefix?.[1];
+    const claimStart = prefix?.index ?? start;
+    const claimEnd = prefix ? end : end + (suffix?.[0].length ?? 0);
+    // A count phrase copied inside a part label or mark is descriptive text.
+    if (factText.some(text => {
+      const position = draft.indexOf(text, Math.max(0, claimEnd - text.length));
+      return position >= 0 && position <= claimStart;
+    })) return matchesFacts;
+
+    if (field === 'expected' || field === 'out' || field === 'back') return value === facts.counts[field];
+    const rest = after.trimStart();
+    const beforeLabel = before.trimEnd();
+    // Keep both total and per-part forms, such as “Missing: 1 Cap” and “1 Cap is missing”.
+    const part = facts.missing.find(({ label }) => {
+      const name = normalizeNumbers(label.trim());
+      if (!name) return false;
+      if (suffix && beforeLabel.endsWith(`${name}:`)) return true;
+      const tail = rest.slice(name.length);
+      return rest.startsWith(name) && !wordCharacter.test(tail) &&
+        (field === 'missing' || missingAfter.test(tail));
+    });
+    if (field !== 'missing' && !suffix && !part) return matchesFacts;
+    return value === (part?.missing ?? missingTotal);
   }
-  const copiedWords = new Set(factText.flatMap(text => text.toLowerCase().match(wordNumberPattern) ?? []));
-  return (body.toLowerCase().match(wordNumberPattern) ?? []).every(words =>
-    copiedWords.has(words) || allowed.has(numberWords.indexOf(words)));
+
+  return [...draft.matchAll(numberPattern)].every(match => {
+    const value = numericValue(match[0]);
+    return Number.isFinite(value) && matchesCount(match, value, allowed.has(value));
+  }) && [...draft.matchAll(wordNumberPattern)].every(match => {
+    const value = numberWords.indexOf(match[0]);
+    return matchesCount(match, value, copiedWords.has(match[0]) || allowed.has(value));
+  });
 }
 
 function fillSlots(body: string, values: Slots): string | null {

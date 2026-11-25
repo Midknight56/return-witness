@@ -22,6 +22,27 @@ class PacketSlotsTest {
         }
     }
 
+    @Test fun starterKitDrafts() {
+        val failures = mutableListOf<String>()
+        for (group in TestShared.cases(fixture, "returnCases")) {
+            val facts = group.getValue("facts").jsonObject
+            val slots = group.getValue("slots").jsonObject
+            for (row in TestShared.cases(group, "cases")) {
+                val answer = row.getValue("answer")
+                val source = row.getValue("source").jsonPrimitive.content
+                val reason = row["reason"]?.jsonPrimitive?.content
+                val body = row["body"]?.jsonPrimitive?.content
+                val packet = checkF5(answer, facts, slots)
+                if (packet.source != source || packet.reason != reason || (body != null && packet.body != body)) {
+                    val details = "${row["name"]}: facts=$facts slots=$slots draft=$answer expected=$source/$reason actual=$packet"
+                    if (source == "model" && packet.source != "model") System.err.println(details)
+                    failures.add(details)
+                }
+            }
+        }
+        assertTrue(failures.isEmpty(), failures.joinToString("\n"))
+    }
+
     @Test fun builtInPacketReadsChangedSharedWords() {
         val read = Shared.reader
         Shared.reader = { path ->
