@@ -152,20 +152,6 @@ extension AppModel {
     return RentalAnswer(value: value, answer: answer)
   }
 
-  func readOnDevice(_ feature: FeatureSpec, text: String,
-                    check: @escaping @Sendable (LogicJSON) -> LogicJSON?) async -> RentalAnswer? {
-    let owner = rentalOwner
-    let shop = workspace?.createdAt
-    let outcome = await ai.router.run(feature.onlyOnDevice, prompt: text) { text in
-      if let value = Self.answerJSON(text), check(value) != nil { return .pass }
-      return .reject(reason: "schema", rule: "Use the requested fields and copy evidence exactly.")  // words-ok: model instruction or log reason, never on screen
-    }
-    await refreshLedger()
-    guard !Task.isCancelled, owner == rentalOwner, shop == workspace?.createdAt, let answer = outcome.answer,
-          let json = Self.answerJSON(answer.value), let value = check(json) else { return nil }
-    return RentalAnswer(value: value, answer: answer)
-  }
-
   func rentalSend(_ feature: RentalFeature, text: String, files: [FilePart] = []) -> SendRequest? {
     guard flags.isCloudOn, cloudBlock(text: text, personalFields: renterValues) == nil,
           let model = config.modelList(feature.modelKey).first else { return nil }
@@ -239,7 +225,7 @@ extension AppModel {
     let checks = rentalAI.checks
     let spec = featureSpec(.picture, mode: .onlyOnDevice)
     let observed = (try? LogicJSON(json: hints))?["label_text"]?.text ?? ""
-    return await readOnDevice(spec, text: pictureText(label) + instruction + hints) { raw in
+    return await readOnDevice(spec, text: pictureText(label) + instruction + hints, generating: PictureAnswer.self) { raw in
       guard let checked = Self.checkedPicture(raw, checks: checks), let proposal = checked["proposal"],
             proposal["marks"]?.array?.isEmpty == true, let label = proposal["label_text"]?.text,
             label.isEmpty || observed.range(of: label, options: .literal) != nil else { return nil }

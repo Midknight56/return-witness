@@ -36,4 +36,42 @@ struct DeviceAnswerShapeTests {
     let json = try #require(AppModel.answerJSON(answer))
     #expect(try checks().checkF3(json, back: "new dent on the lid") != nil)
   }
+
+  @Test func aFencedPictureObjectStillReads() throws {
+    let answer = """
+      ```json
+      {"object":"Camera body","label_text":"CAM","marks":[{"text":"scratch on the lens hood","kind":"scratch"}]}
+      ```
+      """
+    let json = try #require(AppModel.answerJSON(answer))
+    let proposal = try #require(checks().checkF1(json)?["proposal"])
+    #expect(proposal["label_text"]?.text == "CAM")
+    #expect(proposal["marks"]?.array?.first?["kind"]?.text == "scratch")
+  }
+
+  @Test func aFencedPacketObjectStillReads() throws {
+    let answer = """
+      ```json
+      {"body":"Return summary for {{SHOP}} on {{DATE}}. Expected: 2."}
+      ```
+      """
+    let json = try #require(AppModel.answerJSON(answer))
+    let result = try checks().checkF5(json, facts: packetFacts(), slots: ["SHOP": "Studio", "DATE": "Today"], words: [:])
+    #expect(result.source == .model)
+    #expect(result.body == "Return summary for Studio on Today. Expected: 2.")
+  }
+
+  @Test(arguments: [#"[]"#, "```json\n[]\n```"])
+  func arrayAloneCannotFillAPictureOrPacket(_ answer: String) throws {
+    let json = try #require(AppModel.answerJSON(answer))
+    let checks = try checks()
+    #expect(checks.checkF1(json) == nil)
+    let result = try checks.checkF5(json, facts: packetFacts(), slots: ["SHOP": "Studio", "DATE": "Today"], words: [:])
+    #expect(result.source == .builtin)
+    #expect(result.reason == .schema)
+  }
+
+  private func packetFacts() throws -> LogicJSON {
+    try LogicJSON(json: #"{"counts":{"expected":2,"out":2,"back":2},"marks":[],"missing":[]}"#)
+  }
 }

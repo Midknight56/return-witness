@@ -48,7 +48,7 @@ extension AppModel {
       answer = try? await readInCloud(spec, text: text, sendId: request.id.uuidString.lowercased(), check: check)
     } else {
       let spec = featureSpec(.packet, mode: .onlyOnDevice)
-      answer = await readOnDevice(spec, text: text, check: check)
+      answer = await readOnDevice(spec, text: text, generating: PacketAnswer.self, check: check)
     }
     guard let current = rentalView(view.rental.id).flatMap(packetInputs),
           current.facts == inputs.facts, current.slots == inputs.slots else { return nil }
