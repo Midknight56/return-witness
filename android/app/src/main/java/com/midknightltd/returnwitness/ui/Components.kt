@@ -530,7 +530,8 @@ fun <T> ChoiceRow(
     selection: T? = null,
     selected: T? = selection,
     onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    optionTag: ((T) -> String)? = null,
 ) {
     val active = selected ?: selection
     Column(
@@ -557,6 +558,7 @@ fun <T> ChoiceRow(
                             role = Role.RadioButton
                             this.selected = chosen
                         }
+                        .then(if (optionTag != null) Modifier.testTag(optionTag(value)) else Modifier)
                         .padding(horizontal = 14.dp, vertical = Tokens.inner),
                     contentAlignment = Alignment.Center
                 ) {

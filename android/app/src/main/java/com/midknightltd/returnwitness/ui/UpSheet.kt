@@ -1,15 +1,12 @@
 package com.midknightltd.returnwitness.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,7 +69,6 @@ fun reasonWords(why: String): String = S(
 fun featureWords(feature: String): String = S("up.feature_$feature").takeUnless { it == "up.feature_$feature" } ?: feature
 
 /** The two questions: 18 or older, and the country. Saved on this device only. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CloudQuestions(core: Core, onDone: () -> Unit) {
     val c = core.consent
@@ -85,23 +81,13 @@ fun CloudQuestions(core: Core, onDone: () -> Unit) {
             selected = adult ?: "",
             onSelect = { adult = it },
         )
-        Text(text = S("up.country"), style = AppType.bodyBold, color = AppTheme.pal.text)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            (core.cloudCountries + OTHER).distinct().forEach { code ->
-                val on = country == code
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = Tokens.touch)
-                        .background(if (on) AppTheme.pal.main else AppTheme.pal.surface)
-                        .clickable { country = code }
-                        .padding(horizontal = Tokens.gap, vertical = Tokens.inner)
-                        .testTag("country-$code"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(text = S("country.$code"), style = AppType.small, color = if (on) AppTheme.pal.mainText else AppTheme.pal.text)
-                }
-            }
-        }
+        ChoiceRow(
+            label = S("up.country"),
+            options = (core.cloudCountries + OTHER).distinct().map { it to S("country.$it") },
+            selected = country ?: "",
+            onSelect = { country = it },
+            optionTag = { "country-$it" },
+        )
         ActionButton(
             text = S("up.continue"),
             primary = true,
