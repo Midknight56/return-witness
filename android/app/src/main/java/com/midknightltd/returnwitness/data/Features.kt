@@ -138,7 +138,8 @@ internal suspend fun Core.pictureProposal(label: String, image: Bitmap?, size: I
     return checked(decodeAnswer(id, router.text(F1, prompt, Side.CLOUD)))
 }
 
-internal data class NoteMark(val partLabel: String, val mark: ProposedMark, val needsPick: Boolean)
+internal data class NoteMark(val partLabel: String, val mark: ProposedMark, val needsPick: Boolean,
+    val side: com.midknightltd.returnwitness.logic.Side = com.midknightltd.returnwitness.logic.Side.TYPED)
 
 internal suspend fun Core.noteMarks(note: String, labels: List<String>): List<NoteMark> {
     if (note.isBlank()) return emptyList()
@@ -148,7 +149,7 @@ internal suspend fun Core.noteMarks(note: String, labels: List<String>): List<No
             val entry = row.jsonObject
             NoteMark(entry.getValue("part_label").jsonPrimitive.content,
                 ProposedMark(entry.getValue("text").jsonPrimitive.content, entry.readKind()),
-                entry.getValue("needs_pick").jsonPrimitive.boolean)
+                entry.getValue("needs_pick").jsonPrimitive.boolean, answer!!.source())
         }
     return checked(deviceAnswer(F2, prompt)).orEmpty()
 }
@@ -166,7 +167,8 @@ private fun JsonObject.compared(observations: List<Observation>): List<ComparedM
         ComparedMark(observation, ProposedMark(quote, change.readKind()))
     }
 
-internal suspend fun Core.comparePart(id: String, pair: ObservationPair): Boolean {
+internal suspend fun Core.comparePart(id: String, pair: ObservationPair,
+    answered: (com.midknightltd.returnwitness.logic.Side) -> Unit = {}): Boolean {
     val back = pair.back ?: return false
     // A skipped view's note is why it was skipped, not a note about the part.
     val counted = countedRows(listOfNotNull(pair.out, back), workspace.value.revisions(id))
@@ -175,6 +177,7 @@ internal suspend fun Core.comparePart(id: String, pair: ObservationPair): Boolea
     val prompt = domainPrompt(F3, mapOf("out" to pair.out?.takeIf { it in counted }?.confirmed?.note.orEmpty(), "back" to note))
     val answer = deviceAnswer(F3, prompt)
     val checked = checkF3(answer?.data, note)
+    if (checked != null) answer?.let { answered(it.source()) }
     telemetry.log("compare", mapOf("kind" to "part", "side" to if (checked != null) "device" else "typed"))
     return checked != null && addComparisonMarks(id, checked.compared(listOf(back)))
 }
@@ -308,7 +311,8 @@ internal suspend fun Core.writePacket(id: String, deviceOnly: Boolean = false): 
     val cloud = if (deviceOnly) null else approvedAnswer(F5, prompt)
     val model = cloud ?: deviceAnswer(F5, prompt)
     if (packetInputs(id) != inputs) return null
-    return checkF5(model?.data?.let(::plainDraft), inputs.facts, inputs.slots)
+    val summary = checkF5(model?.data?.let(::plainDraft), inputs.facts, inputs.slots)
+    return if (summary.source == "model") summary.copy(side = model?.source()) else summary
 }
 
 /** A model's draft with its markdown marks taken off, before the checks fill in the shop's own words. */

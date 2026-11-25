@@ -316,8 +316,20 @@ fun SourceChip(
     when (side) {
         "device" -> ChipView(text = S("chip.device"), kind = ChipKind.Device, modifier = modifier)
         "cloud" -> ChipView(text = S("chip.cloud"), kind = ChipKind.Cloud, modifier = modifier)
+        "unknown" -> ChipView(text = S("chip.unknown"), kind = ChipKind.Plain, modifier = modifier)
         else -> Unit
     }
+}
+
+/** The chip for the side a model answer came from, as the web names it. */
+@Composable
+internal fun AnswerChip(side: com.midknightltd.returnwitness.logic.Side?) {
+    if (side == null) return
+    SourceChip(when (side) {
+        com.midknightltd.returnwitness.logic.Side.DEVICE -> "device"
+        com.midknightltd.returnwitness.logic.Side.CLOUD -> "cloud"
+        else -> "unknown"
+    })
 }
 
 @Composable

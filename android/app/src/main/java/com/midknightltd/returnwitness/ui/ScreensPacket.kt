@@ -146,7 +146,10 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
         RwCard {
             RwLabel(S("packet.preview"))
             RwText(report.body)
-            if (draft?.source == "model") draft?.body?.let { RwText(it) }
+            if (draft?.source == "model") {
+                draft?.body?.let { RwText(it) }
+                AnswerChip(draft?.side)
+            }
             if (draft?.reason != null) RwText(S("reason.${draft?.reason}"))
             if (busy) RwText(S("common.reading"))
             RwLabel(S("packet.write_summary"))

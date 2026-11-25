@@ -27,6 +27,7 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    var answerSide by remember { mutableStateOf<com.midknightltd.returnwitness.logic.Side?>(null) }
     val kitJob = ObserveKitComparison(core, id)
     ScreenFrame(
         title = S("pair.title"), onBack = { nav.systemBack() },
@@ -64,7 +65,8 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
                         busy = true
                         scope.launch {
                             try {
-                                message = if (core.comparePart(id, pair)) null else S("reason.part_compare_refused")
+                                answerSide = null
+                                message = if (core.comparePart(id, pair) { answerSide = it }) null else S("reason.part_compare_refused")
                             } finally {
                                 busy = false
                             }
@@ -101,6 +103,7 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
             else -> Unit
         }
         message?.let { RwText(it) }
+        AnswerChip(answerSide)
     }
 }
 

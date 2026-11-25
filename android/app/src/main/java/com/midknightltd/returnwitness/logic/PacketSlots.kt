@@ -3,7 +3,8 @@ package com.midknightltd.returnwitness.logic
 import java.text.Normalizer
 import kotlinx.serialization.json.*
 
-data class PacketSummary(val body: String, val source: String, val reason: String? = null)
+/** [side] is who wrote a model's summary; the built in one has none. */
+data class PacketSummary(val body: String, val source: String, val reason: String? = null, val side: Side? = null)
 
 private val slotsPattern = Regex("""\{\{([^{}]*)\}\}""")
 private val braces = Regex("""\{\{|\}\}""")

@@ -101,6 +101,8 @@ private fun CaptureView(
     var proposal by remember { mutableStateOf<PictureProposal?>(null) }
     var accepted by remember { mutableStateOf(emptyList<ProposedMark>()) }
     var noteMarks by remember { mutableStateOf(emptyList<NoteMark>()) }
+    // Who answered the last picture reading or note search; nothing until a model has.
+    var answerSide by remember { mutableStateOf<com.midknightltd.returnwitness.logic.Side?>(null) }
     var picked by remember { mutableStateOf(emptyMap<Int, String>()) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -114,9 +116,11 @@ private fun CaptureView(
             photo = result
             skip = false
             message = null
+            answerSide = null
             scope.launch {
                 try {
                     proposal = core.pictureProposal(part.label, result.bitmap, result.jpeg.size)
+                    answerSide = proposal?.side
                     accepted = proposal?.value?.marks.orEmpty().filter { mark ->
                         mark.text.isNotBlank() && mark.text.none(Char::isDigit)
                     }
@@ -173,6 +177,7 @@ private fun CaptureView(
         proposal?.value?.`object`?.takeIf { it.isNotBlank() && it.none(Char::isDigit) }?.let {
             AdaptiveTableRow(S("capture.object"), it)
         }
+        AnswerChip(answerSide)
         ChoiceRow(S("capture.count"), (minCount..minOf(maxOf(1, part.qty), 6)).map {
             it to if (it == 0) S("capture.absent") else it.toString()
         }, selected = n, onSelect = { count = it.toString() })
@@ -198,6 +203,7 @@ private fun CaptureView(
                 try {
                     val found = core.noteMarks(note, parts.map(Part::label))
                     noteMarks = found
+                    found.firstOrNull()?.let { answerSide = it.side }
                     picked = found.mapIndexedNotNull { i, mark ->
                         if (mark.needsPick) null else parts.singleOrNull { it.label == mark.partLabel }?.let { i to it.part_id }
                     }.toMap()
