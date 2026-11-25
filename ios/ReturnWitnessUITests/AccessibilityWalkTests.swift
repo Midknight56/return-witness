@@ -9,8 +9,11 @@ final class AccessibilityWalkTests: XCTestCase {
   /// No signal (`-offline` below), so a run of many launches makes no new account.
   static let launch = ["-fresh", "-fakeModel", "-seed"]
 
-  func testEveryTabAtTheLargestTextInDarkMode() throws {
-    XCUIDevice.shared.appearance = .dark
+  func testEveryTabAtTheLargestTextInDarkMode() throws { try walkTabs(dark: true) }
+  func testEveryTabAtTheLargestTextInLightMode() throws { try walkTabs(dark: false) }
+
+  private func walkTabs(dark: Bool) throws {
+    XCUIDevice.shared.appearance = dark ? .dark : .light
     defer { XCUIDevice.shared.appearance = .light }
     app.launchArguments = Self.launch + ["-offline", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
     app.launch()
@@ -33,11 +36,16 @@ final class AccessibilityWalkTests: XCTestCase {
   /// Screens one tap under a tab, each opened straight from its `-screen` launch flag (debug builds read it).
   static let screens: [String] = ["S3", "S19", "S20", "S21", "S22", "S23", "status", "account", "restore", "older", "privacy"]
 
-  func testScreensUnderTheTabsAtTheLargestTextInDarkMode() throws {
-    XCUIDevice.shared.appearance = .dark
+  func testScreensUnderTheTabsAtTheLargestTextInDarkMode() throws { try walkScreens(dark: true) }
+  func testScreensUnderTheTabsAtTheLargestTextInLightMode() throws { try walkScreens(dark: false) }
+
+  private func walkScreens(dark: Bool) throws {
+    XCUIDevice.shared.appearance = dark ? .dark : .light
     defer { XCUIDevice.shared.appearance = .light }
+    // WALK_SCREENS (TEST_RUNNER_WALK_SCREENS on xcodebuild), a comma list, walks only those screens, for a quick recheck.
+    let only = ProcessInfo.processInfo.environment["WALK_SCREENS"].map { Set($0.split(separator: ",").map(String.init)) }
     var faults: [String] = []
-    for screen in Self.screens {
+    for screen in Self.screens where only?.contains(screen) ?? true {
       app.launchArguments = Self.launch + ["-offline", "-screen", screen,
                                            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
       app.launch()
@@ -45,6 +53,69 @@ final class AccessibilityWalkTests: XCTestCase {
       faults += check(screen)
       app.terminate()
     }
+    XCTAssertEqual(faults, [])
+  }
+
+  /// A rental from the first launch to the packet, then History: the audit runs on every screen of the check out and
+  /// check in flows, the way a person goes through them.
+  func testCheckOutAndCheckInAtTheLargestTextInDarkMode() throws { try walkFlow(dark: true) }
+  func testCheckOutAndCheckInAtTheLargestTextInLightMode() throws { try walkFlow(dark: false) }
+
+  private func walkFlow(dark: Bool) throws {
+    XCUIDevice.shared.appearance = dark ? .dark : .light
+    defer { XCUIDevice.shared.appearance = .light }
+    continueAfterFailure = false
+    app.launchArguments = ["-fresh", "-fakeModel", "-offline", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+    app.launch()
+    var faults: [String] = []
+    func look(_ name: String, _ id: String) {
+      XCTAssertTrue(app.staticTexts[id].waitForExistence(timeout: 8), name)
+      // A picture of each step, kept with the result (the walk's own receipt).
+      let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+      picture.name = name
+      picture.lifetime = .keepAlways
+      add(picture)
+      faults += check(name)
+    }
+    func press(_ id: String) {
+      let button = app.buttons[id]
+      XCTAssertTrue(button.waitForExistence(timeout: 8), id)
+      for _ in 0..<8 where !button.isHittable { app.swipeUp() }
+      button.tap()
+    }
+    let skip = app.buttons["Skip"]
+    if skip.waitForExistence(timeout: 5) { skip.tap() }
+    look("setup", "shop_setup.title")
+    let name = app.textFields["setup.name"]
+    name.tap()
+    name.typeText("Studio")
+    app.keyboards.buttons["return"].tap()
+    press("setup.start")
+    look("home", "desk.title")
+    press("desk.kits"); look("kits", "kits.title")
+    press("kits.new"); look("kit form", "kit.new_title")
+    press("kit.cancel"); press("kits.back")
+    press("desk.new_rental"); press("rental.open")
+    look("check out", "capture.out_title")
+    press("capture.type"); press("capture.confirm")
+    press("capture.start_return")
+    look("check in", "capture.back_title")
+    press("capture.type"); press("capture.confirm")
+    let pairs = app.buttons["capture.pairs"]
+    for _ in 0..<8 where !pairs.isHittable { app.swipeDown() }
+    press("capture.pairs")
+    look("pair board", "pair.title")
+    press("pair.missing"); look("missing parts", "missing.title")
+    press("missing.next"); look("marks", "marks.title")
+    press("marks.next"); look("sign", "sign.title")
+    let reason = app.textViews["rental.close_reason"]
+    for _ in 0..<8 where !reason.isHittable { app.swipeUp() }
+    reason.tap()
+    reason.typeText("Renter left before signing")
+    press("rental.close")
+    look("packet", "packet.title")
+    press("packet.home"); press("desk.history")
+    look("history", "history.title")
     XCTAssertEqual(faults, [])
   }
 
@@ -88,6 +159,8 @@ final class AccessibilityWalkTests: XCTestCase {
         let (a, fa) = texts[i], (b, fb) = texts[j]
         let cross = fa.intersection(fb)
         guard !cross.isNull, cross.width > 2, cross.height > 2, !fa.contains(fb), !fb.contains(fa) else { continue }
+        // A combined element ("8, Expected") and the words inside it are one thing, not two over each other.
+        guard !a.contains(b), !b.contains(a) else { continue }
         faults.append("\(screen): '\(a.prefix(30))' is over '\(b.prefix(30))'")
       }
     }
@@ -126,7 +199,8 @@ final class AccessibilityWalkTests: XCTestCase {
       let before = probe.frame.minY
       // A finger drags the part that scrolls, above a pinned bar, the tab bar and the keyboard. A quick swipe that
       // starts on a button in a list does not scroll it in a test, though a finger does.
-      let floor = ([barTop] + pins.map(\.minY) + (keyboard.isNull ? [] : [keyboard.minY])).min() ?? window.maxY
+      // Never from the bottom strip, where the system's home gesture takes the drag.
+      let floor = ([barTop, window.maxY - 80] + pins.map(\.minY) + (keyboard.isNull ? [] : [keyboard.minY])).min() ?? window.maxY
       let origin = app.coordinate(withNormalizedOffset: .zero)
       // The drag runs down the left margin, where no field, menu or button takes the press.
       let low = origin.withOffset(CGVector(dx: window.minX + 8, dy: max(floor - 30, window.minY + 120)))

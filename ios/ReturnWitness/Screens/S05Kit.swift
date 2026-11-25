@@ -47,9 +47,7 @@ struct KitScreen: SwiftUI.View {
     CardBox {
       VStack(alignment: .leading, spacing: T.gap) {
         RentalField(key: "kit.part_label", text: part.label, limit: app.partLabelLimit)
-        Stepper(value: part.qty, in: app.returnRules[.partQtyMin]...app.returnRules[.partQtyMax]) {
-          Text("\(S.t("kit.quantity")) \(part.wrappedValue.qty)").font(T.body)
-        }
+        QuantityStepper(label: S.t("kit.quantity"), value: part.qty, range: app.returnRules[.partQtyMin]...app.returnRules[.partQtyMax])
         RentalField(key: "kit.asset_tag", text: Binding(
           get: { part.wrappedValue.assetTag ?? "" }, set: { part.wrappedValue.assetTag = $0 }
         ), limit: app.assetTagLimit)

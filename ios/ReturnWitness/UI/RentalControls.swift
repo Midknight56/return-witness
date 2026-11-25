@@ -244,6 +244,7 @@ struct RentalField: SwiftUI.View {
       } else {
         TextField(S.t(key), text: $text, prompt: Text(""))
           .keyboardType(keyboard)
+          .accessibilityLabel(S.t(key))
           .accessibilityIdentifier(key)
       }
     }
@@ -317,5 +318,50 @@ struct StepRow<Previous: SwiftUI.View, Next: SwiftUI.View>: SwiftUI.View {
         next().frame(maxWidth: .infinity, alignment: .trailing)
       }
     }
+  }
+}
+
+/// A whole number with a minus and a plus: two square buttons (never under 44 points, growing with the icon), the
+/// words and the count beside them or above them when the line is too narrow. It takes the place of the system
+/// stepper, whose buttons are 32 points high.
+struct QuantityStepper: SwiftUI.View {
+  let label: String
+  @Binding var value: Int
+  let range: ClosedRange<Int>
+  @ScaledMetric(relativeTo: .body) private var grow: CGFloat = T.iconSize.base
+
+  var body: some SwiftUI.View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: T.gap) { words; Spacer(minLength: 0); buttons }
+      VStack(alignment: .leading, spacing: T.space.snug) { words; buttons }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+
+  private var words: some SwiftUI.View {
+    Text("\(label) \(value)").font(T.body).foregroundStyle(T.p.text).multilineTextAlignment(.leading)
+  }
+
+  private var buttons: some SwiftUI.View {
+    HStack(spacing: T.space.cozy) {
+      step(T.icon.minus, "Decrement", enabled: value > range.lowerBound) { value -= 1 }  // words-ok: accessibility name, as the system stepper said
+      step(T.icon.plus, "Increment", enabled: value < range.upperBound) { value += 1 }  // words-ok: accessibility name, as the system stepper said
+    }
+  }
+
+  private func step(_ icon: String, _ name: String, enabled: Bool, _ action: @escaping () -> Void) -> some SwiftUI.View {
+    let side = max(T.size.touch, (T.iconSize.base + grow) * 1.6)
+    let shape = RoundedRectangle(cornerRadius: T.radius.control)
+    return Button(action: action) {
+      SymbolIcon(icon)
+        .foregroundStyle(enabled ? T.p.text : T.p.secondOnRaised)
+        .frame(width: side, height: side)
+        .overlay(shape.strokeBorder(enabled ? T.p.line : T.p.secondOnRaised,
+                                    style: StrokeStyle(lineWidth: T.stroke.edge, dash: enabled ? [] : T.stroke.dash)))
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .disabled(!enabled)
+    .accessibilityLabel("\(label) \(value), \(name)")
   }
 }

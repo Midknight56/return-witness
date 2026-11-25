@@ -63,6 +63,35 @@ final class RedesignLayoutTests: XCTestCase {
     XCTAssertFalse(app.buttons["tab.home"].exists)
   }
 
+  /// At the accessibility text sizes the header is tall, so the pinned buttons scroll with the content instead of
+  /// taking the lower half of the screen: the scrolling area keeps at least a third of the screen.
+  func testTheCheckOutScreenKeepsAThirdOfTheScreenAtTheLargestText() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["-fresh", "-fakeModel", "-offline", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+    app.launch()
+    let skip = app.buttons["Skip"]
+    if skip.waitForExistence(timeout: 5) { skip.tap() }
+    let name = app.textFields["setup.name"]
+    XCTAssertTrue(name.waitForExistence(timeout: 5))
+    name.tap()
+    name.typeText("Studio")
+    app.keyboards.buttons["return"].tap()
+    tapButton(app, "setup.start")
+    tapButton(app, "desk.kits")
+    tapButton(app, "kits.back")
+    tapButton(app, "desk.new_rental")
+    tapButton(app, "rental.open")
+    XCTAssertTrue(app.staticTexts["capture.out_title"].waitForExistence(timeout: 10))
+    let window = app.windows.firstMatch.frame
+    let area = app.scrollViews.firstMatch.frame
+    XCTAssertGreaterThanOrEqual(area.height, window.height / 3, "the scrolling area is \(area.height) of \(window.height) points")
+    // The buttons are still there, a scroll away.
+    let sign = app.buttons["sign.out"]
+    for _ in 0..<10 where !sign.isHittable { app.swipeUp() }
+    XCTAssertTrue(sign.isHittable, "Sign at checkout can be reached by scrolling")
+  }
+
   private func tapButton(_ app: XCUIApplication, _ id: String) {
     let button = app.buttons[id]
     XCTAssertTrue(button.waitForExistence(timeout: 10), id)
