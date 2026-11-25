@@ -1,4 +1,5 @@
 import Foundation
+import FoundationModels
 import HybridKit
 import ReturnWitnessLogic
 import Vision
@@ -95,7 +96,7 @@ struct RentalAnswer {
   let side: Side
   let chip: SourceChip.Side?
 
-  init(value: LogicJSON, answer: Answer<String>) {
+  init<T>(value: LogicJSON, answer: Answer<T>) {
     self.value = value
     chip = AppModel.side(answer.source, reported: answer.sourceReported)
     side = answer.sourceReported ? (answer.source == .onDevice ? .device : .cloud) : .typed
@@ -121,8 +122,34 @@ extension AppModel {
                        deviceAnswerTokens: 256, deviceAfterCloud: false)
   }
 
+  /// A model answer as JSON: trimmed, a code fence taken off, and a bare array put under `arrayKey` when the schema has
+  /// one list. The guided calls never need this; it keeps an odd answer (an older OS, a cloud reply) readable.
   nonisolated static func answerJSON(_ text: String, arrayKey: String? = nil) -> LogicJSON? {
-    try? LogicJSON(json: text)
+    var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    if t.hasPrefix("```") {
+      t = String(t.drop { $0 != "\n" }.dropFirst())
+      if t.hasSuffix("```") { t = String(t.dropLast(3)) }
+      t = t.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    guard let json = try? LogicJSON(json: t) else { return nil }
+    if let arrayKey, json.array != nil { return .object([arrayKey: json]) }
+    return json
+  }
+
+  /// A device read as a guided value: the model fills `T`, then the same checks run on its JSON.
+  func readOnDevice<T: Generable>(_ feature: FeatureSpec, text: String, generating type: T.Type, arrayKey: String? = nil,
+                                  check: @escaping @Sendable (LogicJSON) -> LogicJSON?) async -> RentalAnswer? {
+    let owner = rentalOwner
+    let shop = workspace?.createdAt
+    let json: @Sendable (T) -> LogicJSON? = { Self.answerJSON($0.generatedContent.jsonString, arrayKey: arrayKey) }
+    let outcome = await ai.router.run(feature.onlyOnDevice, prompt: text, generating: type) { value in
+      if let value = json(value), check(value) != nil { return .pass }
+      return .reject(reason: "schema", rule: "Use the requested fields and copy evidence exactly.")  // words-ok: model instruction or log reason, never on screen
+    }
+    await refreshLedger()
+    guard !Task.isCancelled, owner == rentalOwner, shop == workspace?.createdAt, let answer = outcome.answer,
+          let value = json(answer.value).flatMap(check) else { return nil }
+    return RentalAnswer(value: value, answer: answer)
   }
 
   func readOnDevice(_ feature: FeatureSpec, text: String,
@@ -261,7 +288,7 @@ extension AppModel {
     let text = rentalAI.prompt(.noteMarks, values: ["note": note, "part_labels": labelsJSON])
     let checks = rentalAI.checks
     let spec = featureSpec(.noteMarks, mode: .onlyOnDevice)
-    return await readOnDevice(spec, text: text) { answer in
+    return await readOnDevice(spec, text: text, generating: NoteMarksAnswer.self, arrayKey: "marks") { answer in
       guard let checked = checks.checkF2(answer, note: note, labels: labels),
             let kept = checked["marks"]?.array,
             !kept.isEmpty || answer["marks"]?.array?.isEmpty == true else { return nil }
@@ -276,7 +303,7 @@ extension AppModel {
     let text = rentalAI.prompt(.comparePart, values: ["out": out, "back": back])
     let checks = rentalAI.checks
     let spec = featureSpec(.comparePart, mode: .onlyOnDevice)
-    return await readOnDevice(spec, text: text) { answer in
+    return await readOnDevice(spec, text: text, generating: ComparePartAnswer.self) { answer in
       guard let checked = checks.checkF3(answer, back: back),
             let kept = checked["changes"]?.array,
             !kept.isEmpty || answer["changes"]?.array?.isEmpty == true else { return nil }
