@@ -134,6 +134,13 @@ function builtinPacket(facts: PacketFacts, values: Slots, skipped: readonly Skip
   ].join('\n');
 }
 
+/** The model's summary without the heading the code's own summary starts with, so a shared packet says it once. */
+export function withoutHeading(model: string, facts: string): string {
+  const heading = facts.split('\n', 1)[0]!.trim();
+  const body = model.trimStart();
+  return heading && body.startsWith(heading) ? body.slice(heading.length).trimStart() : model;
+}
+
 export function checkF5(answer: unknown, input: PacketFacts & { skipped?: readonly SkippedLine[] }, values: Slots) {
   const facts = cloudBody('F5', input);
   const fallback = (reason: Refusal) => ({ body: builtinPacket(facts, values, input.skipped ?? []), source: 'builtin', reason }) as const;
