@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import com.midknightltd.returnwitness.data.*
 import com.midknightltd.returnwitness.logic.*
 
@@ -78,10 +79,18 @@ internal fun KitEditorScreen(core: Core, nav: NavState, id: String?) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ViewChecks(selected: List<View>, onToggle: (View) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+    FlowRow(
+        modifier = Modifier.padding(bottom = Tokens.gap - Tokens.inner),
+        horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+        verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+    ) {
         View.entries.forEach { view ->
-            Row(Modifier.heightIn(min = Tokens.touch).toggleable(view in selected, role = Role.Checkbox,
-                onValueChange = { onToggle(view) }), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.heightIn(min = Tokens.touch)
+                    .toggleable(view in selected, role = Role.Checkbox, onValueChange = { onToggle(view) })
+                    .padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Checkbox(checked = view in selected, onCheckedChange = null)
                 RwText(viewWords(view))
             }

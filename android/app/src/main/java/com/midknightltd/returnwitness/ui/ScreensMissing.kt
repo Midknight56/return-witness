@@ -52,7 +52,7 @@ internal fun MissingScreen(core: Core, nav: NavState, id: String) {
                         var note by remember { mutableStateOf("") }
                         var failed by remember { mutableStateOf(false) }
                         if (!writing) RwButton(S("missing.mark_found_late")) { writing = true }
-                        else {
+                        else Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                             RwField(S("missing.found_note"), note) { note = it.take(ReturnRules.returnLimit("confirmed_note_max")) }
                             if (failed) ErrorLine(S("err.save"))
                             RwButton(S("missing.found_late"), enabled = note.isNotBlank()) {

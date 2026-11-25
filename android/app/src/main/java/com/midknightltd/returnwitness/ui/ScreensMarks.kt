@@ -40,10 +40,12 @@ internal fun MarksScreen(core: Core, nav: NavState, id: String) {
                     AdaptiveTableRow(markKindWords(mark.kind), mark.text)
                     RwText(markStatusWords(mark.status))
                     if (editable) {
-                        RwField(S("marks.note"), note) { note = it.take(ReturnRules.returnLimit("confirmed_note_max")) }
-                        if (failed) ErrorLine(S("err.save"))
-                        MarkStatus.entries.forEach { status ->
-                            RwButton(markStatusWords(status), primary = status == mark.status, onClick = { failed = !core.reviewMark(id, mark.id, status, note) })
+                        Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                            RwField(S("marks.note"), note) { note = it.take(ReturnRules.returnLimit("confirmed_note_max")) }
+                            if (failed) ErrorLine(S("err.save"))
+                            MarkStatus.entries.forEach { status ->
+                                RwButton(markStatusWords(status), primary = status == mark.status, onClick = { failed = !core.reviewMark(id, mark.id, status, note) })
+                            }
                         }
                     } else if (note.isNotEmpty()) AdaptiveTableRow(S("marks.note"), note)
                 }

@@ -39,11 +39,15 @@ internal val Palette.slotText: Color get() = if (dark) mainText else main
 
 /** A card: the surface with a hairline edge, no heavy outline. */
 @Composable
-internal fun RwCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun RwCard(
+    modifier: Modifier = Modifier,
+    gap: Dp = Tokens.inner,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val shape = RoundedCornerShape(Tokens.corner)
     Column(
         modifier.fillMaxWidth().clip(shape).background(Tokens.p.surface).border(Tokens.hairline, Tokens.p.hair, shape).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(Tokens.inner), content = content,
+        verticalArrangement = Arrangement.spacedBy(gap), content = content,
     )
 }
 

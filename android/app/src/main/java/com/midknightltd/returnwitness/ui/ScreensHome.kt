@@ -2,14 +2,17 @@ package com.midknightltd.returnwitness.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import com.midknightltd.returnwitness.data.*
 import com.midknightltd.returnwitness.logic.*
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(core: Core, nav: NavState) {
     val loadProblem by core.loadProblem.collectAsState()
@@ -22,7 +25,11 @@ fun HomeScreen(core: Core, nav: NavState) {
             SectionTitle(S("desk.title"))
             ws.shopSettings()?.shop_name?.let { RwText(it) }
             RwButton(S("desk.new_rental"), primary = true) { nav.to(Screen.NewRental) }
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            FlowRow(
+                Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+                verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+                maxItemsInEachRow = if (LocalDensity.current.fontScale > 1.3f) 1 else 2,
+            ) {
                 ActionButton(S("kits.title"), false, Modifier.weight(1f)) { nav.to(Screen.Kits) }
                 ActionButton(S("history.title"), false, Modifier.weight(1f)) { nav.to(Screen.History) }
             }
