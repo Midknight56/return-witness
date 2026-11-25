@@ -13,9 +13,10 @@ func readLines(_ element: XCUIElement, in app: XCUIApplication, within area: CGR
   let crop = try XCTUnwrap(image.cropping(to: CGRect(x: frame.minX * scale, y: frame.minY * scale,
                                                      width: frame.width * scale, height: frame.height * scale).integral))
   // Vision misreads some words on one picture and not on another (a clear "Ledger" came back as "абрэт"), so it reads
-  // the crop three ways and keeps every line. A word broken over two lines is broken in all three, so it still fails.
+  // the crop four ways and keeps every line. A word broken over two lines is broken in all four, so it still fails.
+  // Return Witness's "Ledger" at the largest text read "Leager" in every guess at full size and larger; half size reads it.
   var lines: [String] = []
-  for picture in [crop, try framed(crop, scale: 1), try framed(crop, scale: 2)] {
+  for picture in [crop, try framed(crop, scale: 1), try framed(crop, scale: 2), try framed(crop, scale: 0.5)] {
     let request = VNRecognizeTextRequest()
     request.usesLanguageCorrection = false
     request.recognitionLanguages = ["en-US"]
@@ -31,15 +32,17 @@ func readLines(_ element: XCUIElement, in app: XCUIApplication, within area: CGR
 }
 
 /// The crop on a margin of its own corner colour, at a scale.
-private func framed(_ crop: CGImage, scale: Int) throws -> CGImage {
-  let pad = max(crop.width, crop.height) / 8
-  let width = (crop.width + 2 * pad) * scale, height = (crop.height + 2 * pad) * scale
+private func framed(_ crop: CGImage, scale: CGFloat) throws -> CGImage {
+  let pad = CGFloat(max(crop.width, crop.height) / 8)
+  let w = (CGFloat(crop.width) + 2 * pad) * scale, h = (CGFloat(crop.height) + 2 * pad) * scale
+  let width = Int(w.rounded()), height = Int(h.rounded())
   let corner = try XCTUnwrap(crop.cropping(to: CGRect(x: 2, y: 2, width: 1, height: 1)))
   let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                         space: CGColorSpaceCreateDeviceRGB(),
                                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
   context.interpolationQuality = .high
   context.draw(corner, in: CGRect(x: 0, y: 0, width: width, height: height))
-  context.draw(crop, in: CGRect(x: pad * scale, y: pad * scale, width: crop.width * scale, height: crop.height * scale))
+  context.draw(crop, in: CGRect(x: pad * scale, y: pad * scale, width: CGFloat(crop.width) * scale,
+                                height: CGFloat(crop.height) * scale))
   return try XCTUnwrap(context.makeImage())
 }

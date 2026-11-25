@@ -155,12 +155,12 @@ struct Header<Lead: View>: View {
         }
         .frame(maxWidth: .infinity, minHeight: T.size.touch, alignment: .leading)
         .padding(.top, T.space.snug)
+        .padding(.bottom, T.gap)
       }
       ViewThatFits(in: .horizontal) {
         HStack(alignment: .center, spacing: T.gap) { titleText.fixedSize(); Spacer(minLength: 0); accessory }
         VStack(alignment: .leading, spacing: T.gap) { titleText; accessory }
       }
-      .padding(.top, T.space.hair)
       if let subtitle {
         Text(subtitle).font(T.headFont(22, .bold, relativeTo: .title3)).foregroundStyle(T.p.secondText)
           .frame(maxWidth: .infinity, alignment: .leading)

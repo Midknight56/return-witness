@@ -129,6 +129,7 @@ struct MainTabs: View {
         }
       }
       .environment(\.headerChips, !root)
+      .padding(.top, root ? T.gap : T.space.none)
       if nav.tab == .more || !nav.rental.isTask {
         BottomBar(tab: $nav.tab)
           .layoutPriority(1)
