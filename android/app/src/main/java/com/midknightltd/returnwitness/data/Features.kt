@@ -1,5 +1,6 @@
 package com.midknightltd.returnwitness.data
 
+import com.midknightltd.hybridkit.text.plainAnswer
 import com.midknightltd.hybridkit.ai.Feature
 import com.midknightltd.hybridkit.ai.flatSchemaText
 import com.midknightltd.hybridkit.ai.KitPrompt
@@ -123,7 +124,11 @@ internal suspend fun Core.pictureProposal(label: String, image: Bitmap?, size: I
     val prompt = domainPrompt(id, emptyMap(), image, size).plus(JsonPrimitive(label).toString())
     fun checked(answer: FeatureAnswer?): PictureProposal? {
         val data = checkF1(answer?.data)?.get("proposal") ?: return null
-        val proposal = StoreJson.decodeFromJsonElement<ProposedObservation>(data)
+        // The model's words as plain text: no markdown marks reach the form.
+        val proposal = StoreJson.decodeFromJsonElement<ProposedObservation>(data).let { read ->
+            read.copy(`object` = plainAnswer(read.`object`), label_text = plainAnswer(read.label_text),
+                marks = read.marks.map { it.copy(text = plainAnswer(it.text)) })
+        }
         if (proposal.`object`.isBlank() && proposal.label_text.isBlank() && proposal.marks.none { it.text.isNotBlank() })
             return null
         return PictureProposal(proposal, answer!!.source(), answer.model)
@@ -303,7 +308,13 @@ internal suspend fun Core.writePacket(id: String, deviceOnly: Boolean = false): 
     val cloud = if (deviceOnly) null else approvedAnswer(F5, prompt)
     val model = cloud ?: deviceAnswer(F5, prompt)
     if (packetInputs(id) != inputs) return null
-    return checkF5(model?.data, inputs.facts, inputs.slots)
+    return checkF5(model?.data?.let(::plainDraft), inputs.facts, inputs.slots)
+}
+
+/** A model's draft with its markdown marks taken off, before the checks fill in the shop's own words. */
+private fun plainDraft(draft: JsonObject): JsonObject {
+    val body = (draft["body"] as? JsonPrimitive)?.takeIf { it.isString } ?: return draft
+    return JsonObject(draft + ("body" to JsonPrimitive(plainAnswer(body.content))))
 }
 
 const val MODEL_TEST = "model_test"

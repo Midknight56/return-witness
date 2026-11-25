@@ -401,6 +401,9 @@ export async function start(): Promise<void> {
     app.signal = manual;
     const demo = createDemoBackend({ state: (params.get('device') as DeviceState) ?? 'unavailable', online: () => app.signal.online() });
     app.demo = demo;
+    // Browser tests plant the fake model's next answer (?answer=...), as the Android tests script FakeEngine.
+    const planted = params.get('answer');
+    if (planted) demo.scripts.push({ match: '', steps: [{ text: planted }] });
     backend = demo;
     languageModel = demoLanguageModel(demo);
     const cloud = params.get('cloud') !== '0';

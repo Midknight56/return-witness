@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import type { Signed } from '@shared/logic/records';
 import { closeGuard } from '@shared/logic/closeGuard';
 import { checkF5, skippedLine } from '@shared/logic/packetSlots';
+import { plainAnswer } from '@kit';
 import { writePacket } from '../ai/features';
 import { sourceSide } from '../ai/jobNote';
 import { app, guarded, toast } from '../app/core';
@@ -17,13 +18,16 @@ import { CloseReason, SignaturePicture } from './S11Sign';
 
 type PacketView = RentalView & { shop: string; draft?: unknown; source?: ChipSource; summaryTools?: ComponentChildren; afterOpen?: ComponentChildren };
 const slots = (view: PacketView) => ({ SHOP: view.shop, DATE: savedText(view.rental.back_at ?? view.rental.out_at) });
+/** A model's draft with its markdown marks taken off, before the checks fill in the shop's own words. */
+const plainDraft = (draft: unknown) => typeof (draft as { body?: unknown } | undefined)?.body === 'string'
+  ? { ...(draft as { body: string }), body: plainAnswer((draft as { body: string }).body) } : draft;
 const phases = ['out', 'back'] as const;
 const parties = ['staff', 'renter'] as const;
 
 export function PacketPreview(view: PacketView) {
   const { rental, kit, observations, marks, draft, source, summaryTools, afterOpen } = view;
   const facts = packetFacts(view);
-  const summary = checkF5(draft, facts, slots(view));
+  const summary = checkF5(plainDraft(draft), facts, slots(view));
   const unresolved = marks.filter((mark) => mark.status === 'unsure');
   const needsSignatures = !phases.every((phase) => parties.every((party) => rental.signed[`${phase}_${party}`]));
   // Board 04: the kit name, the preview card with Write summary in it, the open items, then the copy steps as rows.
@@ -101,7 +105,7 @@ export function Packet(view: PacketView) {
     const title = t('packet.title');
     const facts = packetFacts(view);
     const basic = checkF5(undefined, facts, slots(view)).body;
-    const summary = checkF5(draft, facts, slots(view));
+    const summary = checkF5(plainDraft(draft), facts, slots(view));
     const reason = view.rental.close_reason;
     const signatures = t(`reason.${closeGuard(view.rental).reason}`);
     const text = [

@@ -1,4 +1,4 @@
-import type { CallInput, FeatureSpec } from '@kit';
+import { plainAnswer, type CallInput, type FeatureSpec } from '@kit';
 import { checkF1, checkF2, checkF3 } from '@shared/logic/aiChecks';
 import { cloudBody, type PacketFacts, type PartNotes } from '@shared/logic/cloudBody';
 import { checkF5 } from '@shared/logic/packetSlots';
@@ -31,6 +31,15 @@ function fill(prompt: string, values: Record<string, string>) {
   return prompt.trim().replace(/(?<!\{)\{([a-z_]+)\}(?!\})/g, (slot, key: string) => values[key] ?? slot);
 }
 
+/** The model's words for a picture, as plain text: no markdown marks reach the form. */
+function plainProposal<T extends NonNullable<ReturnType<typeof checkF1>>>(checked: T): T {
+  const { object, label_text, marks } = checked.proposal;
+  return { ...checked, proposal: {
+    object: plainAnswer(object), label_text: plainAnswer(label_text),
+    marks: marks.map((mark) => ({ ...mark, text: plainAnswer(mark.text) })),
+  } };
+}
+
 export function containsPersonal(text: string) {
   const values = app.repo.snap().rentals.flatMap(({ renter_name, renter_contact }) => [renter_name ?? '', renter_contact ?? '']);
   return personalHit(text, values);
@@ -47,7 +56,7 @@ export async function readPartPicture(photo: Blob, label: string, allowCloud: bo
   };
   const local = await router.runChecked('f1_picture', input, { opts: { mode: 'ONLY_ON_DEVICE', signal } });
   const checked = local.ok ? checkF1(local.value) : null;
-  if (checked?.proposal.object.trim()) return { ...checked, answer: local };
+  if (checked?.proposal.object.trim()) return { ...plainProposal(checked), answer: local };
   if (!allowCloud || !app.signal.online() || owner !== app.store || signal?.aborted) return null;
   if (!app.hybrid.config.cloudEnabled()) return null;
 
@@ -68,7 +77,7 @@ export async function readPartPicture(photo: Blob, label: string, allowCloud: bo
       attachments: [{ mimeType: photo.type, base64: body.image, bytes: photo.size, label: body.part_label }],
     }, { mode: 'ONLY_IN_CLOUD', consentGiven: true, signal });
     const result = checkF1(answer.value);
-    return result?.proposal.object.trim() ? { ...result, answer } : null;
+    return result?.proposal.object.trim() ? { ...plainProposal(result), answer } : null;
   } catch {
     return null;
   } finally {
