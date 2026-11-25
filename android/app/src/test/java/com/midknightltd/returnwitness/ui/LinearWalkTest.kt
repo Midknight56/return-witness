@@ -630,8 +630,8 @@ internal class WitnessWalk(
     fun finish(strict: Boolean) {
         println("$opened screen states opened, ${findings.size} findings")
         findings.forEach(::println)
-        // Words that cannot be read fail at every size.
-        val failing = if (strict) findings else findings.filter { "| contrast |" in it }
+        // Words that cannot be read, and controls closer than 12 dp, fail at every size.
+        val failing = if (strict) findings else findings.filter { "| contrast |" in it || " apart " in it }
         assertTrue(failing.joinToString("\n"), failing.isEmpty())
     }
 
@@ -820,7 +820,8 @@ internal class WitnessWalk(
 
     fun savePicture(name: String, window: SemanticsMatcher? = null) {
         val target = windowNode(window, unmerged = true)
-        val picture = target.captureToImage().asAndroidBitmap()
+        // A dialog is pictured from its own view: captureToImage gives the screen behind it.
+        val picture = if (window != null) CaptureKit.drawn(rule, target.fetchSemanticsNode()) else target.captureToImage().asAndroidBitmap()
         File(CaptureKit.dir, "$name.png").apply { parentFile?.mkdirs() }.outputStream().use {
             check(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) { "Could not save $name" }
         }

@@ -1,6 +1,7 @@
 package com.midknightltd.returnwitness.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -57,7 +58,8 @@ fun ThemedDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = confirmButton,
         modifier = modifier,
-        dismissButton = dismissButton,
+        // Material sets the two buttons of a row 8 apart; every neighbour here is 12 apart or more.
+        dismissButton = dismissButton?.let { button -> { Box(Modifier.padding(end = 4.dp)) { button() } } },
         title = title,
         text = text,
         containerColor = Tokens.p.surface,

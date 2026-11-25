@@ -136,8 +136,7 @@ fun ScreensMore(
             )
 
             CardBox {
-                val gap = if (largeText()) Tokens.gap else 10.dp
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                     PalSwitch(
                         title = S("more.cloud"),
                         line = if (consent?.cloudHelpOn == true) core.closedReason()?.let { S("up.blocked", "why" to reasonWords(it)) } else S("more.cloud_line_off"),
