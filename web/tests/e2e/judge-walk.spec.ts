@@ -36,9 +36,15 @@ async function sign(page: Page, party: string) {
   const pad = group.getByRole('img', { name: 'Draw signature', exact: true });
   await pad.scrollIntoViewIfNeeded();
   const bounds = (await pad.boundingBox())!;
-  await page.mouse.move(bounds.x + bounds.width / 4, bounds.y + bounds.height / 3);
+  // A looping stroke, so the saved picture reads as a signature; each party's is a little different.
+  const loops = party === 'Staff' ? 5.5 : 4.5;
+  const at = (t: number) => ({
+    x: bounds.x + bounds.width * (0.18 + 0.64 * t + 0.05 * Math.sin(2 * Math.PI * loops * t)),
+    y: bounds.y + bounds.height * (0.52 - (0.26 - 0.16 * t) * Math.cos(2 * Math.PI * loops * t)),
+  });
+  await page.mouse.move(at(0).x, at(0).y);
   await page.mouse.down();
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { steps: 5 });
+  for (let i = 1; i <= 90; i++) await page.mouse.move(at(i / 90).x, at(i / 90).y);
   await page.mouse.up();
   await group.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(group.getByRole('img', { name: party, exact: true })).toBeVisible();
