@@ -1,6 +1,7 @@
 package com.midknightltd.returnwitness.data
 
 import com.midknightltd.hybridkit.ai.Feature
+import com.midknightltd.hybridkit.ai.flatSchemaText
 import com.midknightltd.hybridkit.ai.KitPrompt
 import com.midknightltd.hybridkit.ai.RunResult
 import com.midknightltd.hybridkit.core.FailureKind
@@ -40,7 +41,12 @@ internal fun Core.registerReturnFeatures() {
     queue.register(F4) { job, _ -> runKitJob(job) }
 }
 
-private fun answerSchema(feature: String) = Shared.text("schemas/ai/$feature.schema.json")
+// The cloud schema form has no $ref: refs to ../domain_enums.json and sibling files are inlined here. A file set that
+// cannot be flattened must not stop the app: the raw text goes on and the call runs without a cloud schema
+// (CloudConfigTest proves the shipped files flatten).
+private fun answerSchema(feature: String) =
+    runCatching { flatSchemaText("ai/$feature.schema.json") { Shared.text("schemas/$it") } }
+        .getOrElse { Shared.text("schemas/ai/$feature.schema.json") }
 private val slot = Regex("""(?<!\{)\{([a-z_]+)\}(?!\})""")
 
 private fun domainPrompt(feature: String, values: Map<String, String>, image: Bitmap? = null, size: Int = 0): KitPrompt {
