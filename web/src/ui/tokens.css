@@ -135,6 +135,7 @@ textarea.input { min-height: 96px; resize: vertical; }
 .table td.num, .table th.num { width: 1%; text-align: right; font-family: var(--mono); white-space: nowrap; }
 .whole-word { white-space: nowrap; }
 .model-list { display: block; overflow-x: auto; }
+.model-name { display: block; white-space: normal; overflow-wrap: normal; word-break: normal; padding-inline-start: 2ch; text-indent: -2ch; }
 .table-measure { position: absolute; inset: 0 auto auto 0; visibility: hidden; }
 .table-stack { overflow-x: auto; font-size: 15px; }
 .table-record { margin: 0; padding: 8px 6px; border-bottom: 1px solid var(--line); }
