@@ -7,12 +7,23 @@ struct RentalView {
   let kit: Kit
   let observations: [PartObservation]
   let marks: [Mark]
+  let skips: SkipHistory
   let counts: ReturnCounts
 
   var pairs: [ObservationPair] { pairObservations(rental.id, observations: observations) }
 
-  func count(for partId: String, phase: Phase) -> Int {
-    observations.last { $0.partId == partId && $0.phase == phase }?.confirmed.count ?? 0
+  var countedPairs: [ObservationPair] {
+    pairObservations(rental.id, observations: observations.filter { !skips.isNotCounted($0) })
+  }
+
+  var skippedParts: [SkippedPart] { skips.parts(in: kit, rental: rental, observations: observations) }
+
+  var skippedLines: [String] {
+    skippedParts.map { "\($0.part.label) (\(S.t("pair.\($0.phase.rawValue)"))): \(S.t("capture.skipped"))" }
+  }
+
+  func count(for partId: String, phase: Phase) -> Int? {
+    observations.last { $0.partId == partId && $0.phase == phase && !skips.isNotCounted($0) }?.confirmed.count
   }
 }
 
@@ -28,7 +39,7 @@ struct CaptureDraft {
   var side: Side = .typed
   var photo: FilePart?
   var marks: [MarkDraft] = []
-  var skipped = false
+  var skipReason: String?
 }
 
 enum SigningParty: String, CaseIterable {
@@ -118,10 +129,14 @@ extension AppModel {
           let kit = kitForRental(allKits, rental: rental) else { return nil }
     let observations = store.all("rentals/\(id)/observations", as: PartObservation.self)
       .sorted { ($0.at, $0.id) < ($1.at, $1.id) }
-    guard let counts = try? countReturn(kit, rental: rental, observations: observations, rules: returnRules) else { return nil }
+    let revisions = store.all("rentals/\(id)/revisions", as: Revision.self)
+      .filter { $0.rentalId == id }.sorted { ($0.at, $0.id) < ($1.at, $1.id) }
+    let skips = SkipHistory(revisions)
+    guard let counts = try? countReturn(kit, rental: rental, observations: observations, skips: skips,
+                                        rules: returnRules) else { return nil }
     let marks = store.all("rentals/\(id)/marks", as: Mark.self)
       .sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
-    return RentalView(rental: rental, kit: kit, observations: observations, marks: marks, counts: counts)
+    return RentalView(rental: rental, kit: kit, observations: observations, marks: marks, skips: skips, counts: counts)
   }
 
   func startShop(name: String, starter: Kit) -> Bool {

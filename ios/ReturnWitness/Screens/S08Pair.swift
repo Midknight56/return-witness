@@ -27,7 +27,7 @@ struct PairScreen: SwiftUI.View {
                 lead: HeaderLead(key: "common.back") { nav.rental = view.rental.route }, accessory: AnyView(tools)) {
       CardBox {
         VStack(alignment: .leading, spacing: T.gap) {
-          if let selected { PairRow(kit: view.kit, pair: selected) }
+          if let selected { PairRow(rental: view, pair: selected) }
           else { Text(S.t("pair.no_pair")).font(T.body) }
           Rectangle().fill(T.p.hair).frame(height: T.size.hairline).accessibilityHidden(true)
           StepRow {
@@ -42,7 +42,7 @@ struct PairScreen: SwiftUI.View {
           RentalButton(key: "compare.part") {
             if let selected { work = Task { await compare(selected) } }
           }
-          .disabled(busy || selected?.back?.confirmed.note.isEmpty != false)
+          .disabled(busy || selected?.back.map { !view.skips.isNotCounted($0) && !$0.confirmed.note.isEmpty } != true)
           RentalButton(key: "compare.kit") {
             message = nil
             if let request = app.kitCompareRequest(id) { send = request }
@@ -66,7 +66,7 @@ struct PairScreen: SwiftUI.View {
     .onDisappear { work?.cancel() }
     .sheet(isPresented: $zoom) {
       ScreenFrame(title: S.t("pair.zoom"), close: { zoom = false }) {
-        if let selected { PairRow(kit: view.kit, pair: selected, enlarged: true) }
+        if let selected { PairRow(rental: view, pair: selected, enlarged: true) }
       }
     }
     .sheet(item: $send) { request in
@@ -96,14 +96,14 @@ struct PairScreen: SwiftUI.View {
 
 struct PairRow: SwiftUI.View {
   @Environment(AppModel.self) private var app
-  let kit: Kit
+  let rental: RentalView
   let pair: ObservationPair
   var enlarged = false
 
   var body: some SwiftUI.View {
     VStack(alignment: .leading, spacing: T.gap) {
       HStack(alignment: .firstTextBaseline, spacing: T.gap) {
-        Text(kit.parts.first { $0.partId == pair.partId }?.label ?? S.t("capture.object"))
+        Text(rental.kit.parts.first { $0.partId == pair.partId }?.label ?? S.t("capture.object"))
           .font(T.row).fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 0)
         ViewTag(text: S.t("view.\(pair.view.rawValue)"))
@@ -132,7 +132,9 @@ struct PairRow: SwiftUI.View {
       VStack(alignment: .leading, spacing: T.space.snug) {
         Text(S.t("pair.\(phase.rawValue)")).font(T.headFont(17, .bold)).textCase(.uppercase)
           .tracking(T.caps(17)).foregroundStyle(T.p.secondText).accessibilityLabel(S.t("pair.\(phase.rawValue)"))
-        if let row {
+        if let row, rental.skips.isNotCounted(row) {
+          Text(S.t("capture.skipped")).font(T.small).foregroundStyle(T.p.secondText)
+        } else if let row {
           EvidencePicture(data: row.photoLocalId.flatMap { app.evidence(Evidence.picture($0)) },
                           key: "pair.\(phase.rawValue)", height: enlarged ? 420 : 180)
           if !row.confirmed.labelText.isEmpty { Text(row.confirmed.labelText).font(T.bodyBold) }

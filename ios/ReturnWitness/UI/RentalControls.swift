@@ -167,12 +167,14 @@ struct ViewTag: SwiftUI.View {
 struct FoamTray: SwiftUI.View {
   let expected: Int
   let back: Int
+  let skipped: Int
   /// More slots than this draw as this many, so a big kit still fits.
   static let most = 24
 
   var body: some SwiftUI.View {
     let total = min(expected, Self.most)
-    let filled = min(back, total)
+    let counted = expected - skipped
+    let filled = min(back, counted)
     FoamSlot(padding: T.space.cozy) {
       LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: T.space.cozy), count: 4), spacing: T.space.cozy) {
         ForEach(0..<total, id: \.self) { i in
@@ -181,7 +183,8 @@ struct FoamTray: SwiftUI.View {
             shape.fill(T.p.slot).frame(height: T.size.field)
               .overlay(SymbolIcon(T.icon.check).foregroundStyle(T.p.slotText))
           } else {
-            shape.strokeBorder(T.p.missing, style: StrokeStyle(lineWidth: T.stroke.edge, dash: T.stroke.dash))
+            shape.strokeBorder(i < counted ? T.p.missing : T.p.hair,
+                               style: StrokeStyle(lineWidth: T.stroke.edge, dash: T.stroke.dash))
               .frame(height: T.size.field)
           }
         }

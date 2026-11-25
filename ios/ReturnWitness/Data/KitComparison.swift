@@ -28,7 +28,7 @@ private struct KitComparison {
 extension AppModel {
   private func kitComparison(_ id: String) -> KitComparison? {
     guard let view = rentalView(id), view.rental.state == .back else { return nil }
-    let pairs = view.pairs
+    let pairs = view.countedPairs
     let parts = view.kit.parts.map { part in
       let matches = pairs.filter { $0.partId == part.partId }
       return PartNotes(partId: part.partId, out: notes(matches.compactMap(\.out)), back: notes(matches.compactMap(\.back)))
@@ -107,15 +107,16 @@ extension AppModel {
           Self.sha(comparison.text) == payload.textSHA, let raw = job.result,
           let parts = (try? LogicJSON(json: raw))?["parts"]?.array else { return }
     let changes = parts.flatMap { part -> [(PartObservation, MarkDraft)] in
-      let back = comparison.view.pairs.compactMap(\.back).filter { $0.partId == part["part_id"]?.text }
+      let back = comparison.view.countedPairs.compactMap(\.back).filter { $0.partId == part["part_id"]?.text }
       return Self.comparedChanges(part, observations: back)
     }
     _ = saveComparedMarks(payload.rentalId, changes: changes, appliedJob: job.id)
   }
 
   func comparePart(_ id: String, pair: ObservationPair) async -> RentalAnswer? {
-    guard let back = pair.back,
-          let answer = await comparePartNotes(out: pair.out?.confirmed.note ?? "", back: back.confirmed.note),
+    guard let view = rentalView(id), let back = pair.back, !view.skips.isNotCounted(back) else { return nil }
+    let out = pair.out.flatMap { view.skips.isNotCounted($0) ? nil : $0.confirmed.note } ?? ""
+    guard let answer = await comparePartNotes(out: out, back: back.confirmed.note),
           rentalView(id)?.pairs.contains(pair) == true,
           saveComparedMarks(id, changes: Self.comparedChanges(answer.value, observations: [back])) else { return nil }
     log("compare", ["kind": .word("part"), "side": .word(answer.side == .device ? "device" : "typed")])
