@@ -59,20 +59,10 @@ private fun domainPrompt(feature: String, values: Map<String, String>, image: Bi
 
 private data class FeatureAnswer(val data: JsonObject, val side: Side, val model: String?)
 
-private val codeFence = Regex("```(?:json)?(.*?)(?:```|$)", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
-
-// A phone model often wraps its answer in a code fence, and answers the marks question with a bare list. The fence is
-// taken off and the list becomes {"marks": [...]}; the schema and the exact quote checks come after, as before.
-private fun modelAnswer(feature: String, text: String): JsonObject? {
-    fun parse(body: String) = runCatching { StoreJson.parseToJsonElement(body.trim()) }.getOrNull()
-        ?.takeIf { it is JsonObject || it is JsonArray }
-    val value = parse(text) ?: codeFence.find(text)?.let { parse(it.groupValues[1]) }
-    return if (value is JsonArray && feature == F2) buildJsonObject { put("marks", value) } else value as? JsonObject
-}
-
 private fun Core.decodeAnswer(id: String, result: RunResult<String>): FeatureAnswer? {
     val reply = (result as? RunResult.Ok)?.reply ?: return null
-    val answer = modelAnswer(id, reply.text) ?: return null
+    // The kit reads an answer in a code fence anywhere, and a bare list for a schema with one list field (F2 marks).
+    val answer = guard.shape("ai/$id.schema.json", reply.text) as? JsonObject ?: return null
     if (!guard.check("ai/$id.schema.json", answer).ok) return null
     return FeatureAnswer(answer, reply.side, reply.cloudModel ?: reply.deviceModelName)
 }

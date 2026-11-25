@@ -38,6 +38,7 @@ class DeviceAnswerShapeTest {
     @Test fun aBareListInAFence() = reads("```json\n[$row]\n```")
     @Test fun theObjectInAFence() = reads("```json\n{\"marks\": [$row]}\n```")
     @Test fun wordsBeforeTheFence() = reads("Here are the marks:\n\n```\n[$row]\n```\n")
+    @Test fun wordsBeforeAndAfterTheFence() = reads("Here it is:\n```json\n[$row]\n```\nDone.")
     @Test fun theBareObjectStillReads() = reads("{\"marks\": [$row]}")
 
     @Test fun aListThatBreaksTheSchemaIsStillRefused() = runTest {
