@@ -29,12 +29,12 @@ class EmulatorWalkFixesTest {
     @get:Rule val rule = createComposeRule()
 
     // The phone's own text size curve (as the emulator walk) and a straight 200% (every size doubled).
-    @Test @Config(qualifiers = "w411dp-h914dp-xxhdpi") fun pixel411LargestText() = walk(2f, linear = false)
-    @Test @Config(qualifiers = "w411dp-h914dp-xxhdpi") fun pixel411Linear200() = walk(2f, linear = true)
-    @Test @Config(qualifiers = "w320dp-h1500dp-xxhdpi") fun small320Linear200() = walk(2f, linear = true)
-    @Test @Config(qualifiers = "w390dp-h844dp-xxhdpi") fun normalText() = walk(1f, linear = false)
+    @Test @Config(qualifiers = "w411dp-h914dp-xxhdpi") fun pixel411LargestText() = walk(2f, linear = false, tag = "pixel411LargestText")
+    @Test @Config(qualifiers = "w411dp-h914dp-xxhdpi") fun pixel411Linear200() = walk(2f, linear = true, tag = "pixel411Linear200")
+    @Test @Config(qualifiers = "w320dp-h1500dp-xxhdpi") fun small320Linear200() = walk(2f, linear = true, tag = "small320Linear200")
+    @Test @Config(qualifiers = "w390dp-h844dp-xxhdpi") fun normalText() = walk(1f, linear = false, tag = "normalText")
 
-    private fun walk(fontScale: Float, linear: Boolean) {
+    private fun walk(fontScale: Float, linear: Boolean, tag: String = "") {
         com.midknightltd.returnwitness.logic.TestShared.install()
         RuntimeEnvironment.setFontScale(fontScale)
         if (linear) LinearFont.on(fontScale)
@@ -58,6 +58,7 @@ class EmulatorWalkFixesTest {
                 press("capture.confirm")
                 see(S("pair.title"))
                 rule.waitForIdle()
+                CaptureKit.save(rule, "emu-fixes/pair-board-$tag")
                 val chips = rule.onAllNodesWithText("${S("capture.present")} 1", useUnmergedTree = true).fetchSemanticsNodes()
                 assertEquals(2, chips.size, "Out and Back each show Present 1")
                 chips.forEach { node ->
@@ -67,6 +68,7 @@ class EmulatorWalkFixesTest {
                 }
                 press("missing.title")
                 rule.waitForIdle()
+                CaptureKit.save(rule, "emu-fixes/missing-parts-$tag")
                 val d = rule.density.density
                 val tray = rule.onNodeWithTag("tray").fetchSemanticsNode().boundsInRoot
                 val slot = rule.onAllNodesWithTag("tray:slot").fetchSemanticsNodes().single().boundsInRoot
