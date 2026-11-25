@@ -88,6 +88,9 @@ internal fun RwHead(title: String, tag: String? = null) {
     }
 }
 
+/** What a Present or Missing chip takes besides its words and its 16 sp icon: padding 7 and 10, the gap 5. */
+internal val ChipExtra = 22.dp
+
 /** Present 1: lime with a tick. */
 @Composable
 internal fun PresentChip(text: String) {
@@ -97,7 +100,7 @@ internal fun PresentChip(text: String) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         AppIcon("check", tint = pal.slotText, size = 16.sp)
-        Text(text, style = Type.smallBold, color = pal.slotText)
+        Text(text, style = Type.smallBold, color = pal.slotText, softWrap = false)
     }
 }
 
@@ -110,7 +113,7 @@ internal fun MissingChip(text: String) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         AppIcon("error", tint = pal.error, size = 16.sp)
-        Text(text, style = Type.smallBold, color = pal.error)
+        Text(text, style = Type.smallBold, color = pal.error, softWrap = false)
     }
 }
 

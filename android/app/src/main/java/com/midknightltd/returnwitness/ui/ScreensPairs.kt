@@ -6,6 +6,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.midknightltd.hybridkit.queue.JobStatus
 import com.midknightltd.hybridkit.queue.CloudJob
 import com.midknightltd.returnwitness.data.*
@@ -108,10 +110,20 @@ internal fun ObserveKitComparison(core: Core, id: String): CloudJob? {
 /** Out and Back side by side as two slots; they stack when there is no room (320 dp with the largest text). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun PairViews(core: Core, pair: ObservationPair, zoom: Boolean = false) {
+internal fun PairViews(core: Core, pair: ObservationPair, zoom: Boolean = false) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // A chip is one line ("Present 1" never breaks inside it): when the widest chip has no room in half the row, the
+    // two slots stack, each the full width.
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = Type.smallBold
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val chipWidth = listOfNotNull(pair.out, pair.back).maxOfOrNull { record ->
+        val words = chipWords(record) ?: return@maxOfOrNull 0.dp
+        with(density) { measurer.measure(words, style, softWrap = false).size.width.toDp() + 16.sp.toDp() } + ChipExtra
+    } ?: 0.dp
+    val half = (maxWidth - Tokens.gap) / 2 - Tokens.gap * 2 - Tokens.hairline * 2
     FlowRow(
         Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
-        verticalArrangement = Arrangement.spacedBy(Tokens.gap), maxItemsInEachRow = 2,
+        verticalArrangement = Arrangement.spacedBy(Tokens.gap), maxItemsInEachRow = if (chipWidth <= half) 2 else 1,
     ) {
         RwSlot(Modifier.weight(1f).fillMaxRowHeight()) { ObservationView(core, pair.out, S("pair.out"), S("pair.no_out"), zoom) }
         RwSlot(Modifier.weight(1f).fillMaxRowHeight()) { ObservationView(core, pair.back, S("pair.back"), S("pair.no_back"), zoom) }
@@ -126,7 +138,13 @@ private fun ObservationView(core: Core, record: Observation?, title: String, emp
         StoredPicture(core, record.photo_local_id, title, zoom = zoom)
         if (record.confirmed.label_text.isNotEmpty()) RwText(record.confirmed.label_text)
         if (record.confirmed.note.isNotEmpty()) NoteChip(record.confirmed.note)
-        if (record.confirmed.present) PresentChip("${S("capture.present")} ${record.confirmed.count}")
-        else MissingChip("${S("capture.absent")} ${record.confirmed.count}")
+        val words = chipWords(record).orEmpty()
+        if (record.confirmed.present) PresentChip(words) else MissingChip(words)
     }
+}
+
+/** The words of an observation's chip: Present 1 or Missing 0. */
+@Composable
+private fun chipWords(record: Observation): String? = record.confirmed?.let {
+    "${S(if (it.present) "capture.present" else "capture.absent")} ${it.count}"
 }

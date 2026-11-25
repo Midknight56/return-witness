@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,15 +85,17 @@ private fun Tray(back: List<Boolean>) {
     val pal = Tokens.p
     val shape = RoundedCornerShape(Tokens.inner + 2.dp)
     FlowRow(
-        Modifier.fillMaxWidth().clip(shape).background(pal.foam).border(Tokens.hairline, pal.shade.copy(alpha = 0.25f), shape).padding(Tokens.inner),
+        Modifier.testTag("tray").fillMaxWidth().clip(shape).background(pal.foam).border(Tokens.hairline, pal.shade.copy(alpha = 0.25f), shape).padding(Tokens.inner),
         horizontalArrangement = Arrangement.spacedBy(Tokens.inner), verticalArrangement = Arrangement.spacedBy(Tokens.inner), maxItemsInEachRow = 4,
     ) {
         back.forEach { present ->
-            val slot = Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(Tokens.inner))
+            val slot = Modifier.testTag("tray:slot").weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(Tokens.inner))
             if (present) Box(slot.background(pal.slot).border(Tokens.hairline, pal.shade.copy(alpha = 0.5f), RoundedCornerShape(Tokens.inner)), contentAlignment = Alignment.Center) {
                 AppIcon("check", tint = pal.slotText, size = 16.sp)
             } else Box(slot.dashedBox(pal.error, 2.dp, Tokens.inner + 2.dp))
         }
+        // Fill the last row with empty room, so a short tray keeps the board's slot size (a grid of 4), not wide slots.
+        repeat((4 - back.size % 4) % 4) { Spacer(Modifier.weight(1f)) }
     }
 }
 
