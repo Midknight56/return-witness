@@ -80,7 +80,7 @@ internal fun SignOffScreen(core: Core, nav: NavState, id: String, phase: Phase) 
 private fun SignatureRow(core: Core, title: String, signed: String?, image: String?, editable: Boolean, draw: () -> Unit) {
     CardBox {
         Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-            AdaptiveTableRow(title, signed?.take(10) ?: S("sign.not_signed"))
+            AdaptiveTableRow(title, signed?.let(Format::day) ?: S("sign.not_signed"))
             StoredPicture(core, image, title)
             if (editable) RwButton(S("sign.draw"), onClick = draw)
         }

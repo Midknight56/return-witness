@@ -91,7 +91,7 @@ internal fun Core.openRental(kitId: String, due: String, name: String? = null, c
     val date = runCatching { LocalDate.parse(due.trim()) }.getOrNull() ?: return null
     if (date.toString() < today()) return null
     val at = now()
-    val rental = Rental(newId(), kit.kit_id, kit.version, at, "${date}T00:00:00.000Z", null,
+    val rental = Rental(newId(), kit.kit_id, kit.version, at, stampFormatter.format(date.atTime(23, 59, 59).atZone(java.time.ZoneId.systemDefault()).toInstant()), null,
         RentalState.OUT, Signed(null, null, null, null), null, null, at, at, 1,
         name?.trim()?.takeIf { it.isNotEmpty() }?.take(80), contact?.trim()?.takeIf { it.isNotEmpty() }?.take(120))
     if (!storeRows(snapshot, mapOf(rentalKey(rental.id) to jsonRow(rental)))) return null

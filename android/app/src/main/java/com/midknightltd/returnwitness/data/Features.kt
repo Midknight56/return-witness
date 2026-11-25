@@ -264,7 +264,7 @@ private fun Core.packetInputs(id: String): DraftInputs? {
     }
     val slots = buildJsonObject {
         put("SHOP", snapshot.shopSettings()?.shop_name ?: snapshot.record?.name.orEmpty())
-        put("DATE", (rental.back_at ?: rental.out_at).take(10))
+        put("DATE", Format.day(rental.back_at ?: rental.out_at))
     }
     return DraftInputs(facts, slots)
 }

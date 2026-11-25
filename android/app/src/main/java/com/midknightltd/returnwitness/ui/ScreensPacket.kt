@@ -254,7 +254,7 @@ private fun writePdf(
                     S("sign.back") to S("sign.staff") -> rental.signed.back_staff
                     else -> rental.signed.back_renter
                 }
-                paper.line(signed?.take(10) ?: S("sign.not_signed"))
+                paper.line(signed?.let(Format::day) ?: S("sign.not_signed"))
             }
         }
         paper.finish()

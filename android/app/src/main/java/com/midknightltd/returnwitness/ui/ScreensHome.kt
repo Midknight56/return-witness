@@ -29,7 +29,7 @@ fun HomeScreen(core: Core, nav: NavState) {
             val rentals = ws.rentals().sortedBy { it.due_at }
             if (rentals.isEmpty()) RwText(S("home.empty"))
             val open = rentals.filter { it.state != RentalState.CLOSED }
-            val due = open.filter { it.due_at.take(10) <= core.today() || it.state == RentalState.BACK }
+            val due = open.filter { Format.day(it.due_at) <= core.today() || it.state == RentalState.BACK }
             DeskGroup(S("desk.out"), S("desk.out_empty"), open - due.toSet(), ws.allKits(), nav)
             DeskGroup(S("desk.due_back"), S("desk.due_back_empty"), due, ws.allKits(), nav)
             DeskGroup(S("desk.closed"), S("desk.closed_empty"), rentals.filter { it.state == RentalState.CLOSED }, ws.allKits(), nav)
@@ -43,7 +43,7 @@ private fun DeskGroup(title: String, empty: String, rentals: List<Rental>, kits:
     if (rentals.isEmpty()) RwText(empty)
     rentals.forEach { r ->
         val kit = kitForRental(kits, r)
-        RwRecordRow(kit?.name ?: S("rental.kit"), r.due_at.take(10)) { nav.to(Screen.RentalDesk(r.id)) }
+        RwRecordRow(kit?.name ?: S("rental.kit"), Format.day(r.due_at)) { nav.to(Screen.RentalDesk(r.id)) }
     }
 }
 
@@ -83,9 +83,9 @@ internal fun RentalDeskScreen(core: Core, nav: NavState, id: String) {
             RwText(S("desk.empty"))
             return@ScreenFrame
         }
-        AdaptiveTableRow(S("rental.out_at"), rental.out_at.take(10))
-        AdaptiveTableRow(S("rental.due_at"), rental.due_at.take(10))
-        rental.back_at?.let { AdaptiveTableRow(S("rental.back_at"), it.take(10)) }
+        AdaptiveTableRow(S("rental.out_at"), Format.day(rental.out_at))
+        AdaptiveTableRow(S("rental.due_at"), Format.day(rental.due_at))
+        rental.back_at?.let { AdaptiveTableRow(S("rental.back_at"), Format.day(it)) }
         if (rental.state == RentalState.OUT) {
             RwButton(S("capture.out_title"), primary = true) { nav.to(Screen.Capture(id, Phase.OUT)) }
             RwButton(S("sign.out")) { nav.to(Screen.SignOff(id, Phase.OUT)) }

@@ -213,7 +213,7 @@ class Core(val env: Env) {
     val waitingCount: Int get() = ws.value.unsynced.size
     val syncWords: String get() = syncChipWords(consent.syncOn, env.account.state.value is SignInState.SignedIn, waitingCount)
 
-    private val stampFormatter = java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(java.time.ZoneOffset.UTC)
+    internal val stampFormatter = java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(java.time.ZoneOffset.UTC)
     fun now(): String = stampFormatter.format(Instant.ofEpochMilli(env.clock.nowMs()))
     fun today(): String = env.today()
     fun newId(): String = UUID.randomUUID().toString().lowercase()
