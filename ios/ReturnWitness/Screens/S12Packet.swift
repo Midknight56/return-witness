@@ -34,6 +34,7 @@ struct PacketScreen: SwiftUI.View {
     .foregroundStyle(T.p.text)
     .onChange(of: view.rental) { _, _ in clearDraft() }
     .onChange(of: view.observations) { _, _ in clearDraft() }
+    .onChange(of: view.counts) { _, _ in clearDraft() }
     .onChange(of: view.marks) { _, _ in clearDraft() }
     .onChange(of: view.kit) { _, _ in clearDraft() }
     .onChange(of: app.settings) { _, _ in clearDraft() }
@@ -64,7 +65,7 @@ struct PacketScreen: SwiftUI.View {
       CardBox {
         VStack(alignment: .leading, spacing: T.space.snug) {
           SectionTitle(S.t("packet.preview"))
-          Text(draft ?? app.packetSummary(view)).font(T.body).textSelection(.enabled)
+          Text(app.packetSummary(view, draft: draft)).font(T.body).textSelection(.enabled)
           if let source { SourceChip(side: source) }
           Button { writing.toggle() } label: { IconWords(key: "packet.write_summary", icon: T.icon.writeSummary) }
             .buttonStyle(SandbagButtonStyle(kind: .second))
@@ -128,7 +129,7 @@ struct PacketScreen: SwiftUI.View {
       }
       SectionTitle(S.t("pair.title"))
       if view.pairs.isEmpty { Text(S.t("pair.no_pair")).font(T.body) }
-      ForEach(Array(view.pairs.enumerated()), id: \.offset) { _, pair in PairRow(kit: view.kit, pair: pair) }
+      ForEach(Array(view.pairs.enumerated()), id: \.offset) { _, pair in PairRow(rental: view, pair: pair) }
     }
   }
 

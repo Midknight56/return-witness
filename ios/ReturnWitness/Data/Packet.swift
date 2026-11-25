@@ -14,9 +14,10 @@ extension AppModel {
     return (facts, ["SHOP": shop, "DATE": Dates.saved(view.rental.backAt ?? view.rental.outAt)])
   }
 
-  func packetSummary(_ view: RentalView) -> String {
+  func packetSummary(_ view: RentalView, draft: String? = nil) -> String {
     guard let input = packetInputs(view) else { return "" }
-    return (try? rentalAI.checks.checkF5(.null, facts: input.facts, slots: input.slots, words: S.table.table))?.body ?? ""
+    let body = draft ?? (try? rentalAI.checks.checkF5(.null, facts: input.facts, slots: input.slots, words: S.table.table))?.body ?? ""
+    return ([body] + view.skippedLines).joined(separator: "\n")
   }
 
   private func packetText(_ facts: LogicJSON, cloud: Bool = false) -> String? {

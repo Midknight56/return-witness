@@ -23,18 +23,23 @@ struct MissingScreen: SwiftUI.View {
         }
       }
       let counts = view.counts.counts
+      let skippedBack = view.skippedParts.filter { $0.phase == .back }.reduce(0) { $0 + $1.part.qty }
       CardBox {
         VStack(alignment: .leading, spacing: T.gap) {
           // Three counts side by side; they wrap when the text is large.
           FlowLayout(spacing: T.gap) {
             count("missing.expected", counts.expected)
             count("missing.counted_out", counts.out)
-            count("missing.counted_back", counts.back, short: counts.back < counts.expected)
+            count("missing.counted_back", counts.back, short: !view.counts.missing.isEmpty)
           }
-          if counts.expected > 0 { FoamTray(expected: counts.expected, back: counts.back) }
+          if counts.expected > 0 { FoamTray(expected: counts.expected, back: counts.back, skipped: skippedBack) }
         }
       }
-      if view.counts.missing.isEmpty { Text(S.t("missing.none")).font(T.body) }
+      let skippedLines = view.skippedLines
+      if view.counts.missing.isEmpty && skippedLines.isEmpty { Text(S.t("missing.none")).font(T.body) }
+      ForEach(Array(skippedLines.enumerated()), id: \.offset) { _, line in
+        CardBox { Text(line).font(T.body) }
+      }
       ForEach(view.counts.missing, id: \.partId) { row in
         MissingCard(item: row) {
           if view.rental.state == .back {

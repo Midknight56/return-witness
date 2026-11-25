@@ -93,14 +93,16 @@ extension AppModel {
       let part = view.kit.parts.first { $0.partId == pair.partId }?.label ?? S.t("capture.object")
       let angle = S.t("view.\(pair.view.rawValue)")
       let heading = RentalPrint.element("h3", part + " " + angle)
-      let columns = sideHTML(pair.out, phase: .out) + sideHTML(pair.back, phase: .back)
+      let columns = sideHTML(pair.out, phase: .out, skips: view.skips) + sideHTML(pair.back, phase: .back, skips: view.skips)
       return heading + "<table style='width: 100%; table-layout: fixed'><tr>\(columns)</tr></table>"  // words-ok: print layout markup
     }.joined()
   }
 
-  private func sideHTML(_ row: PartObservation?, phase: Phase) -> String {
+  private func sideHTML(_ row: PartObservation?, phase: Phase, skips: SkipHistory) -> String {
     var cell = RentalPrint.element("h4", S.t("pair.\(phase.rawValue)"))
-    if let row {
+    if let row, skips.isNotCounted(row) {
+      cell += RentalPrint.element("p", S.t("capture.skipped"))
+    } else if let row {
       if let photo = row.photoLocalId {
         cell += RentalPrint.picture(store.get("blobs", Evidence.picture(photo), as: Evidence.self))
       }

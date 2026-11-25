@@ -112,13 +112,15 @@ private struct CaptureSlot: SwiftUI.View {
     self.old = old
     self.out = out
     self.advance = advance
-    let counted = rental.observations.contains { $0.partId == part.partId && $0.phase == phase }
-    let initial = old?.confirmed.count ?? (counted ? rental.count(for: part.partId, phase: phase) : part.qty)
-    _mode = State(initialValue: old == nil ? nil : .type)
-    _label = State(initialValue: old?.confirmed.labelText ?? "")
-    _note = State(initialValue: old?.confirmed.note ?? "")
+    let skipped = old.map(rental.skips.isNotCounted) == true
+    let saved = skipped ? nil : old
+    let initial = saved?.confirmed.count ?? rental.count(for: part.partId, phase: phase) ?? part.qty
+    _mode = State(initialValue: skipped ? .skip : (old == nil ? nil : .type))
+    _skip = State(initialValue: old.flatMap(rental.skips.revision(for:))?.new ?? "")
+    _label = State(initialValue: saved?.confirmed.labelText ?? "")
+    _note = State(initialValue: saved?.confirmed.note ?? "")
     _count = State(initialValue: initial)
-    _present = State(initialValue: old?.confirmed.present ?? (initial > 0))
+    _present = State(initialValue: saved?.confirmed.present ?? (initial > 0))
     _proposal = State(initialValue: old?.proposed)
     _proposalSide = State(initialValue: old?.side ?? .typed)
   }
@@ -131,7 +133,10 @@ private struct CaptureSlot: SwiftUI.View {
           Spacer(minLength: 0)
           ViewTag(text: S.t("view.\(angle.rawValue)"))
         }
-        if old != nil { StateChip(text: S.t("capture.confirmed")) }
+        if let old {
+          let skipped = rental.skips.revision(for: old)?.new.isEmpty == false
+          StateChip(text: S.t(skipped ? "capture.skipped" : "capture.confirmed"))
+        }
         if phase == .back {
           SectionTitle(S.t("capture.out_picture"))
           if let id = out?.photoLocalId, let data = app.evidence(Evidence.picture(id)) {
@@ -262,14 +267,17 @@ private struct CaptureSlot: SwiftUI.View {
   private func clean(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
   private func save() {
-    let skipped = mode == .skip
-    let prior = rental.count(for: part.partId, phase: phase)
-    let confirmed = skipped
-      ? ConfirmedObservation(labelText: "", note: "\(S.t("capture.skipped")): \(clean(skip))", present: prior > 0, count: prior)
-      : ConfirmedObservation(labelText: clean(label), note: clean(note), present: present, count: present ? count : 0)
+    let reason = mode == .skip ? clean(skip) : nil
+    let confirmed: ConfirmedObservation
+    if let reason {
+      let prior = rental.observations.last { $0.partId == part.partId && $0.phase == phase }?.confirmed.count ?? 0
+      confirmed = ConfirmedObservation(labelText: "", note: "\(S.t("capture.skipped")): \(reason)", present: prior > 0, count: prior)
+    } else {
+      confirmed = ConfirmedObservation(labelText: clean(label), note: clean(note), present: present, count: present ? count : 0)
+    }
     var drafts = marks.filter(\.picked).map { MarkDraft(partId: $0.partId, text: $0.text, kind: $0.kind) }
     if !clean(typedMark).isEmpty { drafts.append(MarkDraft(partId: part.partId, text: clean(typedMark), kind: .other)) }
-    let draft = CaptureDraft(confirmed: confirmed, proposal: proposal, side: proposalSide, photo: photo, marks: drafts, skipped: skipped)
+    let draft = CaptureDraft(confirmed: confirmed, proposal: proposal, side: proposalSide, photo: photo, marks: drafts, skipReason: reason)
     if app.saveCapture(rental.rental.id, phase: phase, part: part.partId, view: angle, draft: draft) != nil { advance() }
     else { message = "err.save" }
   }
