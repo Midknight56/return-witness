@@ -408,7 +408,8 @@ private fun MoreLink(title: String, subtitle: String, onClick: () -> Unit, tag: 
     CardBox(modifier = Modifier.clickable { onClick() }.then(if (tag != null) Modifier.testTag(tag) else Modifier)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            // 12 dp between the name and its arrow, also when a long name at large text fills the row.
+            horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
