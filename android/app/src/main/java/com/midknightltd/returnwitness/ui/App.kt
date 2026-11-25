@@ -3,20 +3,24 @@ package com.midknightltd.returnwitness.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
+import com.midknightltd.hybridkit.base.SignInState
 import com.midknightltd.returnwitness.data.Core
 import com.midknightltd.returnwitness.data.syncChipWords
-import com.midknightltd.hybridkit.base.SignInState
 
 @Composable
 fun ReturnWitnessApp(
@@ -56,69 +60,76 @@ private fun ShellContent(
     androidx.activity.compose.BackHandler(enabled = !sheetOpen && nav.backTarget() != null) { nav.systemBack() }
 
     Box(modifier = Modifier.fillMaxSize().background(Tokens.p.background)) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            // While the What goes up sheet is open, the screen behind it is hidden from the screen reader.
-            .then(if (sheetOpen) Modifier.clearAndSetSemantics { } else Modifier),
-    ) {
-        val isFirstRun = currentScreen is Screen.Tour || currentScreen is Screen.Setup
-
-        if (!isFirstRun) {
-            TopBar(
-                online = online,
-                syncWords = syncChipWords(
-                    privateData.consent?.syncOn == true, account is SignInState.SignedIn, ws.unsynced.size,
-                ),
-                syncIcon = syncChipIcon(
-                    privateData.consent?.syncOn == true, account is SignInState.SignedIn, ws.unsynced.size,
-                ),
-                onOpenLedger = { nav.to(Screen.LedgerScreen) },
-            )
-            val gateNow by core.gate.state.collectAsState()
-            ModelBar(gateNow)
-        }
-
-        Box(
+        Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(bottom = if (currentScreen.tab() != null) Tokens.gap else 0.dp),
+                .fillMaxSize()
+                .safeDrawingPadding()
+                // While the What goes up sheet is open, the screen behind it is hidden from the screen reader.
+                .then(if (sheetOpen) Modifier.clearAndSetSemantics { } else Modifier),
         ) {
-            when (currentScreen) {
-                is Screen.Tour -> TourScreen(core = core, nav = nav)
-                is Screen.Setup -> SetupScreen(core = core, nav = nav)
-                is Screen.Main -> {
-                    when (currentScreen.tab) {
-                        MainTab.Home -> HomeScreen(core, nav)
-                        MainTab.More -> ScreensMore(
-                            core = core,
-                            onOpenGate = { nav.to(Screen.GateScreen) },
-                            onOpenLedger = { nav.to(Screen.LedgerScreen) },
-                            onOpenWhatGoesUp = { ask -> nav.to(Screen.WhatGoesUpScreen(ask)) },
-                            onOpenAbout = { nav.to(Screen.AboutScreen) },
-                            onOpenHome = { nav.replace(Screen.Main(MainTab.Home)) },
-                        )
+            val isFirstRun = currentScreen is Screen.Tour || currentScreen is Screen.Setup
+
+            val header: @Composable () -> Unit = {
+                Column {
+                    TopBar(
+                        online = online,
+                        syncWords = syncChipWords(
+                            privateData.consent?.syncOn == true, account is SignInState.SignedIn, ws.unsynced.size,
+                        ),
+                        syncIcon = syncChipIcon(
+                            privateData.consent?.syncOn == true, account is SignInState.SignedIn, ws.unsynced.size,
+                        ),
+                        onOpenLedger = { nav.to(Screen.LedgerScreen) },
+                    )
+                    val gateNow by core.gate.state.collectAsState()
+                    ModelBar(gateNow)
+                }
+            }
+            val headInPage = !isFirstRun && largeText()
+            if (!isFirstRun && !headInPage) header()
+
+            val barTab = currentScreen.tab()
+            val hideTabsForKeyboard = headInPage && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(bottom = if (barTab != null && !hideTabsForKeyboard) Tokens.gap else 0.dp),
+            ) {
+                CompositionLocalProvider(LocalPageHead provides if (headInPage) header else null) {
+                    when (currentScreen) {
+                        is Screen.Tour -> TourScreen(core = core, nav = nav)
+                        is Screen.Setup -> SetupScreen(core = core, nav = nav)
+                        is Screen.Main -> {
+                            when (currentScreen.tab) {
+                                MainTab.Home -> HomeScreen(core, nav)
+                                MainTab.More -> ScreensMore(
+                                    core = core,
+                                    onOpenGate = { nav.to(Screen.GateScreen) },
+                                    onOpenLedger = { nav.to(Screen.LedgerScreen) },
+                                    onOpenWhatGoesUp = { ask -> nav.to(Screen.WhatGoesUpScreen(ask)) },
+                                    onOpenAbout = { nav.to(Screen.AboutScreen) },
+                                    onOpenHome = { nav.replace(Screen.Main(MainTab.Home)) },
+                                )
+                            }
+                        }
+                        is Screen.GateScreen -> ScreensModel(core = core, onBack = { nav.back() })
+                        is Screen.WhatGoesUpScreen -> ScreensWhatGoesUp(core = core, onBack = { nav.back() }, ask = currentScreen.ask)
+                        is Screen.LedgerScreen -> ScreensLedger(core = core, onBack = { nav.back() })
+                        is Screen.AboutScreen -> ScreensAbout(onBack = { nav.back() })
+                        else -> nav.ShowRentalScreen(currentScreen, core)
                     }
                 }
-                is Screen.GateScreen -> ScreensModel(core = core, onBack = { nav.back() })
-                is Screen.WhatGoesUpScreen -> ScreensWhatGoesUp(core = core, onBack = { nav.back() }, ask = currentScreen.ask)
-                is Screen.LedgerScreen -> ScreensLedger(core = core, onBack = { nav.back() })
-                is Screen.AboutScreen -> ScreensAbout(onBack = { nav.back() })
-                else -> nav.ShowRentalScreen(currentScreen, core)
+            }
+
+            // Hide the tabs on task screens and while typing at a large text size.
+            if (barTab != null && !LocalHead.current.hasBottom && !hideTabsForKeyboard) {
+                BottomBar(
+                    current = barTab,
+                    onSelect = { tab -> nav.replace(Screen.Main(tab)) },
+                )
             }
         }
-
-        val barTab = currentScreen.tab()
-        // A task screen pins its next step at the bottom; the tab bar hides while it shows.
-        if (barTab != null && !LocalHead.current.hasBottom) {
-            BottomBar(
-                current = barTab,
-                onSelect = { tab -> nav.replace(Screen.Main(tab)) },
-            )
-        }
-    }
-    if (core.sheetFlow.collectAsState().value != null) UpSheetHost(core) else ConflictSheetHost(core)
+        if (core.sheetFlow.collectAsState().value != null) UpSheetHost(core) else ConflictSheetHost(core)
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import com.midknightltd.returnwitness.data.*
@@ -44,7 +45,7 @@ internal fun CaptureScreen(core: Core, nav: NavState, id: String, phase: Phase) 
         val prior = if (phase == Phase.OUT) pair?.out else pair?.back
         val previousCount = rows.filter { it.phase == phase && it.part_id == part.part_id && it.confirmed != null }
             .maxByOrNull { it.at }?.confirmed?.count
-        RwCard {
+        RwCard(gap = Tokens.gap) {
             RwHead(part.label, viewWords(view))
             Text("${index + 1} / ${slots.size}", style = Type.small, color = Tokens.p.secondText)
             key(part.part_id, view) {
@@ -54,7 +55,10 @@ internal fun CaptureScreen(core: Core, nav: NavState, id: String, phase: Phase) 
                     else nav.advance(Screen.Pairs(id))
                 }
             }
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            FlowRow(
+                Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+            ) {
                 StepLink(S("pair.previous"), before = "chevron_left", enabled = index > 0) { index-- }
                 StepLink(S("pair.next"), after = "chevron_right", enabled = prior != null) {
                     if (index < slots.lastIndex) index++
@@ -119,8 +123,12 @@ private fun CaptureView(
             }
         }
     }
+    val fontScale = LocalDensity.current.fontScale
     if (phase == Phase.BACK) {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap), maxItemsInEachRow = 2) {
+        FlowRow(
+            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap), maxItemsInEachRow = if (fontScale > 1.3f) 1 else 2,
+        ) {
             RwSlot(Modifier.weight(1f)) {
                 Text(S("capture.out_picture"), style = Type.smallBold, color = Tokens.p.secondText)
                 StoredPicture(core, pair?.out?.photo_local_id, S("capture.out_picture"), S("capture.no_out_picture"))
@@ -138,9 +146,8 @@ private fun CaptureView(
     } else if (photo == null && phase == Phase.OUT) PhotoSlot()
     // Camera and Type are outlined (the filled button is Confirm, pinned); Skip is a link.
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap), itemVerticalAlignment = Alignment.CenterVertically) {
-        val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
-        ActionButton(S("capture.camera"), false, Modifier.weight(1f).widthIn(min = (90 * fs).dp), enabled = !busy, icon = "photo_camera", onClick = camera)
-        ActionButton(S("capture.type"), false, Modifier.weight(1f).widthIn(min = (90 * fs).dp), enabled = !busy, icon = "keyboard") { typed = true; skip = false; message = S("capture.typed_path") }
+        ActionButton(S("capture.camera"), false, Modifier.weight(1f).widthIn(min = (90 * fontScale).dp), enabled = !busy, icon = "photo_camera", onClick = camera)
+        ActionButton(S("capture.type"), false, Modifier.weight(1f).widthIn(min = (90 * fontScale).dp), enabled = !busy, icon = "keyboard") { typed = true; skip = false; message = S("capture.typed_path") }
         StepLink(S("capture.skip"), underline = true, enabled = !busy) { skip = !skip; typed = true; message = null }
     }
     if (busy) RwText(S("common.reading"))

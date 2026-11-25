@@ -21,7 +21,7 @@ internal fun HistoryScreen(core: Core, nav: NavState) {
         SectionTitle(S(if (clean.isEmpty()) "history.closed" else "history.marks"))
         if (matching.isEmpty()) RwText(S(if (clean.isEmpty()) "history.empty" else "history.no_matches"))
         matching.forEach { (rental, kit, parts) ->
-            RwRecordRow(kit.name, Format.day(rental.back_at ?: rental.out_at)) { nav.to(Screen.Packet(rental.id)) }
+            RwRecordRow(kit.name, Format.date(rental.back_at ?: rental.out_at)) { nav.to(Screen.Packet(rental.id)) }
             if (clean.isNotEmpty()) {
                 val ids = parts.map(Part::part_id).toSet()
                 ws.marks(rental.id).filter { it.part_id in ids }.sortedByDescending { it.created_at }.forEach { mark ->

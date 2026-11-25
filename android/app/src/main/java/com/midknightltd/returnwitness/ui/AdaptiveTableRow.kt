@@ -25,6 +25,8 @@ internal fun AdaptiveTableRow(
     valueColor: Color = AppTheme.pal.text,
     numeric: Boolean = false,
     stackedValueLabel: String? = null,
+    // A value that reads badly in two pieces (a date): the row stacks before the value would wrap.
+    keepValueWhole: Boolean = false,
 ) {
     val labelStyle = AppType.bodyBold
     val labelColor = AppTheme.pal.text
@@ -35,7 +37,7 @@ internal fun AdaptiveTableRow(
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val labelWidth = if (numeric) wordWidth(label, labelStyle) else width(label, labelStyle)
-        val valueWidth = if (numeric) width(value, valueStyle) else wordWidth(value, valueStyle)
+        val valueWidth = if (numeric || keepValueWhole) width(value, valueStyle) else wordWidth(value, valueStyle)
         val gap = with(density) { Tokens.gap.roundToPx() }
         if (labelWidth + gap + valueWidth <= constraints.maxWidth) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {

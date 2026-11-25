@@ -148,9 +148,11 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
             if (draft?.reason != null) RwText(S("reason.${draft?.reason}"))
             if (busy) RwText(S("common.reading"))
             RwLabel(S("packet.write_summary"))
-            RwButton(S("packet.on_device"), enabled = !busy, icon = "edit_note") { runFile { draft = core.writePacket(id, deviceOnly = true) } }
-            RwButton(S("packet.in_cloud"), enabled = !busy && core.online && core.cloudOpen()) {
-                runFile { draft = core.writePacket(id) }
+            Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                RwButton(S("packet.on_device"), enabled = !busy, icon = "edit_note") { runFile { draft = core.writePacket(id, deviceOnly = true) } }
+                RwButton(S("packet.in_cloud"), enabled = !busy && core.online && core.cloudOpen()) {
+                    runFile { draft = core.writePacket(id) }
+                }
             }
         }
         if (count.missing.isNotEmpty() || marks.any { it.status == MarkStatus.unsure }) {
@@ -191,7 +193,7 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
     if (copy != null) ThemedDialog(
         onDismissRequest = { ready = null },
         title = { SectionTitle(S("packet.open_copy")) },
-        text = { RwText(S("restore.ready", "date" to copy.madeOn, "n" to copy.count)) },
+        text = { RwText(S("restore.ready", "date" to com.midknightltd.returnwitness.data.Format.date(copy.madeOn), "n" to copy.count)) },
         confirmButton = {
             QuietButton(S("restore.open"), onClick = {
                 ready = null
@@ -202,6 +204,7 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
             })
         },
         dismissButton = { QuietButton(S("restore.keep"), onClick = { ready = null }) },
+        scrollAtLargeText = true,
     )
 }
 

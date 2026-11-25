@@ -42,15 +42,21 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
                 RwHead(kit?.parts?.find { it.part_id == pair.part_id }?.label.orEmpty(), viewWords(pair.view))
                 if (pair.out == null || pair.back == null) RwText(S("pair.no_pair"))
                 PairViews(core, pair)
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                FlowRow(
+                    Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+                ) {
                     StepLink(S("pair.previous"), before = "chevron_left", enabled = index > 0 && !busy) { index--; message = null }
                     StepLink(S("pair.next"), after = "chevron_right", enabled = index < sorted.lastIndex && !busy) { index++; message = null }
                 }
             }
-            if (zoom) ThemedDialog(onDismissRequest = { zoom = false },
+            if (zoom) ThemedDialog(
+                onDismissRequest = { zoom = false },
                 title = { SectionTitle(S("pair.zoom")) },
                 text = { PairViews(core, pair, zoom = true) },
-                confirmButton = { QuietButton(S("common.close"), onClick = { zoom = false }) })
+                confirmButton = { QuietButton(S("common.close"), onClick = { zoom = false }) },
+                scrollAtLargeText = true,
+            )
             if (rental?.state == RentalState.BACK) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap), maxItemsInEachRow = 2) {
                     ActionButton(S("compare.part"), false, Modifier.weight(1f), enabled = !busy && pair.back != null) {

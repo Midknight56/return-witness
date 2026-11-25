@@ -33,6 +33,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.group
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -55,6 +58,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -267,7 +271,14 @@ fun BottomBar(
 
 // ---------- Screens ----------
 
-private val titleStyle @Composable get() = Type.title
+/** At large text sizes the header and download bar scroll with the page. */
+internal val LocalPageHead = compositionLocalOf<(@Composable () -> Unit)?> { null }
+
+@Composable
+internal fun largeText(): Boolean = LocalDensity.current.fontScale > 1.3f
+
+@Composable
+internal fun quarterScreenHeight() = (LocalConfiguration.current.screenHeightDp / 4f).dp
 
 @Composable
 fun ScreenFrame(
@@ -327,31 +338,48 @@ fun ScreenFrame(
     DisposableEffect(me) {
         onDispose { if (head.owner === me) { head.owner = null; head.back = null; head.close = false; head.hasBottom = false } }
     }
-    Column(
+    val adaptBar = bottom != null && largeText()
+    val quarter = quarterScreenHeight()
+    val density = LocalDensity.current
+    var barHeight by remember { mutableStateOf(0.dp) }
+    val measureBar = if (adaptBar) {
+        Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } }
+    } else {
+        Modifier
+    }
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Tokens.p.background)
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Tokens.edge)
-                .padding(top = 4.dp, bottom = Tokens.edge),
-            verticalArrangement = Arrangement.spacedBy(Tokens.gap)
-        ) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                itemVerticalAlignment = Alignment.CenterVertically,
+        // Keep at least a quarter of the screen for the page when the bottom bar is pinned.
+        val barInPage = adaptBar && maxHeight - barHeight < quarter
+        Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             ) {
-                FitTitle(title)
-                if (actionText != null && onAction != null) QuietButton(text = actionText, onClick = onAction)
+                LocalPageHead.current?.invoke()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Tokens.edge)
+                        .padding(top = 4.dp, bottom = Tokens.edge),
+                    verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+                ) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        WholeWordsText(shown(title), Type.title, Tokens.p.text, Modifier.asWritten(title, asHeading = true))
+                        if (actionText != null && onAction != null) QuietButton(text = actionText, onClick = onAction)
+                    }
+                    content()
+                }
+                if (bottom != null && barInPage) BottomAction(modifier = measureBar, content = bottom)
             }
-            content()
+            if (bottom != null && !barInPage) BottomAction(modifier = measureBar, content = bottom)
         }
-        if (bottom != null) BottomAction(content = bottom)
     }
 }
 
@@ -360,15 +388,13 @@ fun ScreenFrame(
  * 320 dp with the largest text), the title gets smaller until that word fits. Two words may still wrap between them.
  */
 @Composable
-private fun FitTitle(title: String) {
-    val style = titleStyle
-    val drawn = shown(title)
+internal fun WholeWordsText(drawn: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints {
         val room = constraints.maxWidth
         // Measure every word as drawn (capitals included) and shrink again until the widest fits: a phone's font scale
         // is not linear, so one step is not always enough.
-        val start = remember(drawn, room, style) {
+        val start = remember(drawn, room, style, measurer) {
             val words = drawn.split(' ').filter { it.isNotEmpty() }
             var fit = style
             for (i in 0 until 6) {
@@ -380,9 +406,9 @@ private fun FitTitle(title: String) {
             fit
         }
         // A font that lays out a little wider than it measures: step down until no line ends inside a word.
-        var step by remember(drawn, room, style) { mutableFloatStateOf(1f) }
+        var step by remember(drawn, room, style, measurer) { mutableFloatStateOf(1f) }
         val fitted = if (step < 1f) start.copy(fontSize = start.fontSize * step, lineHeight = start.lineHeight * step) else start
-        Text(text = drawn, style = fitted, color = Tokens.p.text, modifier = Modifier.asWritten(title, asHeading = true), onTextLayout = { layout ->
+        Text(text = drawn, style = fitted, color = color, modifier = modifier, onTextLayout = { layout ->
             val text = layout.layoutInput.text.text
             val broken = (0 until layout.lineCount - 1).any { line ->
                 val end = layout.getLineEnd(line, visibleEnd = false)
