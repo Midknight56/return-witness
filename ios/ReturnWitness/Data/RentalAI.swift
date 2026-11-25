@@ -86,8 +86,10 @@ struct RentalAI {
     return cloud ? text + "\n\n" + schemaText[feature]! : text
   }
 
+  /// Device instructions with no schema text: a small on device model given the raw schema can echo it back (Pixel
+  /// probe, 25 Nov). The device reads are guided, so the answer shape already reaches the model.
   func instructions(_ feature: RentalFeature) -> String {
-    "Return only JSON matching this schema: \(schemaText[feature]!)"  // words-ok: model instruction or log reason, never on screen
+    "Fill only the answer fields. Copy words from the text exactly. Do not work anything out."  // words-ok: model instruction or log reason, never on screen
   }
 }
 
