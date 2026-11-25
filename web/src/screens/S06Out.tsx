@@ -93,6 +93,8 @@ export function Capture(props: RentalView & { phase: Phase }) {
         <button type="button" class="rw-link" disabled={index >= slots.length - 1} onClick={() => setIndex(index + 1)}>{t('pair.next')}<Icon name="chevron_right" /></button>
       </div>}
     </CaptureSlot>}
+    {/* Every part of this check is recorded: say so where the part card was. */}
+    {inPhase && !slot && <p class="flush" role="status"><span class="rw-present" data-all-confirmed><Icon name="check" />{t('capture.confirmed')}</span></p>}
     {inPhase && !slot && <div class="rw-steps">
       <button type="button" class="rw-link" disabled={index === 0} onClick={() => setIndex(Math.min(index - 1, slots.length - 1))}><Icon name="chevron_left" />{t('pair.previous')}</button>
     </div>}
