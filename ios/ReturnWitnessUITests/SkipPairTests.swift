@@ -37,8 +37,13 @@ final class SkipPairTests: XCTestCase {
       pairs.tap()
     }
     XCTAssertTrue(title.waitForExistence(timeout: 5))
-    XCTAssertTrue(skipped.waitForExistence(timeout: 5))
-    for _ in 0..<5 where !skipped.isHittable { app.swipeUp() }
+    _ = skipped.waitForExistence(timeout: 5)
+    for _ in 0..<5 where skipped.exists && !skipped.isHittable { app.swipeUp() }
+    // With PICS set (the picture runs), the pair board is saved before the checks, so before and after compare.
+    if let dir = ProcessInfo.processInfo.environment["PICS"], !dir.isEmpty {
+      try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appending(path: "pair-board.png"))
+    }
+    XCTAssertTrue(skipped.exists)
     XCTAssertTrue(skipped.isHittable)
     XCTAssertFalse(app.staticTexts["Missing 0"].exists)
 
