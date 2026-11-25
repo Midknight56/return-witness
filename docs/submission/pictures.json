@@ -4,7 +4,7 @@
   "walk": [
     "tests/e2e/judge-walk.spec.ts"
   ],
-  "note": "Screens are the phone judge walk with the network cut after setup. Make them with JUDGE_WALK_OFFLINE=1 npx playwright test tests/e2e/judge-walk.spec.ts --project=phone (in web), then cut the top 430 pixels off step-4.png into step-4-read.png (so the reading shows) and run the kit tool with SHOTS=docs/judge-walk/offline.",
+  "note": "Screens come from the phone walk with the network cut after setup. Gallery picture 1 uses the check out screen with its top 430 pixels cut off, so the reading shows. Then the kit pictures tool draws every picture from those screens.",
   "phoneHeight": 851,
   "thumbnail": {
     "answer": "Battery charger. 1 missing.",
