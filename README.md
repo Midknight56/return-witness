@@ -1,7 +1,7 @@
 # Return Witness
 
-Return Witness is a starting point for apps that work on the web and on phones.
-Each app starts with a workspace.
+Return Witness helps a gear rental desk record what goes out and what comes back.
+It has a web app and native Android and iPhone apps. The web app is at https://return-witness.web.app.
 
 ## Build it
 
@@ -46,18 +46,18 @@ The access tests use the Firestore emulator and need Java 21 or newer.
 
 ### iPhone
 
-You need a Mac with Xcode (built and tested with Xcode 27.2) and XcodeGen (`brew install xcodegen`). The Xcode
-project is not in the repo. XcodeGen makes it from `ios/project.yml`. The app needs iOS 26.0 or newer.
+You need a Mac with Xcode and XcodeGen (`brew install xcodegen`). XcodeGen makes the Xcode project from
+`ios/project.yml`. The app needs iOS 26.0 or newer.
 
-Firebase config: the real `GoogleService-Info.plist` is never in the repo. Copy the example, then fill it from your
-own Firebase project (Project settings, Your apps, an iOS app with the bundle id `com.midknightltd.returnwitness`):
+Keep `GoogleService-Info.plist` local. Copy the example, then fill it from your own Firebase project
+(Project settings, Your apps, an iOS app with the bundle id `com.midknightltd.returnwitness`).
 
 ```sh
 cp ios/Config/GoogleService-Info.example.plist ios/Config/GoogleService-Info.plist
 ```
 
-A build step copies that file into the built app. Without it the app still builds and opens, but Firebase does not
-start, so no model answers and the app shows that no model is ready.
+A build step copies that file into the app. It can also use the kit config directory set by `HYBRID_KIT_CONFIGS`.
+If the build finds neither copy, Firebase stays off and the app shows that no model is ready.
 
 Make the project, then run the tests on a simulator:
 
@@ -81,12 +81,12 @@ workspace field name can appear only once across the shell and app files.
 ## Personal scan
 
 An app can scan text on the device before sending it to a model or syncing it.
-The web scan checks app values, then app code rules. The Android shell also
-checks its email and phone rules before the app code rules.
+The web scan checks saved values, phone numbers and app code rules, in that order.
+Android checks saved values, email addresses, phone numbers and app code rules.
 
-Add rules to the app's `shared/tables/personal_codes.json`. The shell ships an empty list.
-This example finds a code of 5 to 8 characters with two leading letters and a digit
-in the third position. It skips flight numbers with the form `AC123`.
+Add rules to the app's `shared/tables/personal_codes.json`. Return Witness ships an empty list.
+This rule finds two letters followed by three to six digits. It skips codes that
+start with `AC` and have exactly three digits, such as `AC123`.
 
 ```json
 [
@@ -120,13 +120,18 @@ checks these values before the send preview and when recording a queued send.
 For a custom send path, call `core.whatGoesUp.deny.assertClean(payload)` before
 sending. When adding a rule in Kotlin, pass its exceptions as `DenyRule.allow`.
 
-Both platforms ignore case, spaces and punctuation when checking values.
-Values under five letters or digits match as whole words. A value with four
+Both platforms ignore case when checking saved values. For values with at least
+five letters or digits, they also match after removing spaces and punctuation.
+Shorter values use a whole word check. A value with four
 or more digits can also match a whole digit run. A value with seven or more
 digits can match inside a longer run. A space, dot, hyphen or slash can join
 two digits in a run.
 
-Run `node tools/gates/personal_codes_gate.mjs` from the app root to check the table.
+From the app root, run the check from your kit checkout.
+
+```powershell
+node "$env:HYBRID_KIT/tools/gates/personal_codes_gate.mjs"
+```
 
 ### Chart colours
 
