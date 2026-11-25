@@ -121,7 +121,7 @@ extension AppModel {
                        deviceAnswerTokens: 256, deviceAfterCloud: false)
   }
 
-  nonisolated private static func answerJSON(_ text: String) -> LogicJSON? {
+  nonisolated static func answerJSON(_ text: String, arrayKey: String? = nil) -> LogicJSON? {
     try? LogicJSON(json: text)
   }
 
