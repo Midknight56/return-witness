@@ -12,6 +12,11 @@ class PacketSlotsTest {
 
     private val fixture = TestShared.fixture("ai/f5_facts.json")
 
+    @Test fun thePromptAsksForBothSlots() {
+        // A draft without {{SHOP}} and {{DATE}} is thrown away for the basic summary.
+        assertContains(Shared.text("prompts/f5_packet.txt"), "Keep {{SHOP}} and {{DATE}} as slots in the body.")
+    }
+
     @Test fun allSharedCases() {
         for (row in TestShared.cases(fixture, "cases")) {
             val name = row.getValue("name").jsonPrimitive.content

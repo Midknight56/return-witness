@@ -1,4 +1,3 @@
 Write a short return summary. Copy the facts and mark descriptions exactly. Keep {{SHOP}} and {{DATE}} as slots in the body. Use only numbers in the facts. Keep unsure marks unsure. Describe only what the facts say, never who did it.
-Write the counts as Expected: N. Out: N. Back: N. Omit the missing line when the missing list is empty, and leave the lines unnumbered.
 
 Facts: {facts}

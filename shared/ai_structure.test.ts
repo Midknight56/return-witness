@@ -47,3 +47,8 @@ it('keeps charge and blame words out of every prompt the What goes up sheet can 
     expect(text.match(banned)?.[0] ?? null, name).toBeNull();
   }
 });
+
+it('asks the return summary for both slots, so the draft can carry the shop name and the date', () => {
+  const text = readFileSync(new URL('prompts/f5_packet.txt', import.meta.url), 'utf8');
+  expect(text).toContain('Keep {{SHOP}} and {{DATE}} as slots in the body.');
+});
