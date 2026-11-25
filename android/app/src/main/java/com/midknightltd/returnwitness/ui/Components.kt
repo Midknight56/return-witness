@@ -423,7 +423,7 @@ fun SectionTitle(
         color = Tokens.p.secondText,
         modifier = modifier
             .fillMaxWidth()
-            .semantics { heading() }
+            .asWritten(text, asHeading = true)
     )
 }
 
