@@ -87,6 +87,9 @@ private suspend fun Core.askBeforeCloud(id: String, prompt: KitPrompt, alwaysAsk
     }
 }
 
+/** The mark the packet's example names: no real record is expected to hold it. */
+private const val EXAMPLE_MARK = "a torn strap"
+
 // A phone model given the raw schema text echoes the schema back instead of answering (Pixel, 25 Nov 2026). The phone
 // gets one example answer instead; the schema check in decodeAnswer still refuses anything that breaks the schema.
 private val deviceExamples = mapOf(
@@ -102,11 +105,26 @@ Example BEFORE: clean, no marks. Example AFTER: a new dent on the lid.
 Example answer: {"same":false,"changes":[{"quote":"a new dent on the lid","kind":"dent"}]}
 Now answer for the notes above.""",
     F5 to """Answer with one JSON object and nothing else: {"body": the summary}.
-Example answer: {"body":"Returned to {{SHOP}} on {{DATE}}. 2 parts checked. 1 new mark: a dent on the lid."}
-Now answer for the facts above.""",
+Example facts: {"counts":{"expected":83,"out":83,"back":83},"missing":[],"marks":[{"text":"$EXAMPLE_MARK","status":"unsure"}]}
+Example answer: {"body":"Returned to {{SHOP}} on {{DATE}}. Expected: 83. Out: 83. Back: 83. Unsure mark: $EXAMPLE_MARK."}""",
 )
 
-internal fun devicePrompt(id: String, prompt: KitPrompt): KitPrompt = prompt.plus(deviceExamples.getValue(id))
+/**
+ * The phone's prompt: the example after the words, except for the packet. There the example (facts and their answer)
+ * stands before the real facts: after an example that read "2 parts checked. 1 new mark" the phone counted the marks
+ * itself, a number the records do not hold, and the summary was refused (Pixel, 25 Nov 2026). Its numbers are ones no
+ * real kit is expected to hold, so a copied number fails the number check.
+ */
+internal fun devicePrompt(id: String, prompt: KitPrompt): KitPrompt {
+    val example = deviceExamples.getValue(id)
+    val facts = prompt.text.lastIndexOf("Facts: ")
+    if (id != F5 || facts < 0) return prompt.plus(example)
+    return KitPrompt(prompt.text.substring(0, facts) + example + "\n\n" + prompt.text.substring(facts), prompt.image, prompt.imageBytes, prompt.pdf)
+}
+
+/** A phone draft that names the example's mark when no record does: the example's words, not the return's. */
+private fun borrowsExample(answer: FeatureAnswer, facts: JsonObject): Boolean =
+    answer.side == Side.DEVICE && EXAMPLE_MARK in answer.data.toString() && EXAMPLE_MARK !in facts.toString()
 
 private suspend fun Core.deviceAnswer(id: String, prompt: KitPrompt): FeatureAnswer? =
     decodeAnswer(id, router.text(id, devicePrompt(id, prompt), Side.DEVICE))
@@ -322,7 +340,8 @@ internal suspend fun Core.writePacket(id: String, deviceOnly: Boolean = false): 
     val cloud = if (deviceOnly) null else approvedAnswer(F5, prompt)
     val model = cloud ?: deviceAnswer(F5, prompt)
     if (packetInputs(id) != inputs) return null
-    val summary = checkF5(model?.data?.let(::plainDraft), inputs.facts, inputs.slots)
+    val draft = model?.takeUnless { borrowsExample(it, inputs.facts) }?.data
+    val summary = checkF5(draft?.let(::plainDraft), inputs.facts, inputs.slots)
     return if (summary.source == "model") summary.copy(side = model?.source()) else summary
 }
 
