@@ -509,7 +509,7 @@ fun HintField(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = Tokens.touch)
-                        .padding(horizontal = Tokens.inner),
+                        .padding(horizontal = Tokens.inner, vertical = 12.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     if (text.isEmpty()) {

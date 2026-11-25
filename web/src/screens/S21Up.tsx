@@ -39,7 +39,7 @@ function Questions({ onDone }: { onDone: () => void }) {
 export function WhatGoesUp({ req }: { req: AskRequest }) {
   const s = useApp();
   const d = req.desc;
-  const isText = d.kind === 'text';
+  const canRemember = d.kind === 'text' && d.canRemember !== false;
   const [ticked, setTicked] = useState(false);
   const [dontAsk, setDontAsk] = useState(false);
   const why = closedReason();
@@ -48,7 +48,7 @@ export function WhatGoesUp({ req }: { req: AskRequest }) {
   const kind = d.kind === 'photo' ? 'photo' : d.kind === 'pdf' ? 'pdf' : 'text';
   const answer = async (r: 'send' | 'not_now') => {
     if (d.feature === 'model_test') app.telemetry.log(r === 'send' ? 'preview_send' : 'preview_not_now', { feature: d.feature, kind });
-    if (r === 'send' && dontAsk && isText) {
+    if (r === 'send' && dontAsk && canRemember) {
       await saveConsent({ text_features: [...new Set([...s.consent.text_features, d.feature])] });
       await app.hybrid.preview.setDontAsk(d.feature, true);
     }
@@ -74,7 +74,7 @@ export function WhatGoesUp({ req }: { req: AskRequest }) {
           <pre class="quote payload" data-payload>{d.text}</pre>
           <p class="small">{t('up.free_line')}</p>
           {kind === 'photo' && <label class="check"><input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.currentTarget.checked)} /> {t('up.image_tick')}</label>}
-          {isText && <label class="check"><input type="checkbox" checked={dontAsk} onChange={(e) => setDontAsk(e.currentTarget.checked)} /> {t('up.dont_ask')}</label>}
+          {canRemember && <label class="check"><input type="checkbox" checked={dontAsk} onChange={(e) => setDontAsk(e.currentTarget.checked)} /> {t('up.dont_ask')}</label>}
           <div class="row-btns">
             <Button kind="main" disabled={kind === 'photo' && !ticked} onClick={() => answer('send')}>{t('up.send')}</Button>
             <Button onClick={() => answer('not_now')}>{t('up.not_now')}</Button>
