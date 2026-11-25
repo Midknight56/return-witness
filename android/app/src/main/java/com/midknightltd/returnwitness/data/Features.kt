@@ -152,9 +152,11 @@ private fun JsonObject.compared(observations: List<Observation>): List<ComparedM
 
 internal suspend fun Core.comparePart(id: String, pair: ObservationPair): Boolean {
     val back = pair.back ?: return false
+    // A skipped view's note is why it was skipped, not a note about the part.
+    val counted = countedRows(listOfNotNull(pair.out, back), workspace.value.revisions(id))
     val note = back.confirmed?.note.orEmpty()
-    if (note.isBlank()) return false
-    val prompt = domainPrompt(F3, mapOf("out" to pair.out?.confirmed?.note.orEmpty(), "back" to note))
+    if (back !in counted || note.isBlank()) return false
+    val prompt = domainPrompt(F3, mapOf("out" to pair.out?.takeIf { it in counted }?.confirmed?.note.orEmpty(), "back" to note))
     val answer = deviceAnswer(F3, prompt)
     val checked = checkF3(answer?.data, note)
     telemetry.log("compare", mapOf("kind" to "part", "side" to if (checked != null) "device" else "typed"))
@@ -179,7 +181,7 @@ private fun Core.kitComparison(id: String): KitComparison? {
     val workspaceId = snapshot.record?.id ?: return null
     val rental = snapshot.rentals().find { it.id == id && it.state != RentalState.CLOSED } ?: return null
     val kit = kitForRental(snapshot.allKits(), rental) ?: return null
-    val observations = pairObservations(id, snapshot.observations(id))
+    val observations = pairObservations(id, countedRows(snapshot.observations(id), snapshot.revisions(id)))
     val parts = kit.parts.map { part ->
         val pairs = observations.filter { it.part_id == part.part_id }
         PartNotes(part.part_id, pairs.mapNotNull { it.out?.confirmed?.note?.takeIf(String::isNotBlank) },
@@ -257,8 +259,14 @@ private fun Core.packetInputs(id: String): DraftInputs? {
     val snapshot = workspace.value
     val rental = snapshot.rentals().find { it.id == id } ?: return null
     val kit = kitForRental(snapshot.allKits(), rental) ?: return null
-    val count = countReturn(kit, rental, snapshot.observations(id))
+    val count = countReturn(kit, rental, snapshot.observations(id), snapshot.revisions(id))
     val facts = buildJsonObject {
+        put("skipped", buildJsonArray {
+            notCountedParts(kit, rental, snapshot.observations(id), snapshot.revisions(id)).forEach { part -> add(buildJsonObject {
+                put("label", part.label)
+                put("phase", part.phase.name.lowercase())
+            }) }
+        })
         put("counts", StoreJson.encodeToJsonElement(count.counts))
         put("missing", StoreJson.encodeToJsonElement(count.missing))
         put("marks", buildJsonArray {

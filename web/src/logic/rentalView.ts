@@ -1,5 +1,5 @@
-import type { Kit, Mark, Observation, Rental } from '@shared/logic/records';
-import { countReturn } from '@shared/logic/counts';
+import type { Kit, Mark, Observation, Rental, Revision } from '@shared/logic/records';
+import { countReturn, countedRows, notCountedParts } from '@shared/logic/counts';
 import { pairObservations } from '@shared/logic/pair';
 
 export interface RentalView {
@@ -7,15 +7,17 @@ export interface RentalView {
   kit: Kit;
   observations: Observation[];
   marks: Mark[];
+  revisions: Revision[];
 }
 
-export function packetFacts({ kit, rental, observations, marks }: RentalView) {
-  const { counts, missing } = countReturn(kit, rental, observations);
-  return { counts, missing, marks: marks.map(({ status, text }) => ({ status, text })) };
+export function packetFacts({ kit, rental, observations, marks, revisions }: RentalView) {
+  const { counts, missing } = countReturn(kit, rental, observations, revisions);
+  const skipped = notCountedParts(kit, rental, observations, revisions);
+  return { counts, missing, marks: marks.map(({ status, text }) => ({ status, text })), skipped };
 }
 
-export function kitNotes({ kit, rental, observations }: RentalView) {
-  const pairs = pairObservations(rental.id, observations);
+export function kitNotes({ kit, rental, observations, revisions }: RentalView) {
+  const pairs = pairObservations(rental.id, countedRows(observations, revisions));
   return kit.parts.map(({ part_id }) => {
     const views = pairs.filter((pair) => pair.part_id === part_id);
     return {

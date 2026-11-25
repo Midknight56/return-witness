@@ -34,7 +34,8 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
     val rental = ws.rentals().find { it.id == id }
     val kit = rental?.let { kitForRental(ws.allKits(), it) }
     val report = core.builtinPacket(id)
-    val count = if (rental != null && kit != null) countReturn(kit, rental, ws.observations(id)) else null
+    val count = if (rental != null && kit != null) countReturn(kit, rental, ws.observations(id), ws.revisions(id)) else null
+    val skipped = if (rental != null && kit != null) notCountedParts(kit, rental, ws.observations(id), ws.revisions(id)) else emptyList()
     val marks = ws.marks(id)
     val pairs = pairObservations(id, ws.observations(id))
     ObserveKitComparison(core, id)
@@ -51,7 +52,8 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
         requireNotNull(report)
         requireNotNull(rental)
         requireNotNull(kit)
-        writePdf(out, core, kit, rental, report.body, draft?.takeIf { it.source == "model" }?.body, pairs, ink)
+        writePdf(out, core, kit, rental, report.body, draft?.takeIf { it.source == "model" }?.body, pairs,
+            notCountedIds(ws.observations(id), ws.revisions(id)), ink)
     }
 
     fun runFile(work: suspend () -> Unit) {
@@ -155,7 +157,7 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
                 }
             }
         }
-        if (count.missing.isNotEmpty() || marks.any { it.status == MarkStatus.unsure }) {
+        if (count.missing.isNotEmpty() || skipped.isNotEmpty() || marks.any { it.status == MarkStatus.unsure }) {
             RwLabel(S("packet.unresolved"))
             count.missing.forEach {
                 RwSlot(empty = true) {
@@ -163,6 +165,7 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
                     MissingChip(S("missing.line", "n" to it.missing))
                 }
             }
+            skipped.forEach { RwCard { RwText(skippedLine(it.label, it.phase.name.lowercase())) } }
             marks.filter { it.status == MarkStatus.unsure }.forEach {
                 RwCard {
                     RwLabel(markStatusWords(it.status))
@@ -224,6 +227,7 @@ private fun writePdf(
     facts: String,
     draft: String?,
     pairs: List<ObservationPair>,
+    skipped: Set<String>,
     ink: Int,
 ) {
     val document = PdfDocument()
@@ -239,7 +243,7 @@ private fun writePdf(
             val part = kit.parts.find { it.part_id == pair.part_id } ?: continue
             paper.line(part.label)
             paper.line(viewWords(pair.view))
-            paper.pair(core, pair.out, pair.back)
+            paper.pair(core, pair.out, pair.back, skipped)
         }
         paper.line(S("sign.title"))
         listOf(
@@ -323,7 +327,7 @@ private class PacketPdf(private val document: PdfDocument, ink: Int) {
         y += room + 9
     }
 
-    fun pair(core: Core, out: Observation?, back: Observation?) {
+    fun pair(core: Core, out: Observation?, back: Observation?, skipped: Set<String>) {
         val left = core.readEvidence(out?.photo_local_id)
         val right = core.readEvidence(back?.photo_local_id)
         val room = if (left != null || right != null) 152 else 0
@@ -336,7 +340,7 @@ private class PacketPdf(private val document: PdfDocument, ink: Int) {
         val notes = listOf(out, back).map { row ->
             val fields = row?.confirmed
             val text = listOfNotNull(fields?.label_text, fields?.note,
-                fields?.let { S(if (it.present) "capture.present" else "capture.absent") })
+                fields?.let { S(if (row.id in skipped) "capture.skipped" else if (it.present) "capture.present" else "capture.absent") })
                 .filter { it.isNotBlank() }.joinToString("\n")
             layout(text, 2)
         }

@@ -38,10 +38,11 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 RwTool(S("pair.zoom"), "zoom_in", enabled = pair.out?.photo_local_id != null || pair.back?.photo_local_id != null) { zoom = true }
             }
+            val skipped = notCountedIds(ws.observations(id), ws.revisions(id))
             RwCard {
                 RwHead(kit?.parts?.find { it.part_id == pair.part_id }?.label.orEmpty(), viewWords(pair.view))
                 if (pair.out == null || pair.back == null) RwText(S("pair.no_pair"))
-                PairViews(core, pair)
+                PairViews(core, pair, skipped)
                 FlowRow(
                     Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalArrangement = Arrangement.spacedBy(Tokens.gap),
@@ -53,13 +54,13 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
             if (zoom) ThemedDialog(
                 onDismissRequest = { zoom = false },
                 title = { SectionTitle(S("pair.zoom")) },
-                text = { PairViews(core, pair, zoom = true) },
+                text = { PairViews(core, pair, skipped, zoom = true) },
                 confirmButton = { QuietButton(S("common.close"), onClick = { zoom = false }) },
                 scrollAtLargeText = true,
             )
             if (rental?.state == RentalState.BACK) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap), maxItemsInEachRow = 2) {
-                    ActionButton(S("compare.part"), false, Modifier.weight(1f), enabled = !busy && pair.back != null) {
+                    ActionButton(S("compare.part"), false, Modifier.weight(1f), enabled = !busy && pair.back?.let { it.id !in notCountedIds(listOf(it), ws.revisions(id)) } == true) {
                         busy = true
                         scope.launch {
                             try {
@@ -116,14 +117,14 @@ internal fun ObserveKitComparison(core: Core, id: String): CloudJob? {
 /** Out and Back side by side as two slots; they stack when there is no room (320 dp with the largest text). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun PairViews(core: Core, pair: ObservationPair, zoom: Boolean = false) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+internal fun PairViews(core: Core, pair: ObservationPair, skipped: Set<String>, zoom: Boolean = false) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     // A chip is one line ("Present 1" never breaks inside it): when the widest chip has no room in half the row, the
     // two slots stack, each the full width.
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val style = Type.smallBold
     val density = androidx.compose.ui.platform.LocalDensity.current
     val chipWidth = listOfNotNull(pair.out, pair.back).maxOfOrNull { record ->
-        val words = chipWords(record) ?: return@maxOfOrNull 0.dp
+        val words = chipWords(record, record.id in skipped) ?: return@maxOfOrNull 0.dp
         with(density) { measurer.measure(words, style, softWrap = false).size.width.toDp() + 16.sp.toDp() } + ChipExtra
     } ?: 0.dp
     val half = (maxWidth - Tokens.gap) / 2 - Tokens.gap * 2 - Tokens.hairline * 2
@@ -131,26 +132,26 @@ internal fun PairViews(core: Core, pair: ObservationPair, zoom: Boolean = false)
         Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
         verticalArrangement = Arrangement.spacedBy(Tokens.gap), maxItemsInEachRow = if (chipWidth <= half) 2 else 1,
     ) {
-        RwSlot(Modifier.weight(1f).fillMaxRowHeight()) { ObservationView(core, pair.out, S("pair.out"), S("pair.no_out"), zoom) }
-        RwSlot(Modifier.weight(1f).fillMaxRowHeight()) { ObservationView(core, pair.back, S("pair.back"), S("pair.no_back"), zoom) }
+        RwSlot(Modifier.weight(1f).fillMaxRowHeight()) { ObservationView(core, pair.out, pair.out?.id in skipped, S("pair.out"), S("pair.no_out"), zoom) }
+        RwSlot(Modifier.weight(1f).fillMaxRowHeight()) { ObservationView(core, pair.back, pair.back?.id in skipped, S("pair.back"), S("pair.no_back"), zoom) }
     }
 }
 
 @Composable
-private fun ObservationView(core: Core, record: Observation?, title: String, empty: String, zoom: Boolean) {
+private fun ObservationView(core: Core, record: Observation?, skipped: Boolean, title: String, empty: String, zoom: Boolean) {
     Text(title.uppercase(), style = Type.heading, color = Tokens.p.secondText, modifier = Modifier.asWritten(title))
     if (record?.confirmed == null) RwText(empty)
     else {
         StoredPicture(core, record.photo_local_id, title, zoom = zoom)
         if (record.confirmed.label_text.isNotEmpty()) RwText(record.confirmed.label_text)
         if (record.confirmed.note.isNotEmpty()) NoteChip(record.confirmed.note)
-        val words = chipWords(record).orEmpty()
-        if (record.confirmed.present) PresentChip(words) else MissingChip(words)
+        val words = chipWords(record, skipped).orEmpty()
+        if (skipped) RwTag(words) else if (record.confirmed.present) PresentChip(words) else MissingChip(words)
     }
 }
 
-/** The words of an observation's chip: Present 1 or Missing 0. */
+/** The words of an observation's chip: Present 1, Missing 0, or Skipped for a view that was not counted. */
 @Composable
-private fun chipWords(record: Observation): String? = record.confirmed?.let {
-    "${S(if (it.present) "capture.present" else "capture.absent")} ${it.count}"
+private fun chipWords(record: Observation, skipped: Boolean): String? = record.confirmed?.let {
+    if (skipped) S("capture.skipped") else "${S(if (it.present) "capture.present" else "capture.absent")} ${it.count}"
 }

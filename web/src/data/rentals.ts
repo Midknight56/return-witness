@@ -94,7 +94,19 @@ export function rentalWrites(store: OwnerStore, write: DomainWrite, now: () => s
     }
   }
 
-  async function saveCapture(tx: Tx, path: string, rental: Rental, fields: CaptureFields, drafts: readonly MarkDraft[]) {
+  // The same "skipped" revision on every platform: the reason, or empty once the view is captured.
+  async function saveSkip(tx: Tx, path: string, observation: Observation, reason: string) {
+    const history = (await rows(tx, path, 'revisions')).filter((row) => row.target === observation.id && row.field === 'skipped');
+    const old = history.reduce<Revision | undefined>((last, row) => !last || row.at >= last.at ? row : last, undefined)?.new ?? '';
+    if (old === reason) return;
+    const revision: Revision = {
+      id: id(), rental_id: observation.rental_id, target: observation.id, field: 'skipped',
+      old, new: reason, by: 'staff', at: observation.at,
+    };
+    await recordChange(store, tx, `${path}/revisions/${revision.id}`, { ...revision });
+  }
+
+  async function saveCapture(tx: Tx, path: string, rental: Rental, fields: CaptureFields, drafts: readonly MarkDraft[], skip = '') {
     if (rental.state !== fields.phase) throw new Error('Capture phase has ended');
     validateConfirmedCount(fields.confirmed);
     const observations = await rows(tx, path, 'observations');
@@ -125,6 +137,7 @@ export function rentalWrites(store: OwnerStore, write: DomainWrite, now: () => s
         await recordChange(store, tx, key, { ...observation });
       }
     }
+    await saveSkip(tx, path, observation, skip);
     await addMarks(tx, path, observation, drafts);
     return observation;
   }
@@ -167,7 +180,7 @@ export function rentalWrites(store: OwnerStore, write: DomainWrite, now: () => s
         return next;
       });
     },
-    capture(rentalId: string, fields: CaptureFields, drafts: readonly MarkDraft[] = [], photo?: Blob) {
+    capture(rentalId: string, fields: CaptureFields, drafts: readonly MarkDraft[] = [], photo?: Blob, skip = '') {
       return write(async (tx, root) => {
         const path = rentalPath(root, rentalId);
         if (photo) {
@@ -176,7 +189,7 @@ export function rentalWrites(store: OwnerStore, write: DomainWrite, now: () => s
           tx.put('blobs', pictureKey(photoId), photo);
           fields = { ...fields, photo_local_id: photoId };
         }
-        return saveCapture(tx, path, await readRental(tx, path), fields, drafts);
+        return saveCapture(tx, path, await readRental(tx, path), fields, drafts, skip);
       }, photo ? ['blobs'] : []);
     },
     foundLate(rentalId: string, partId: string, note: string) {
@@ -187,7 +200,7 @@ export function rentalWrites(store: OwnerStore, write: DomainWrite, now: () => s
         const part = kit?.parts.find((part) => part.part_id === partId);
         if (!kit || !part || !note.trim()) return;
         const observations = await rows(tx, path, 'observations');
-        const { counts, missing } = countReturn({ ...kit, parts: [part] }, rental, observations);
+        const { counts, missing } = countReturn({ ...kit, parts: [part] }, rental, observations, await rows(tx, path, 'revisions'));
         if (missing.length === 0) return;
         const view = part.views[0]!;
         const previous = pairObservations(rental.id, observations).find((pair) => pair.part_id === partId && pair.view === view)?.back;

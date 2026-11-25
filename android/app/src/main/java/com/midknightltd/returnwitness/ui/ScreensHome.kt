@@ -93,12 +93,14 @@ internal fun RentalDeskScreen(core: Core, nav: NavState, id: String) {
         AdaptiveTableRow(S("rental.out_at"), Format.date(rental.out_at), keepValueWhole = true)
         AdaptiveTableRow(S("rental.due_at"), Format.date(rental.due_at), keepValueWhole = true)
         rental.back_at?.let { AdaptiveTableRow(S("rental.back_at"), Format.date(it), keepValueWhole = true) }
+        // The one filled button is the next step: check out until both have signed, then the return.
+        val checkedOut = rental.signed.out_staff != null && rental.signed.out_renter != null
         if (rental.state == RentalState.OUT) {
-            RwButton(S("capture.out_title"), primary = true) { nav.to(Screen.Capture(id, Phase.OUT)) }
+            RwButton(S("capture.out_title"), primary = !checkedOut) { nav.to(Screen.Capture(id, Phase.OUT)) }
             RwButton(S("sign.out")) { nav.to(Screen.SignOff(id, Phase.OUT)) }
         }
         if (rental.state != RentalState.CLOSED) {
-            RwButton(S("capture.back_title"), primary = rental.state == RentalState.BACK) {
+            RwButton(S("capture.back_title"), primary = rental.state == RentalState.BACK || checkedOut) {
                 if (core.beginReturn(id)) nav.to(Screen.Capture(id, Phase.BACK)) else failed = true
             }
         }

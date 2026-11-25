@@ -109,7 +109,13 @@ function packetLine(template: string, values: Record<string, string | number>): 
   return template.replace(/\{([a-z]+)\}/g, (slot, name: string) => String(values[name] ?? slot));
 }
 
-function builtinPacket(facts: PacketFacts, values: Slots): string {
+export type SkippedLine = { label: string; phase: 'out' | 'back' };
+
+export function skippedLine({ label, phase }: SkippedLine): string {
+  return `${label} (${strings[`pair.${phase}`]}): ${strings['capture.skipped']}`;
+}
+
+function builtinPacket(facts: PacketFacts, values: Slots, skipped: readonly SkippedLine[]): string {
   const safeValue = (value: string | undefined, fallback: string) =>
     value?.trim() && !braces.test(value) ? value : fallback;
   const titleSlots = {
@@ -121,15 +127,16 @@ function builtinPacket(facts: PacketFacts, values: Slots): string {
     title,
     packetLine(strings['packet.counts'], facts.counts),
     ...facts.missing.map(({ label, missing }) => packetLine(strings['packet.missing'], { label, n: missing })),
+    ...skipped.map(skippedLine),
     ...facts.marks.map(({ status, text }) => packetLine(strings['packet.mark'], {
       status: strings[`packet.status.${status}`], text,
     })),
   ].join('\n');
 }
 
-export function checkF5(answer: unknown, input: PacketFacts, values: Slots) {
+export function checkF5(answer: unknown, input: PacketFacts & { skipped?: readonly SkippedLine[] }, values: Slots) {
   const facts = cloudBody('F5', input);
-  const fallback = (reason: Refusal) => ({ body: builtinPacket(facts, values), source: 'builtin', reason }) as const;
+  const fallback = (reason: Refusal) => ({ body: builtinPacket(facts, values, input.skipped ?? []), source: 'builtin', reason }) as const;
   if (!validPacket(answer) || !answer.body.trim()) return fallback('schema');
   const body = fillSlots(answer.body, values);
   if (body === null) return fallback('slots');

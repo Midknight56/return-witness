@@ -97,7 +97,10 @@ private fun fillSlots(body: String, values: Map<String, String?>): String? {
 fun checkF5(answer: JsonElement?, input: JsonObject, slots: JsonObject): PacketSummary {
     val facts = cloudBody("F5", input)
     val values = listOf("SHOP", "DATE").associateWith { slots[it].strictText() }
-    fun fallback(reason: String) = PacketSummary(builtinPacket(facts, values), "builtin", reason)
+    // The skipped parts are the device's own lines: they are not part of what a model is asked.
+    val skipped = (input["skipped"] as? JsonArray).orEmpty().map { it.jsonObject }
+        .map { skippedLine(it.getValue("label").jsonPrimitive.content, it.getValue("phase").jsonPrimitive.content) }
+    fun fallback(reason: String) = PacketSummary(builtinPacket(facts, values, skipped), "builtin", reason)
     val raw = (answer as? JsonObject)?.takeIf { it.keys == setOf("body") }?.get("body").strictText()
     if (raw.isNullOrBlank()) return fallback("schema")
     val body = fillSlots(raw, values) ?: return fallback("slots")
@@ -106,7 +109,13 @@ fun checkF5(answer: JsonElement?, input: JsonObject, slots: JsonObject): PacketS
     return PacketSummary(body, "model")
 }
 
-private fun builtinPacket(facts: JsonObject, slots: Map<String, String?>): String {
+/** "Charger (Back): Skipped", in the shared words. */
+fun skippedLine(label: String, phase: String): String {
+    val words = Shared.json("tables/strings.domain.en.json")
+    return "$label (${words.getValue("pair.$phase").jsonPrimitive.content}): ${words.getValue("capture.skipped").jsonPrimitive.content}"
+}
+
+private fun builtinPacket(facts: JsonObject, slots: Map<String, String?>, skipped: List<String>): String {
     val words = Shared.json("tables/strings.domain.en.json")
     fun word(key: String) = words.getValue("packet.$key").jsonPrimitive.content
     fun line(key: String, values: Map<String, String>) =
@@ -123,6 +132,7 @@ private fun builtinPacket(facts: JsonObject, slots: Map<String, String?>): Strin
             add(line("missing", mapOf("label" to row.getValue("label").jsonPrimitive.content,
                 "n" to row.getValue("missing").jsonPrimitive.content)))
         }
+        addAll(skipped)
         facts.getValue("marks").jsonArray.forEach { item ->
             val row = item.jsonObject
             val status = row.getValue("status").jsonPrimitive.content

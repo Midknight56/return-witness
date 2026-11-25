@@ -47,7 +47,7 @@ const compareKit: JobHandler = async (job, { payload, modelIndex }) => {
   const kit = rental && kitForRental(snap.kits, rental);
   if (!kit || !rental || rental.state !== 'back') return null;
   if (!job.approved) throw new HybridError('declined', 'The kit comparison is waiting for approval');
-  const parts = kitNotes({ kit, rental, observations: snap.observations, marks: [] });
+  const parts = kitNotes({ kit, rental, observations: snap.observations, marks: [], revisions: snap.revisions });
   const input = kitCompareInput(parts);
   if (job.sourceVersion !== rental.id + ':' + await sha256Hex(input.prompt) || containsPersonal(input.prompt)) return null;
   const result = await router.run('f4_compare_kit', input, { consentGiven: true, modelIndex, stepDown: false });

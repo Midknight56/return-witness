@@ -35,7 +35,7 @@ internal fun Core.returnCount(id: String): ReturnCount? {
     val snapshot = workspace.value
     val rental = snapshot.rental(id) ?: return null
     val kit = kitForRental(snapshot.allKits(), rental) ?: return null
-    return countReturn(kit, rental, snapshot.observations(id))
+    return countReturn(kit, rental, snapshot.observations(id), snapshot.revisions(id))
 }
 
 private fun Core.storeRows(snapshot: Workspace, rows: Map<String, JsonObject>): Boolean = save({ current ->

@@ -1,7 +1,8 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
+import { countedRows, notCountedRow } from '@shared/logic/counts';
 import { pairObservations } from '@shared/logic/pair';
-import type { Kit, Observation } from '@shared/logic/records';
+import type { Kit, Observation, Revision } from '@shared/logic/records';
 import { comparePartNotes } from '../ai/features';
 import { queueKitCompare } from '../ai/jobs';
 import { sourceSide } from '../ai/jobNote';
@@ -13,22 +14,22 @@ import { Icon, ScreenHead } from '../ui/frame';
 import { EvidencePicture } from './S06Out';
 
 // Board 02: Out and Back are two slots cut into the foam, side by side; they stack when there is no room.
-function side(row: Observation | null, phase: 'out' | 'back') {
+function side(row: Observation | null, phase: 'out' | 'back', revisions: readonly Revision[]) {
   return <div class="card rw-slot">
     <h3>{t(`pair.${phase}`)}</h3>
     {row ? <>
       <EvidencePicture id={row.photo_local_id} label={t(`pair.${phase}`)} />
       {row.confirmed.label_text && <strong>{row.confirmed.label_text}</strong>}
       {row.confirmed.note && <p class="flush rw-note"><Icon name="flag" /><span>{row.confirmed.note}</span></p>}
-      {row.confirmed.present
+      {notCountedRow(row, revisions) ? <span class="rw-tag">{t('capture.skipped')}</span> : row.confirmed.present
         ? <span class="rw-present"><Icon name="check" />{t('capture.present')} {row.confirmed.count}</span>
         : <span class="rw-absent"><Icon name="error" />{t('capture.absent')} {row.confirmed.count}</span>}
     </> : <p class="flush">{t(`pair.no_${phase}`)}</p>}
   </div>;
 }
 
-export function PairRows({ rentalId, observations, kit, index, children }: {
-  rentalId: string; observations: readonly Observation[]; kit?: Kit; index?: number; children?: ComponentChildren;
+export function PairRows({ rentalId, observations, revisions = [], kit, index, children }: {
+  rentalId: string; observations: readonly Observation[]; revisions?: readonly Revision[]; kit?: Kit; index?: number; children?: ComponentChildren;
 }) {
   const pairs = pairObservations(rentalId, observations);
   const visible = index === undefined ? pairs : pairs.slice(index, index + 1);
@@ -39,7 +40,7 @@ export function PairRows({ rentalId, observations, kit, index, children }: {
         <h3 class="rw-wrap">{kit?.parts.find((part) => part.part_id === pair.part_id)?.label ?? t('capture.object')}</h3>
         <span class="rw-tag">{t(`view.${pair.view}`)}</span>
       </div>
-      <div class="rw-pairs">{side(pair.out, 'out')}{side(pair.back, 'back')}</div>
+      <div class="rw-pairs">{side(pair.out, 'out', revisions)}{side(pair.back, 'back', revisions)}</div>
       {children}
     </article>)}
   </div>;
@@ -73,7 +74,9 @@ export function PairBoard(view: RentalView) {
         if (!selected?.back) return;
         const back = selected.back;
         const repo = app.repo;
-        const result = await comparePartNotes(selected.out?.confirmed.note ?? '', back.confirmed.note);
+        // A skipped view's note is why it was skipped, not a note about the part.
+        const out = selected.out && countedRows([selected.out], view.revisions)[0];
+        const result = await comparePartNotes(out?.confirmed.note ?? '', back.confirmed.note);
         if (!result) {
           setMessage('reason.part_compare_refused');
           return;
@@ -89,7 +92,8 @@ export function PairBoard(view: RentalView) {
     }
   }
 
-  const pairProps = { rentalId: rental.id, observations, kit, index: Math.max(0, Math.min(index, pairs.length - 1)) };
+  const pairProps = { rentalId: rental.id, observations, revisions: view.revisions, kit, index: Math.max(0, Math.min(index, pairs.length - 1)) };
+  const comparable = !!selected?.back?.confirmed.note && !notCountedRow(selected.back, view.revisions);
   return <section data-screen="S8" class="stack rw-print">
     <div class="rw-titlerow">
       <ScreenHead title={t('pair.title')} back={() => go(rentalRoute(rental.state === 'closed' ? 'packet' : rental.state, rental.id))} />
@@ -106,7 +110,7 @@ export function PairBoard(view: RentalView) {
     </PairRows>
     {rental.state === 'back' && <div class="stack rw-noprint">
       <div class="row-btns">
-        <Button disabled={busy || !selected?.back?.confirmed.note} onClick={() => void compare('part')}>{t('compare.part')}</Button>
+        <Button disabled={busy || !comparable} onClick={() => void compare('part')}>{t('compare.part')}</Button>
         <Button disabled={busy} onClick={() => void compare('kit')}>{t('compare.kit')}</Button>
       </div>
       {waiting && <p class="flush" role="status">{t('ledger.waiting')}</p>}

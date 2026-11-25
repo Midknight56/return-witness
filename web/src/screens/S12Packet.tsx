@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Signed } from '@shared/logic/records';
 import { closeGuard } from '@shared/logic/closeGuard';
-import { checkF5 } from '@shared/logic/packetSlots';
+import { checkF5, skippedLine } from '@shared/logic/packetSlots';
 import { writePacket } from '../ai/features';
 import { sourceSide } from '../ai/jobNote';
 import { app, guarded, toast } from '../app/core';
@@ -40,10 +40,11 @@ export function PacketPreview(view: PacketView) {
     </div>
     <section class="stack">
       <h3 class="rw-section">{t('packet.unresolved')}</h3>
-      {!facts.missing.length && !unresolved.length && !needsSignatures && <p class="flush">{t('missing.none')}</p>}
+      {!facts.missing.length && !facts.skipped.length && !unresolved.length && !needsSignatures && <p class="flush">{t('missing.none')}</p>}
       {facts.missing.map(({ part_id, label, missing }) => <div class="card rw-missing rw-openitem" key={part_id}>
         <strong class="rw-name">{label}</strong><span class="rw-miss"><Icon name="error" />{t('missing.line', { n: missing })}</span>
       </div>)}
+      {facts.skipped.map((item) => <p class="card rw-wrap flush" key={item.part_id + item.phase}>{skippedLine(item)}</p>)}
       {unresolved.map((mark) => <div class="card" key={mark.id}>
         <strong>{t('mark.status.unsure')}</strong><span>{mark.text}</span>
       </div>)}
@@ -69,7 +70,7 @@ export function PacketPreview(view: PacketView) {
       </div>
     </section>)}
     <h3 class="rw-section">{t('pair.title')}</h3>
-    <PairRows rentalId={rental.id} observations={observations} kit={kit} />
+    <PairRows rentalId={rental.id} observations={observations} revisions={view.revisions} kit={kit} />
   </article>;
 }
 

@@ -276,7 +276,7 @@ internal class WitnessWalk(
         val returned = checkNotNull(core.openRental(kit.id, core.today())).id
         visit("home-more-than-one", Screen.Main(), hasText(other.name))
         visit("capture-out", Screen.Capture(out, Phase.OUT), words("capture.out_title"))
-        visit("capture-out-type", Screen.Capture(out, Phase.OUT), field("capture.note"), fields(3, "capture.confirm")) {
+        visit("capture-out-type", Screen.Capture(out, Phase.OUT), field("capture.note"), fields(4, "capture.confirm")) {
             press("capture.type")
         }
         visit("capture-out-skip", Screen.Capture(out, Phase.OUT), field("capture.skip_reason"), fields(1, "capture.confirm")) {
@@ -297,7 +297,7 @@ internal class WitnessWalk(
 
         check(core.beginReturn(back))
         visit("capture-back", Screen.Capture(back, Phase.BACK), words("capture.back_title"))
-        visit("capture-back-type", Screen.Capture(back, Phase.BACK), field("capture.note"), fields(3, "capture.confirm")) {
+        visit("capture-back-type", Screen.Capture(back, Phase.BACK), field("capture.note"), fields(4, "capture.confirm")) {
             press("capture.type")
         }
         visit("capture-back-skip", Screen.Capture(back, Phase.BACK), field("capture.skip_reason"), fields(1, "capture.confirm")) {
@@ -311,7 +311,7 @@ internal class WitnessWalk(
             visit("capture-mark-part-choice", Screen.Capture(readyRental, Phase.OUT), words("reason.needs_pick"), on = ready) {
                 press("capture.type")
                 fill("capture.note", "Small scratch")
-                press("capture.marks")
+                press("up.feature_f2_note_marks")
             }
         }
         visit("pair-board-empty", Screen.Pairs(back), words("pair.no_pair"))

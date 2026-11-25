@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
-import { countReturn, type MissingPart } from '@shared/logic/counts';
+import { countReturn, notCountedParts, type MissingPart } from '@shared/logic/counts';
+import { skippedLine } from '@shared/logic/packetSlots';
 import rules from '@shared/rules/return_rules.json';
 import { app, guarded } from '../app/core';
 import { go, rentalRoute } from '../app/route';
@@ -8,13 +9,16 @@ import { BottomAction, Button, Field, t } from '../ui/parts';
 import { Icon, ScreenHead } from '../ui/frame';
 import { keepFormFieldFocus } from './S06Out';
 
-export function MissingRows({ kit, rental, observations, onFound }: Pick<RentalView, 'kit' | 'rental' | 'observations'> & {
-  onFound?: (item: MissingPart) => void;
+export function MissingRows({ kit, rental, observations, revisions = [], onFound }: Pick<RentalView, 'kit' | 'rental' | 'observations'> & {
+  revisions?: RentalView['revisions']; onFound?: (item: MissingPart) => void;
 }) {
-  const { counts, missing } = countReturn(kit, rental, observations);
+  const { counts, missing } = countReturn(kit, rental, observations, revisions);
+  const skipped = notCountedParts(kit, rental, observations, revisions);
   // Board 03: three counts and the tray itself, a filled slot for each part counted back and a dashed one for each short.
-  const short = counts.back < counts.expected;
+  // A slot that is neither (the part was skipped) is dashed in the quiet colour.
+  const short = missing.length > 0;
   const filled = Math.min(counts.back, counts.expected);
+  const gone = missing.reduce((total, item) => total + item.missing, 0);
   return <div class="stack">
     <div class="card">
       <dl class="rw-counts">
@@ -25,7 +29,7 @@ export function MissingRows({ kit, rental, observations, onFound }: Pick<RentalV
       {counts.expected > 0 && <div class="rw-tray" aria-hidden="true">
         {Array.from({ length: counts.expected }, (_, i) => i < filled
           ? <span class="full" key={i}><Icon name="check" /></span>
-          : <span class="empty" key={i} />)}
+          : <span class={i < filled + gone ? 'empty' : 'skip'} key={i} />)}
       </div>}
     </div>
     {missing.length ? <ul class="list">
@@ -34,7 +38,8 @@ export function MissingRows({ kit, rental, observations, onFound }: Pick<RentalV
         <span class="rw-miss"><Icon name="error" />{t('missing.line', { n: item.missing })}</span>
         {onFound && <Button onClick={() => onFound(item)}>{t('missing.mark_found_late')}</Button>}
       </li>)}
-    </ul> : <p>{t('missing.none')}</p>}
+    </ul> : !skipped.length && <p>{t('missing.none')}</p>}
+    {skipped.map((item) => <p class="card rw-wrap flush" key={item.part_id + item.phase}>{skippedLine(item)}</p>)}
   </div>;
 }
 

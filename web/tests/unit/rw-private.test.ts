@@ -82,7 +82,7 @@ it('keeps note checks on the device and sends only approved return facts', async
     phase: 'back', part_id, view: 'front', proposed: null, side: 'typed', model: null,
     confirmed: { note, label_text: '', present: true, count: 1 },
   }, [], new Blob(['private picture'], { type: 'image/jpeg' }));
-  const view = { kit, rental: returning, observations: app.repo.snap().observations, marks: [] };
+  const view = { kit, rental: returning, observations: app.repo.snap().observations, marks: [], revisions: [] };
   const facts = packetFacts(view);
   const requests: { mode: string; input: CallInput }[] = [];
   vi.spyOn(app.demo!, 'model').mockImplementation(({ mode }) => ({

@@ -2,6 +2,7 @@ import type { ComponentChildren, TargetedPointerEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { MarkKind, Observation, Part, Phase, View } from '@shared/logic/records';
 import { countReturn } from '@shared/logic/counts';
+import { countedRows, notCountedRow } from '@shared/logic/counts';
 import { pairObservations } from '@shared/logic/pair';
 import rules from '@shared/rules/return_rules.json';
 import aiRules from '@shared/rules/ai_rules.json';
@@ -66,6 +67,8 @@ export function Capture(props: RentalView & { phase: Phase }) {
   const slot = inPhase ? slots[index] : undefined;
   const phaseTitle = t(phase === 'out' ? 'capture.out_title' : 'capture.back_title');
   const signLabel = t(phase === 'out' ? 'sign.out' : 'sign.back');
+  // Once both have signed the checkout, the next step is the return: it takes the one filled button.
+  const checkedOut = phase === 'out' && !!rental.signed.out_staff && !!rental.signed.out_renter;
 
   async function startReturn() {
     if (startingReturn) return;
@@ -99,9 +102,11 @@ export function Capture(props: RentalView & { phase: Phase }) {
       <button type="button" class="rw-link" disabled={index === 0} onClick={() => setIndex(Math.min(index - 1, slots.length - 1))}><Icon name="chevron_left" />{t('pair.previous')}</button>
     </div>}
     <BottomAction>
-      {inPhase && phase === 'out' && <Button disabled={startingReturn} onClick={() => void startReturn()}>{t('capture.back_title')}</Button>}
+      {inPhase && phase === 'out' && <Button kind={checkedOut ? 'main' : undefined} class={checkedOut ? 'rw-wide' : undefined}
+        disabled={startingReturn} onClick={() => void startReturn()}>{t('capture.back_title')}</Button>}
       {inPhase && phase === 'back' && <Button onClick={() => go(rentalRoute('pair', id))}><Icon name="compare" />{t('pair.title')}</Button>}
-      {inPhase && <Button kind="main" class="rw-wide" onClick={() => go(rentalRoute('sign', id))}><Icon name="draw" />{signLabel}</Button>}
+      {inPhase && <Button kind={checkedOut ? undefined : 'main'} class={checkedOut ? undefined : 'rw-wide'}
+        onClick={() => go(rentalRoute('sign', id))}><Icon name="draw" />{signLabel}</Button>}
       {!inPhase && <Button kind="main" onClick={() => go(rentalRoute(rental.state === 'closed' ? 'packet' : rental.state, id))}>{t('rental.open')}</Button>}
     </BottomAction>
   </section>;
@@ -109,19 +114,23 @@ export function Capture(props: RentalView & { phase: Phase }) {
 
 type DraftMark = { text: string; kind: MarkKind; part_id: string; picked: boolean };
 
-function CaptureSlot({ rental, kit, observations, phase, part, view, old, out, advance, children }: RentalView & {
+function CaptureSlot({ rental, kit, observations, revisions, phase, part, view, old, out, advance, children }: RentalView & {
   phase: Phase; part: Part; view: View; old: Observation | null; out: Observation | null; advance: () => void; children?: ComponentChildren;
 }) {
-  const [mode, setMode] = useState<'type' | 'skip' | 'picture' | null>(old ? 'type' : null);
-  const [label, setLabel] = useState(old?.confirmed.label_text ?? '');
-  const [note, setNote] = useState(old?.confirmed.note ?? '');
+  // A view that was skipped and not counted opens on its reason, and gives no count to this view or the next.
+  const skippedOld = !!old && notCountedRow(old, revisions);
+  const counted = skippedOld ? null : old;
+  const [mode, setMode] = useState<'type' | 'skip' | 'picture' | null>(skippedOld ? 'skip' : old ? 'type' : null);
+  const [label, setLabel] = useState(counted?.confirmed.label_text ?? '');
+  const [note, setNote] = useState(counted?.confirmed.note ?? '');
   const [mark, setMark] = useState('');
-  const [skip, setSkip] = useState('');
-  const priorCount = countReturn({ ...kit, parts: [part] }, rental, observations).counts[phase];
-  const capturedPart = observations.some((row) => row.phase === phase && row.part_id === part.part_id);
-  const initialCount = old?.confirmed.count ?? (capturedPart ? priorCount : part.qty);
+  const [skip, setSkip] = useState(() => skippedOld
+    ? revisions.filter((row) => row.target === old.id && row.field === 'skipped').sort((a, b) => a.at.localeCompare(b.at)).at(-1)?.new ?? '' : '');
+  const priorCount = countReturn({ ...kit, parts: [part] }, rental, observations, revisions).counts[phase];
+  const capturedPart = countedRows(observations, revisions).some((row) => row.phase === phase && row.part_id === part.part_id);
+  const initialCount = counted?.confirmed.count ?? (capturedPart ? priorCount : part.qty);
   const [count, setCount] = useState(initialCount);
-  const [present, setPresent] = useState(old?.confirmed.present ?? initialCount > 0);
+  const [present, setPresent] = useState(counted?.confirmed.present ?? initialCount > 0);
   const [photo, setPhoto] = useState<Blob>();
   const [proposal, setProposal] = useState<Observation['proposed']>(old?.proposed ?? null);
   const [marks, setMarks] = useState<DraftMark[]>([]);
@@ -199,7 +208,7 @@ function CaptureSlot({ rental, kit, observations, phase, part, view, old, out, a
         proposed: skipped ? null : proposal, model: null,
         side: !skipped && proposal && (source === 'device' || source === 'cloud') ? source : 'typed',
         photo_local_id: old?.photo_local_id ?? null,
-      }, skipped ? [] : drafts, skipped ? undefined : photo));
+      }, skipped ? [] : drafts, skipped ? undefined : photo, skipped ? skip.trim() : ''));
       if (!saved) return;
       app.telemetry.log('capture', { phase, source: saved.photo_local_id ? 'photo' : 'typed', outcome: skipped ? 'skipped' : 'confirmed' });
       advance();

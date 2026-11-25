@@ -67,7 +67,7 @@ class JudgeWalkTest {
             if (part == charger) press("capture.absent")
             if (part == parts.first()) {
                 fill("capture.note", scratch)
-                press("capture.marks")
+                press("up.feature_f2_note_marks")
                 rule.onNodeWithTag("rw-typed-mark-0").assertExists()
             }
             press("capture.confirm")

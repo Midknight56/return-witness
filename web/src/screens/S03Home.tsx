@@ -58,6 +58,7 @@ function RentalScreen() {
     const view = {
       rental, kit, observations: snap.observations.filter((row) => row.rental_id === rental.id),
       marks: snap.marks.filter((row) => row.rental_id === rental.id),
+      revisions: snap.revisions.filter((row) => row.rental_id === rental.id),
     };
     switch (route.name) {
       case 'out': return <OutCapture key={rental.id} {...view} />;

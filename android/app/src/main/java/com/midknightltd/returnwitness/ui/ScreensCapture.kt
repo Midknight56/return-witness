@@ -43,13 +43,15 @@ internal fun CaptureScreen(core: Core, nav: NavState, id: String, phase: Phase) 
         val rows = ws.observations(id)
         val pair = pairObservations(id, rows).find { it.part_id == part.part_id && it.view == view }
         val prior = if (phase == Phase.OUT) pair?.out else pair?.back
-        val previousCount = rows.filter { it.phase == phase && it.part_id == part.part_id && it.confirmed != null }
+        // A skipped view that was not counted gives no count to the next view.
+        val skipped = notCountedIds(rows, ws.revisions(id))
+        val previousCount = rows.filter { it.phase == phase && it.part_id == part.part_id && it.confirmed != null && it.id !in skipped }
             .maxByOrNull { it.at }?.confirmed?.count
         RwCard(gap = Tokens.gap) {
             RwHead(part.label, viewWords(view))
             Text("${index + 1} / ${slots.size}", style = Type.small, color = Tokens.p.secondText)
             key(part.part_id, view) {
-                CaptureView(core, id, phase, kit.parts, part, view, pair, previousCount, prior?.let(ws::skipReason).orEmpty(), { pinned = it }) {
+                CaptureView(core, id, phase, kit.parts, part, view, pair, previousCount, prior?.let(ws::skipReason).orEmpty(), prior?.id in skipped, { pinned = it }) {
                     if (index < slots.lastIndex) index++
                     else if (phase == Phase.OUT) nav.advance(Screen.SignOff(id, phase))
                     else nav.advance(Screen.Pairs(id))
@@ -81,16 +83,19 @@ private fun CaptureView(
     pair: ObservationPair?,
     previousCount: Int?,
     savedSkipReason: String,
+    notCounted: Boolean,
     pin: ((@Composable () -> Unit)?) -> Unit,
     advance: () -> Unit,
 ) {
     val previous = if (phase == Phase.OUT) pair?.out else pair?.back
-    val saved = previous?.confirmed
+    // What was typed into a view before. A skipped view that was not counted holds nothing but its reason.
+    val saved = previous?.confirmed?.takeUnless { notCounted }
     var label by rememberSaveable { mutableStateOf(saved?.label_text.orEmpty()) }
     var note by rememberSaveable { mutableStateOf(saved?.note.orEmpty()) }
     var count by rememberSaveable { mutableStateOf((saved?.count ?: previousCount ?: part.qty).toString()) }
     var skip by rememberSaveable { mutableStateOf(savedSkipReason.isNotEmpty()) }
     var why by rememberSaveable { mutableStateOf(savedSkipReason) }
+    var typedMark by rememberSaveable { mutableStateOf("") }
     var typed by rememberSaveable { mutableStateOf(saved != null) }
     var photo by remember { mutableStateOf<RentalPhoto?>(null) }
     var proposal by remember { mutableStateOf<PictureProposal?>(null) }
@@ -152,7 +157,7 @@ private fun CaptureView(
     }
     if (busy) RwText(S("common.reading"))
     if (message != null) RwText(checkNotNull(message))
-    if (saved != null) RwText(S(if (savedSkipReason.isEmpty()) "capture.confirmed" else "capture.skipped"))
+    if (previous?.confirmed != null) RwText(S(if (savedSkipReason.isEmpty()) "capture.confirmed" else "capture.skipped"))
     if (!typed) {
         // Confirm is there from the start, off until a part is typed (the board's pinned bar).
         PinConfirm(pin, enabled = false) {}
@@ -187,7 +192,7 @@ private fun CaptureView(
                 }
             }
         }
-        RwButton(S("capture.marks"), enabled = !busy && note.isNotBlank()) {
+        RwButton(S("up.feature_f2_note_marks"), enabled = !busy && note.isNotBlank()) {
             busy = true
             scope.launch {
                 try {
@@ -213,6 +218,8 @@ private fun CaptureView(
                 else parts.singleOrNull { it.label == mark.partLabel }?.let { picked = picked + (i to it.part_id) }
             }
         }
+        // A mark typed by hand, as on web: it needs no model.
+        RwField(S("capture.marks"), typedMark) { typedMark = it.take(ReturnRules.aiLimit("mark_text_max_length")) }
     }
     val canSave = if (skip) why.isNotBlank() else n != null && n in minCount..maxCount
     PinConfirm(pin, enabled = !busy && canSave) {
@@ -224,7 +231,8 @@ private fun CaptureView(
                 val record = withContext(Dispatchers.IO) {
                     val photoId = if (skip) null else newPhoto?.jpeg?.let(core::saveEvidence)
                     if (!skip && newPhoto != null && photoId == null) return@withContext null
-                    val marks = picked.mapNotNull { (i, partId) -> noteMarks.getOrNull(i)?.let { CapturedMark(partId, it.mark) } }
+                    val marks = picked.mapNotNull { (i, partId) -> noteMarks.getOrNull(i)?.let { CapturedMark(partId, it.mark) } } +
+                        listOfNotNull(typedMark.trim().takeIf(String::isNotEmpty)?.let { CapturedMark(part.part_id, ProposedMark(it, MarkKind.OTHER)) })
                     val outcome = core.confirm(id, phase, part.part_id, view,
                         ConfirmedObservation(if (skip) saved?.label_text.orEmpty() else label,
                             if (skip) why.trim() else note, countValue > 0, countValue),
