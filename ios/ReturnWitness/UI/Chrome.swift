@@ -38,6 +38,7 @@ struct TopBar: View {
     .fixedSize(horizontal: false, vertical: true)
     .padding(.horizontal, T.edge)
     .padding(.top, T.space.snug)
+    .modifier(WindowControlClearance())
     .background(T.p.background)
   }
 
@@ -168,6 +169,7 @@ struct Header<Lead: View>: View {
       Color.clear.frame(height: T.gap)
     }
     .padding(.horizontal, T.edge)
+    .modifier(WindowControlClearance())
   }
 
   private var titleText: some View {
@@ -179,6 +181,33 @@ struct Header<Lead: View>: View {
 
   @ViewBuilder private var chips: some View {
     if showChips, let app { HStack(spacing: T.gap) { StatusChips.signal(app); StatusChips.sync(app) } }
+  }
+}
+
+/// Reserve space above the header when the system extends the leading corner for window controls.
+/// An iPhone app on an iPad reports the phone idiom. Uneven top corners identify its iPad window.
+private struct WindowControlClearance: ViewModifier {
+  @State private var topInset: CGFloat = 0
+  private static let mayMove = !ProcessInfo.processInfo.isiOSAppOnMac
+
+  func body(content: Content) -> some View {
+    if Self.mayMove { cleared(content) } else { content }
+  }
+
+  private func cleared(_ content: Content) -> some View {
+    let existingTopPadding = T.space.snug
+    // In the portrait iPad window, the 90-point corner region extends about 10 points past the visible pill.
+    let cornerBottomAllowance: CGFloat = 8
+    return content
+      .padding(.top, topInset)
+      .onGeometryChange(for: CGFloat.self) { geometry in
+        let corners = geometry.containerCornerInsets
+        // The controls extend the leading corner beyond the opposite corner's radius.
+        guard corners.topLeading.width > corners.topTrailing.width else { return 0 }
+        // The outer header's origin already includes the safe area, and both rows have their own top padding.
+        let rowTop = geometry.frame(in: .global).minY + existingTopPadding
+        return max(0, corners.topLeading.height - cornerBottomAllowance - rowTop)
+      } action: { topInset = $0 }
   }
 }
 

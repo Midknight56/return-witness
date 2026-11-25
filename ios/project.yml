@@ -107,6 +107,7 @@ targets:
     platform: iOS
     sources:
       - path: ReturnWitnessUITests
+      - path: Kit/UITestSupport/WindowScreenshot.swift
     dependencies:
       - package: ReturnWitnessLogic
         product: ReturnWitnessLogic
