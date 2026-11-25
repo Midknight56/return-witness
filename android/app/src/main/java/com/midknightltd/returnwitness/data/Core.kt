@@ -185,7 +185,11 @@ class Core(val env: Env) {
                 }
             } finally { sheetFlow.value = null }
         } },
-    )
+    ).apply {
+        // The build spec names no "do not ask again" for any feature, and F4 (compare the whole kit) is queued: every
+        // feature asks each time, so a saved yes can never send a queued job without the sheet.
+        canRememberFor = { false }
+    }
 
     val queue = CloudQueue(
         store = env.jobStore,
