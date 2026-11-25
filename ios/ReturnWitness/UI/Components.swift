@@ -413,6 +413,10 @@ extension View {
       .frame(maxWidth: .infinity)
       .background { T.p.surface.ignoresSafeArea(.container, edges: .bottom) }
       .overlay(alignment: .top) { Rectangle().fill(T.p.hair).frame(height: T.size.hairline).allowsHitTesting(false) }
+      // Names the bar for the accessibility walk, which treats what scrolls under it as hidden. A container, so the
+      // buttons in it keep their own names and VoiceOver gets no extra stop.
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("pinned-bar")
   }
 }
 
@@ -511,16 +515,29 @@ struct PointingScroll<Content: View, Bar: View>: View {
     self.bar = bar
   }
 
+  @Environment(\.dynamicTypeSize) private var typeSize
+
+  /// At the accessibility text sizes the header is tall and the bar's buttons are too, so the bar scrolls with the
+  /// content (at the end of it) instead of taking the lower part of the screen.
+  private var barScrolls: Bool { typeSize.isAccessibilitySize }
+
   var body: some View {
     VStack(spacing: T.space.none) {
       ScrollViewReader { proxy in
-        ScrollView(content: content)
-          .scrollDismissesKeyboard(.interactively)
-          .onChange(of: pointer.tick) { _, _ in
-            if let id = pointer.target { withAnimation { proxy.scrollTo(id, anchor: .center) } }
+        ScrollView {
+          VStack(spacing: T.space.none) {
+            content()
+            if barScrolls, Bar.self != EmptyView.self {
+              bar().padding(.horizontal, T.edge).padding(.vertical, T.gap).frame(maxWidth: .infinity)
+            }
           }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .onChange(of: pointer.tick) { _, _ in
+          if let id = pointer.target { withAnimation { proxy.scrollTo(id, anchor: .center) } }
+        }
       }
-      if Bar.self != EmptyView.self { bar().pinnedBar() }
+      if !barScrolls, Bar.self != EmptyView.self { bar().pinnedBar() }
     }
     .environment(pointer)
   }
