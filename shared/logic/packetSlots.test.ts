@@ -44,7 +44,8 @@ it.each(packets.cases)('checks packet draft: $name', ({ answer, source, reason, 
 });
 
 it.each(packets.returnCases.flatMap(({ facts, slots, cases }) =>
-  cases.map(row => ({ ...row, facts, slots })),
+  // Only the rows that expect a body have one.
+  cases.map(row => ({ ...row, facts, slots, body: 'body' in row ? row.body : undefined })),
 ))('checks starter kit draft: $name', ({ answer, facts, slots, source, reason, body }) => {
   const result = checkF5(answer, facts as PacketFacts, slots);
   const details = JSON.stringify({ facts, slots, draft: answer.body, result });
