@@ -16,19 +16,17 @@ internal fun KitsScreen(core: Core, nav: NavState) {
         val kits = ws.latestKits()
         if (kits.isEmpty()) RwText(S("kits.empty"))
         kits.forEach { kit ->
-            RwRecordRow(kit.name, S("workspace.records", "n" to kit.parts.size)) {
-                nav.to(Screen.KitEditor(kit.id))
-            }
+            RwRecordRow(kit.name) { nav.to(Screen.KitEditor(kit.id)) }
         }
     }
 }
 
 @Composable
-internal fun RwRecordRow(title: String, supporting: String, onClick: () -> Unit) {
+internal fun RwRecordRow(title: String, supporting: String? = null, onClick: () -> Unit) {
     CardBox(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)) {
         Column(Modifier.heightIn(min = Tokens.touch), verticalArrangement = Arrangement.Center) {
             SectionTitle(title)
-            if (supporting.isNotBlank()) RwText(supporting)
+            if (!supporting.isNullOrBlank()) RwText(supporting)
         }
     }
 }
