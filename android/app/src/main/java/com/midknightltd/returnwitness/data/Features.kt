@@ -33,9 +33,9 @@ val AppFeatures: List<Feature> = emptyList()
 internal fun Core.registerReturnFeatures() {
     val light = { config.models("cloud_models_light") }
     val heavy = { config.models("cloud_models_heavy") }
-    router.register(Feature(F1, Mode.PREFER_ON_DEVICE, light, answerSchema = answerSchema(F1), deviceAnswerTokens = 256))
-    router.register(Feature(F2, Mode.PREFER_ON_DEVICE, light, answerSchema = answerSchema(F2), deviceAnswerTokens = 256))
-    router.register(Feature(F3, Mode.PREFER_ON_DEVICE, light, answerSchema = answerSchema(F3), deviceAnswerTokens = 256))
+    router.register(Feature(F1, Mode.PREFER_ON_DEVICE, light, answerSchema = answerSchema(F1), temperature = 0f, deviceAnswerTokens = 200))
+    router.register(Feature(F2, Mode.PREFER_ON_DEVICE, light, answerSchema = answerSchema(F2), temperature = 0f, deviceAnswerTokens = 200))
+    router.register(Feature(F3, Mode.PREFER_ON_DEVICE, light, answerSchema = answerSchema(F3), temperature = 0f, deviceAnswerTokens = 200))
     router.register(Feature(F4, Mode.ONLY_IN_CLOUD, light, answerSchema = answerSchema(F4)))
     router.register(Feature(F5, Mode.PREFER_IN_CLOUD, heavy, cloudTimeoutMs = 120_000,
         answerSchema = answerSchema(F5), deviceAnswerTokens = 256))
@@ -87,8 +87,29 @@ private suspend fun Core.askBeforeCloud(id: String, prompt: KitPrompt, alwaysAsk
     }
 }
 
+// A phone model given the raw schema text echoes the schema back instead of answering (Pixel, 25 Nov 2026). The phone
+// gets one example answer instead; the schema check in decodeAnswer still refuses anything that breaks the schema.
+private val deviceExamples = mapOf(
+    F1 to """Answer with one JSON object and nothing else. object: what the object is, 6 words or fewer. label_text: label or tag words copied exactly, empty if none. marks: up to 3, each with text and kind (scratch, dent, crack, missing_piece, dirt or other).
+Example answer: {"object":"black camera body","label_text":"EOS 90D","marks":[{"text":"scratch on the lens hood","kind":"scratch"}]}""",
+    F2 to """Answer with one JSON object and nothing else. Each mark has part_label, text copied from the note, and kind (scratch, dent, crack, missing_piece, dirt or other). If the note names no marks, answer {"marks":[]}.
+Example note: The tripod has a dent on the left leg.
+Example part labels: ["Tripod"]
+Example answer: {"marks":[{"part_label":"Tripod","text":"a dent on the left leg","kind":"dent"}]}
+Now answer for the note above.""",
+    F3 to """Answer with one JSON object and nothing else. Each change has quote, copied from the AFTER note, and kind (scratch, dent, crack, missing_piece, dirt or other). If nothing is new, answer {"same":true,"changes":[]}.
+Example BEFORE: clean, no marks. Example AFTER: a new dent on the lid.
+Example answer: {"same":false,"changes":[{"quote":"a new dent on the lid","kind":"dent"}]}
+Now answer for the notes above.""",
+    F5 to """Answer with one JSON object and nothing else: {"body": the summary}.
+Example answer: {"body":"Returned to {{SHOP}} on {{DATE}}. 2 parts checked. 1 new mark: a dent on the lid."}
+Now answer for the facts above.""",
+)
+
+internal fun devicePrompt(id: String, prompt: KitPrompt): KitPrompt = prompt.plus(deviceExamples.getValue(id))
+
 private suspend fun Core.deviceAnswer(id: String, prompt: KitPrompt): FeatureAnswer? =
-    decodeAnswer(id, router.text(id, prompt.plus(answerSchema(id)), Side.DEVICE))
+    decodeAnswer(id, router.text(id, devicePrompt(id, prompt), Side.DEVICE))
 
 private suspend fun Core.approvedAnswer(id: String, prompt: KitPrompt): FeatureAnswer? {
     if (!online || !askBeforeCloud(id, prompt) || !online) return null
