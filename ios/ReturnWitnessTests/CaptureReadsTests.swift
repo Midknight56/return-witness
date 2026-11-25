@@ -9,7 +9,9 @@ struct CaptureReadsTests {
   @Test(arguments: [false, true])
   func pictureUsesACheckedProposal(retry: Bool) async throws {
     let good = #"{"object":"Plate","label_text":"RIM","marks":[]}"#
-    let rig = readingRig(good, retry: retry)
+    // A guided answer always has the fields, so the wrong first answer is well formed: a label the picture did not show.
+    let wrong = #"{"object":"Plate","label_text":"XYZ","marks":[]}"#
+    let rig = readingRig(good, retry: retry, wrong: wrong)
     defer { rig.fixture.cleanUp() }
     #expect(await rig.app.readPictureHints(#"{"label_text":"RIM","subjects":["plate"]}"#, label: "Plate")?
       .value["proposal"]?["object"]?.text == "Plate")
