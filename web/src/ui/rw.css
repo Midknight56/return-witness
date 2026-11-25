@@ -115,12 +115,13 @@ h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.1; }
 
 /* Home: New rental on its own full width row, Kits and History as a pair under it (the board and the iPhone). */
 .row-btns > .btn.rw-full { flex: 1 1 100%; }
-/* A long mono name wraps: no scroll box, nothing cut at the card edge. */
-.model-list { overflow-x: visible; }
-.model-list .whole-word, .mono, .table-stack, .table-stack * { overflow-wrap: break-word; }
+/* A long mono name wraps: nothing cut at the card edge. The model list fits its names instead (tokens.css). */
+.mono, .table-stack, .table-stack * { overflow-wrap: break-word; }
 .table-stack { overflow-x: visible; }
 /* A whole word stays on one line while the line is wide enough (the layout gate never lets a word break at its hyphens):
    its box is as wide as the word, and only a line narrower than the word makes it break. */
-.mono .whole-word, .model-list .whole-word, .table-record .whole-word { display: inline-block; width: max-content; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.mono .whole-word, .table-record .whole-word { display: inline-block; width: max-content; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+/* A model name is never broken: the list's type steps down until the longest fits the card (kit fix 16). */
+.model-list .whole-word { display: inline; width: auto; white-space: nowrap; overflow-wrap: normal; }
 /* In a stacked table row the value may be narrower than its word: the word then breaks instead of leaving the screen. */
 .table-record dd { min-width: 0; max-width: 100%; }

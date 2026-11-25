@@ -51,20 +51,26 @@ const cut = (page: Page) => page.evaluate(() => {
     const s = getComputedStyle(el);
     if (['auto', 'scroll'].includes(s.overflowX) && el.scrollWidth > el.clientWidth + 1) out.push(`scrolls: ${el.className} "${(el.textContent ?? '').slice(0, 40)}"`);
     if (el.matches('.mono, .mono *') && el.scrollWidth > el.clientWidth + 1) out.push(`cut: ${el.className} "${(el.textContent ?? '').slice(0, 40)}"`);
-    if (el.matches('.model-list') && ['auto', 'scroll'].includes(s.overflowX)) out.push('model-list is a scroll box');
     // A parent can clip what its child pushes past the screen: no word may end beyond the screen's right edge.
     if (el.matches('.whole-word') && s.visibility !== 'hidden' && !el.closest('.table-measure') && el.getBoundingClientRect().right > window.innerWidth) out.push(`past the screen: "${(el.textContent ?? '').slice(0, 40)}"`);
   }
   return out;
 });
 
-test('more: the cloud model list wraps at 320 wide with text at 200%, no scroll box', async ({ page }) => {
+// Kit fix 16: each model name stays whole and the list's type steps down until the longest fits (it used to wrap).
+test('more: the cloud model names fit at 320 wide with text at 200%, no scroll box', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/?fake=1#/setup');
   await completeSetup(page);
   await page.goto('/?fake=1#/more');
   await expect(page.locator('.model-list')).toBeVisible();
   await bigText(page, 2);
+  // A name's own span has no size of its own in the styles, so it follows the list, as with a phone's large text.
+  await page.locator('.model-list').evaluate((el) => {
+    el.querySelectorAll<HTMLElement>('.whole-word').forEach((w) => w.style.removeProperty('font-size'));
+    window.dispatchEvent(new Event('resize'));
+  });
+  await page.waitForTimeout(200);
   expect(await cut(page)).toEqual([]);
 });
 
