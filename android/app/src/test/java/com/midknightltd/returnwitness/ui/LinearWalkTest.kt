@@ -630,7 +630,9 @@ internal class WitnessWalk(
     fun finish(strict: Boolean) {
         println("$opened screen states opened, ${findings.size} findings")
         findings.forEach(::println)
-        if (strict) assertTrue(findings.joinToString("\n"), findings.isEmpty())
+        // Words that cannot be read fail at every size.
+        val failing = if (strict) findings else findings.filter { "| contrast |" in it }
+        assertTrue(failing.joinToString("\n"), failing.isEmpty())
     }
 
     private fun windowNode(window: SemanticsMatcher?, unmerged: Boolean): SemanticsNodeInteraction =
@@ -770,6 +772,7 @@ internal class WitnessWalk(
                     }
                 }
             }
+            CaptureKit.contrastProblems(rule, windowNode(window, unmerged = true), ownView = window != null).forEach { report(screen, "contrast", it) }
             if (scale == 2f && findings.size > reported) attempt(screen, "picture at scroll step $samples") {
                 savePicture("$picture-step-$samples", window)
             }
