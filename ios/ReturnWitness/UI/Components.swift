@@ -135,6 +135,8 @@ struct ChipView: View {
   var text: String
   var kind: ChipKind = .plain
   var icon: String?
+  /// A chip in the page (not a header) may wrap its words over lines instead of cutting them.
+  var wraps = false
 
   var body: some View {
     let (bg, fg): (Color, Color) = switch kind {
@@ -148,7 +150,7 @@ struct ChipView: View {
     let pill = RoundedRectangle(cornerRadius: T.radius.card)
     HStack(spacing: T.space.chipGap) {
       if let icon { SymbolIcon(icon, scale: T.iconSize.chip) }
-      Text(text).font(T.chip).lineLimit(2).multilineTextAlignment(.leading)
+      Text(text).font(T.chip).lineLimit(wraps ? nil : 2).fixedSize(horizontal: false, vertical: wraps).multilineTextAlignment(.leading)
     }
     .foregroundStyle(fg)
     .padding(.vertical, T.space.tight)
