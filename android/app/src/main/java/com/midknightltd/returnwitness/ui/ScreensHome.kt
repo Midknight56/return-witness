@@ -50,7 +50,7 @@ private fun DeskGroup(title: String, empty: String, rentals: List<Rental>, kits:
     if (rentals.isEmpty()) RwText(empty)
     rentals.forEach { r ->
         val kit = kitForRental(kits, r)
-        RwRecordRow(kit?.name ?: S("rental.kit"), Format.day(r.due_at)) { nav.to(Screen.RentalDesk(r.id)) }
+        RwRecordRow(kit?.name ?: S("rental.kit"), Format.date(r.due_at)) { nav.to(Screen.RentalDesk(r.id)) }
     }
 }
 
@@ -90,9 +90,9 @@ internal fun RentalDeskScreen(core: Core, nav: NavState, id: String) {
             RwText(S("desk.empty"))
             return@ScreenFrame
         }
-        AdaptiveTableRow(S("rental.out_at"), Format.day(rental.out_at))
-        AdaptiveTableRow(S("rental.due_at"), Format.day(rental.due_at))
-        rental.back_at?.let { AdaptiveTableRow(S("rental.back_at"), Format.day(it)) }
+        AdaptiveTableRow(S("rental.out_at"), Format.date(rental.out_at), keepValueWhole = true)
+        AdaptiveTableRow(S("rental.due_at"), Format.date(rental.due_at), keepValueWhole = true)
+        rental.back_at?.let { AdaptiveTableRow(S("rental.back_at"), Format.date(it), keepValueWhole = true) }
         if (rental.state == RentalState.OUT) {
             RwButton(S("capture.out_title"), primary = true) { nav.to(Screen.Capture(id, Phase.OUT)) }
             RwButton(S("sign.out")) { nav.to(Screen.SignOff(id, Phase.OUT)) }

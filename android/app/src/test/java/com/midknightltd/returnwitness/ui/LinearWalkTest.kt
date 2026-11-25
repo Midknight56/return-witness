@@ -290,6 +290,8 @@ internal class WitnessWalk(
         }
         visit("sign-off-out-both-signed", Screen.SignOff(out, Phase.OUT), words("sign.both_signed")) {
             if (core.rental(out)?.signed?.out_staff == null) saveDrawing(0)
+            // The staff picture loads off the test's clock and moves the rows when it lands: wait for it, then tap.
+            waitFor(hasContentDescription(S("sign.staff")))
             saveDrawing(1)
         }
 
@@ -341,6 +343,8 @@ internal class WitnessWalk(
         }
         visit("sign-off-back-both-signed", Screen.SignOff(back, Phase.BACK), words("sign.both_signed")) {
             if (core.rental(back)?.signed?.back_staff == null) saveDrawing(0)
+            // The staff picture loads off the test's clock and moves the rows when it lands: wait for it, then tap.
+            waitFor(hasContentDescription(S("sign.staff")))
             saveDrawing(1)
         }
         visit("packet", Screen.Packet(returned), words("packet.preview"), fields(1, "rental.close"))
@@ -871,10 +875,11 @@ private fun checkLayout(root: SemanticsNode, merged: SemanticsNode, reachable: S
         else if (overlapX > 0.5f && -overlapY < 11.5f) out += "${name(a)} and ${name(c)}: ${(-overlapY).toInt()} apart in one column (needs 12)"
     }
     // No raw date on screen: every date reads like "Tue 17 Nov".
+    // The packet summary is the one exception: it shows the words that go into the packet, with the date as sent.
     fun allNodes(n: SemanticsNode): List<SemanticsNode> =
         listOf(n) + if (n.config.isClearingSemantics) emptyList() else n.children.flatMap { allNodes(it) }
     val tree = allNodes(root)
-    for (t in tree.mapNotNull(::textOf)) if (Regex("""\b\d{4}-\d{2}-\d{2}""").containsMatchIn(t)) out += "raw date on screen: \"$t\""
+    for (t in tree.mapNotNull(::textOf)) if (!isPacketSummary(t) && Regex("""\b\d{4}-\d{2}-\d{2}""").containsMatchIn(t)) out += "raw date on screen: \"$t\""
     // Text is cut when the line limit hides it or a line ends in an ellipsis.
     for (n in tree) {
         for (r in textLayouts(n)) {
@@ -946,3 +951,6 @@ private fun isAncestor(a: SemanticsNode, c: SemanticsNode): Boolean {
     }
     return false
 }
+
+private fun isPacketSummary(text: String) =
+    text.startsWith("Return summary for ") || text.startsWith("Return recorded for ")

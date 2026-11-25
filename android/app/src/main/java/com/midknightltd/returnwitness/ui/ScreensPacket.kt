@@ -193,7 +193,7 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
     if (copy != null) ThemedDialog(
         onDismissRequest = { ready = null },
         title = { SectionTitle(S("packet.open_copy")) },
-        text = { RwText(S("restore.ready", "date" to copy.madeOn, "n" to copy.count)) },
+        text = { RwText(S("restore.ready", "date" to com.midknightltd.returnwitness.data.Format.date(copy.madeOn), "n" to copy.count)) },
         confirmButton = {
             QuietButton(S("restore.open"), onClick = {
                 ready = null
