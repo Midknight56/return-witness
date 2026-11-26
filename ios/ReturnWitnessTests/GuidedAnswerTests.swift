@@ -46,7 +46,7 @@ struct GuidedAnswerTests {
     #expect(app.startTestWorkspace(name: "Studio"))
     let (_, id) = try rentalSample(app)
     let view = try #require(app.rentalView(id))
-    let answer = await app.writePacket(view)
+    let (answer, _) = await app.writePacket(view)
     #expect(answer?.value["body"]?.text?.hasPrefix("Return summary for Studio on ") == true)
     #expect(answer?.value["body"]?.text?.hasSuffix("Expected: 2.") == true)
   }

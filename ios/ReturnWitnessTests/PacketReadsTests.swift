@@ -1,4 +1,5 @@
 import HybridKitTesting
+import ReturnWitnessLogic
 import Testing
 @testable import ReturnWitness
 
@@ -34,9 +35,37 @@ struct PacketReadsTests {
     defer { rig.fixture.cleanUp() }
     let (_, id) = try rentalSample(rig.app)
     let view = try #require(rig.app.rentalView(id))
-    let result = await rig.app.writePacket(view)
-    #expect(result?.value["body"]?.text?.contains("Studio") == true)
+    let (answer, _) = await rig.app.writePacket(view)
+    #expect(answer?.value["body"]?.text?.contains("Studio") == true)
     checkDeviceCalls(rig, retry: retry)
+  }
+
+  @Test(arguments: ["Camera body", "Lens cap"])
+  func packetChecksWhichPartOwnsAMark(namedPart: String) async throws {
+    let draft = #"{"body":"{{SHOP}} on {{DATE}}. A small scratch by the grip on the \#(namedPart)."}"#
+    let rig = Rig(steps: [.answer(draft, source: .onDevice), .answer(draft, source: .onDevice)])
+    defer { rig.fixture.cleanUp() }
+    let starter = try #require(rig.app.starterKits.first)
+    let kit = try #require(rig.app.saveKit(name: starter.name, parts: starter.parts, editing: nil))
+    let id = try #require(rig.app.openRental(kit.id, due: .now))
+    try #require(rig.app.startReturn(id))
+    for part in kit.parts {
+      let marks = part.label == "Camera body"
+        ? [MarkDraft(partId: part.partId, text: "Small scratch by the grip", kind: .scratch)] : []
+      let confirmed = ConfirmedObservation(labelText: "", note: marks.first?.text ?? "", present: true, count: part.qty)
+      let capture = CaptureDraft(confirmed: confirmed, marks: marks)
+      try #require(rig.app.saveCapture(id, phase: .back, part: part.partId, view: .front, draft: capture))
+    }
+    let view = try #require(rig.app.rentalView(id))
+    try #require(view.counts.missing.isEmpty)
+    let (answer, reason) = await rig.app.writePacket(view)
+    if namedPart == "Camera body" {
+      #expect(answer?.value["body"]?.text?.contains(namedPart) == true)
+      #expect(reason == nil)
+    } else {
+      #expect(answer == nil)
+      #expect(reason == .wording)
+    }
   }
 }
 
@@ -51,10 +80,10 @@ extension PacketReadsTests {
     let request = try #require(rig.app.packetRequest(view))
     let backend = try #require(rig.app.ai.backend as? FakeBackend)
     #expect(!request.text.contains("Studio"))
-    #expect(await rig.app.writePacket(view, approved: request) == nil)
+    #expect(await rig.app.writePacket(view, approved: request).answer == nil)
     #expect(backend.requests.isEmpty)
     #expect(rig.app.recordSend(request))
-    #expect(await rig.app.writePacket(view, approved: request)?.value["body"]?.text?.contains("Studio") == true)
+    #expect(await rig.app.writePacket(view, approved: request).answer?.value["body"]?.text?.contains("Studio") == true)
     #expect(backend.requests.count == 2)
     #expect(backend.requests.allSatisfy { $0.prompt == request.text && $0.route.cloudModel != nil })
   }

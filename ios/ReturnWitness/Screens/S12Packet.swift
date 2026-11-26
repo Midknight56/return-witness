@@ -157,10 +157,10 @@ struct PacketScreen: SwiftUI.View {
     busy = true
     message = nil
     defer { busy = false }
-    let answer = await app.writePacket(view, approved: request)
+    let (answer, reason) = await app.writePacket(view, approved: request)
     guard !Task.isCancelled else { return }
     draft = answer?.value["body"]?.text
     source = answer?.chip
-    if draft == nil { message = "reason.schema" }
+    if draft == nil { message = reason == .wording ? "reason.wording" : "reason.schema" }
   }
 }

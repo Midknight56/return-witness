@@ -17,6 +17,20 @@ struct PacketSlotsTests {
     }
   }
 
+  @Test func sharedPacketMarkDrafts() throws {
+    let packet = try Fixtures.fixture("ai/f5_facts")
+    for group in try #require(packet["markCases"]?.array) {
+      let facts = try #require(group["facts"])
+      let slots = try #require(group["slots"]).decode([String: String].self)
+      for item in try #require(group["cases"]?.array) {
+        let name = try #require(item["name"]?.text)
+        let result = try checks.checkF5(#require(item["answer"]), facts: facts, slots: slots, words: words)
+        #expect(result.source.rawValue == item["source"]?.text, "\(name)")
+        #expect(result.reason?.rawValue == item["reason"]?.text, "\(name)")
+      }
+    }
+  }
+
   @Test func repeatedSlotsAndLocalFallback() throws {
     let packet = try Fixtures.fixture("ai/f5_facts")
     let facts = try #require(packet["facts"])
