@@ -1,0 +1,2 @@
+Describe what is in the picture in six words or fewer. Copy the visible label or tag text exactly, or use an empty string if there is none.
+Return one JSON object with "object", "label_text" and "marks". Always set "marks" to [].

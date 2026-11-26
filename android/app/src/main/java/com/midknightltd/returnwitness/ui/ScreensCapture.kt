@@ -124,7 +124,9 @@ private fun CaptureView(
                     accepted = proposal?.value?.marks.orEmpty().filter { mark ->
                         mark.text.isNotBlank() && mark.text.none(Char::isDigit)
                     }
-                    proposal?.value?.label_text?.takeIf { it.isNotBlank() && it.none(Char::isDigit) }?.let { label = it }
+                    proposal?.value?.label_text?.takeIf {
+                        it.isNotBlank() && (answerSide == Side.DEVICE || it.none(Char::isDigit))
+                    }?.let { label = it }
                     message = S(if (proposal == null) "reason.picture_refused" else "capture.proposal_waiting")
                 } finally {
                     busy = false
@@ -174,7 +176,9 @@ private fun CaptureView(
     if (skip) {
         RwField(S("capture.skip_reason"), why) { why = it.take(ReturnRules.returnLimit("confirmed_note_max")) }
     } else {
-        proposal?.value?.`object`?.takeIf { it.isNotBlank() && it.none(Char::isDigit) }?.let {
+        proposal?.value?.`object`?.takeIf {
+            it.isNotBlank() && (proposal?.side == Side.DEVICE || it.none(Char::isDigit))
+        }?.let {
             AdaptiveTableRow(S("capture.object"), it)
         }
         AnswerChip(answerSide)

@@ -100,3 +100,10 @@ describe('invented AI examples', () => {
     expect(checkF4(answer, kit, fallback as Parameters<typeof checkF4>[2])).toEqual(expected);
   });
 });
+
+it('a recorded part comparison with a checked change is different', async () => {
+  const { compare } = await import('../fixtures/ai/recorded_device_answers.json');
+  expect(checkF3(compare, 'Small scratch by the grip')).toEqual({
+    same: false, changes: [{ ...compare.changes[0], status: 'unsure' }],
+  });
+});

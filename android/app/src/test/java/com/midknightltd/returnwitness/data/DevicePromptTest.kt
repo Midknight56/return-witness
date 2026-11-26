@@ -47,7 +47,10 @@ class DevicePromptTest {
         val world = world(F1, """{"object": "black camera body", "label_text": "", "marks": []}""")
         val picture = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
         assertNotNull(world.core.pictureProposal("Camera body", picture, picture.byteCount))
-        assertNoSchemaText(world.engine.calls.first { it.spec.feature == F1 }.prompt)
+        val prompt = world.engine.calls.first { it.spec.feature == F1 }.prompt
+        assertNoSchemaText(prompt)
+        assertContains(prompt, """Always set "marks" to []""")
+        assertFalse("scratch" in prompt)
     }
 
     @Test fun theCompareAndPacketPromptsOnThePhoneHaveAnExampleAndNoSchema() {
@@ -68,67 +71,20 @@ class DevicePromptTest {
         assertEquals(emptyList(), world(F2, "```json\n$schema\n```").core.noteMarks(note, listOf("Camera body")))
     }
 
-    // The Pixel's own packet answers (25 Nov 2026, probe log). After an example that read "2 parts checked. 1 new mark"
-    // it counted the marks itself ("2 marks"), a number the records do not hold, and the summary was refused. After an
-    // example of facts and their answer, shown before the real facts, it said only what the records say.
-    private val afterCountExample = """```json
-{
-"body": "Returned to {{SHOP}} on {{DATE}}. 1 expected, 1 out, 1 back. 2 marks: Small scratch on the top left corner (unsure), a new scratch on the lens hood (unsure)."
-}
-```"""
-    private val afterFactsExample = """```json
-{
-"body": "Returned to {{SHOP}} on {{DATE}}. Expected: 1. Out: 1. Back: 1. Unsure mark: Small scratch on the top left corner, a new scratch on the lens hood."
-}
-```"""
-
-    /** One part out and back, with the two unsure marks the Pixel's rental held. */
-    private suspend fun Core.markedReturn(): String {
-        assertTrue(createShop("Pine Camera", "Starter kit", "Camera body"))
-        val kit = assertNotNull(saveKit(null, "Set", listOf(Part(newId(), "Camera body", 1, null, listOf(View.FRONT)))))
-        val rental = assertNotNull(openRental(kit.id, "2026-12-01", "", ""))
-        val part = kit.parts.single().part_id
-        assertNotNull(confirm(rental.id, Phase.OUT, part, View.FRONT, ConfirmedObservation("", "", true, 1)))
-        assertTrue(beginReturn(rental.id))
-        val marks = listOf("Small scratch on the top left corner", "a new scratch on the lens hood").map { ProposedMark(it, MarkKind.SCRATCH) }
-        assertNotNull(confirm(rental.id, Phase.BACK, part, View.FRONT, ConfirmedObservation("", "", true, 1), marks = marks))
-        return rental.id
-    }
-
-    private suspend fun TestScope.packet(vararg answers: FakeAnswer): PacketSummary {
-        val core = DebugWorld(backgroundScope, device = FakeDeviceControl(DeviceStatus.AVAILABLE),
-            world = FakeWorld(online = false, deviceAvailable = true), answers = answers.toList(), online = false).core
+    @Test fun thePhoneUsesOnlyTheClosingSentence() = runTest {
+        val closing = "Thank you for renting with us."
+        val world = world(F5, """{"body":"$closing"}""")
+        val core = world.core
         core.start()
-        val id = core.markedReturn()
-        return assertNotNull(core.writePacket(id, deviceOnly = true))
-    }
-
-    @Test fun thePhonesPacketSummaryIsWritten() = runTest {
-        val summary = packet(FakeAnswer(F5, match = "Example facts:", text = afterFactsExample), FakeAnswer(F5, text = afterCountExample))
-        assertEquals("model", summary.source, "${summary.reason}: ${summary.body}")
-        assertTrue("Expected: 1. Out: 1. Back: 1." in summary.body, summary.body)
-        assertTrue(summary.body.startsWith("Returned to Pine Camera on "), summary.body)
-    }
-
-    @Test fun theNumberCheckStays() = runTest {
-        assertEquals("number", packet(FakeAnswer(F5, text = afterCountExample)).reason)
-    }
-
-    @Test fun theExampleStandsBeforeTheFactsAndItsNumbersAreNoRealCount() {
-        val prompt = devicePrompt(F5, KitPrompt("Write a summary.\n\nFacts: {\"counts\":1}")).text
-        assertTrue(prompt.indexOf("Example answer:") < prompt.indexOf("Facts: {\"counts\":1}"), prompt)
-        assertTrue(prompt.endsWith("Facts: {\"counts\":1}"), prompt)
-        val example = prompt.substringAfter("Example answer:").lineSequence().first()
-        val numbers = Regex("[0-9]+").findAll(example).map { it.value.toInt() }.toList()
-        assertTrue(numbers.isNotEmpty() && numbers.all { it >= 50 }, "$numbers")
-    }
-
-    @Test fun aSummaryThatRepeatsTheExampleIsRefused() = runTest {
-        val echoed = devicePrompt(F5, KitPrompt("")).text.substringAfter("Example answer:").lineSequence().first().trim()
-        assertEquals("builtin", packet(FakeAnswer(F5, text = echoed)).source)
-        // The example's mark with the real counts: no record holds it.
-        val borrowed = """{"body":"Returned to {{SHOP}} on {{DATE}}. Expected: 1. Out: 1. Back: 1. Unsure mark: a torn strap."}"""
-        assertEquals("builtin", packet(FakeAnswer(F5, text = borrowed)).source)
+        val rental = core.testRental()
+        val summary = assertNotNull(core.writePacket(rental.id, deviceOnly = true))
+        assertEquals("model", summary.source)
+        assertEquals("${assertNotNull(core.builtinPacket(rental.id)).body}\n$closing", summary.body)
+        val prompt = world.engine.calls.single { it.spec.feature == F5 }.prompt
+        assertNoSchemaText(prompt)
+        assertContains(prompt, closing)
+        assertFalse("Facts:" in prompt)
+        assertFalse("{{SHOP}}" in prompt)
     }
 
     private fun schemaFile(id: String) = if (id == F3) "f3_compare_part" else id

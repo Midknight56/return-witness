@@ -82,7 +82,7 @@ private data class PartAnswer(val same: Boolean, val changes: List<JsonObject>) 
             back.any { exactQuote(it, quote, limit) }
         }.map { change -> JsonObject(change + ("status" to JsonPrimitive(MarkStatus.unsure.name))) }
         return buildJsonObject {
-            put("same", same)
+            put("same", same && checked.isEmpty())
             put("changes", JsonArray(checked))
         }
     }

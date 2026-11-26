@@ -2,8 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Signed } from '@shared/logic/records';
 import { closeGuard } from '@shared/logic/closeGuard';
-import { checkF5, skippedLine, withoutHeading } from '@shared/logic/packetSlots';
-import { plainAnswer } from '@kit';
+import { checkF5, skippedLine } from '@shared/logic/packetSlots';
 import { writePacket } from '../ai/features';
 import { sourceSide } from '../ai/jobNote';
 import { app, guarded, toast } from '../app/core';
@@ -18,17 +17,13 @@ import { CloseReason, SignaturePicture } from './S11Sign';
 
 type PacketView = RentalView & { shop: string; draft?: unknown; source?: ChipSource; summaryTools?: ComponentChildren; afterOpen?: ComponentChildren };
 const slots = (view: PacketView) => ({ SHOP: view.shop, DATE: savedText(view.rental.back_at ?? view.rental.out_at) });
-/** A model's draft with its markdown marks taken off, before the checks fill in the shop's own words. Bold marks go
- *  first, whole: plainAnswer keeps one with no partner, and pairs one around a single character with a later one. */
-export const plainDraft = (draft: unknown) => typeof (draft as { body?: unknown } | undefined)?.body === 'string'
-  ? { ...(draft as { body: string }), body: plainAnswer((draft as { body: string }).body.replaceAll('**', '')) } : draft;
 const phases = ['out', 'back'] as const;
 const parties = ['staff', 'renter'] as const;
 
 export function PacketPreview(view: PacketView) {
   const { rental, kit, observations, marks, draft, source, summaryTools, afterOpen } = view;
   const facts = packetFacts(view);
-  const summary = checkF5(plainDraft(draft), facts, slots(view));
+  const summary = checkF5(draft, facts, slots(view));
   const unresolved = marks.filter((mark) => mark.status === 'unsure');
   const needsSignatures = !phases.every((phase) => parties.every((party) => rental.signed[`${phase}_${party}`]));
   // Board 04: the kit name, the preview card with Write summary in it, the open items, then the copy steps as rows.
@@ -84,34 +79,33 @@ export function Packet(view: PacketView) {
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<unknown>();
   const [source, setSource] = useState<ChipSource>();
-  const [refused, setRefused] = useState(false);
+  const [refused, setRefused] = useState<'schema' | 'wording' | null>(null);
 
   async function write(cloud: boolean) {
     if (busy) return;
     setBusy(true);
-    setRefused(false);
+    setRefused(null);
     try {
       const version = app.repo;
-      const answer = await guarded(() => writePacket(packetFacts(view), slots(view), cloud));
+      const result = await guarded(() => writePacket(packetFacts(view), slots(view), cloud));
       if (version !== app.repo) return;
+      const answer = result?.answer;
       setDraft(answer?.value);
       setSource(answer ? sourceSide(answer) : null);
-      setRefused(!answer);
+      setRefused(result?.reason ?? (result ? null : 'schema'));
     } finally {
       setBusy(false);
     }
   }
 
+  const summary = checkF5(draft, packetFacts(view), slots(view));
+
   async function share() {
     const title = t('packet.title');
-    const facts = packetFacts(view);
-    const basic = checkF5(undefined, facts, slots(view)).body;
-    const summary = checkF5(plainDraft(draft), facts, slots(view));
     const reason = view.rental.close_reason;
     const signatures = t(`reason.${closeGuard(view.rental).reason}`);
-    // The heading once: the code's heading and facts, then the model's summary without its own copy of the heading.
     const text = [
-      view.kit.name, basic, summary.source === 'model' ? withoutHeading(summary.body, basic) : null, signatures,
+      view.kit.name, summary.body, signatures,
       reason ? t('packet.close_reason') + ': ' + reason : null,
     ].filter(Boolean).join('\n\n');
     try {
@@ -133,7 +127,7 @@ export function Packet(view: PacketView) {
       <Button disabled={busy} onClick={() => void write(true)}><Icon name="cloud" />{t('packet.in_cloud')}</Button>
     </div>}
     {busy && <p role="status" class="flush">{t('common.reading')}</p>}
-    {refused && <p role="status" class="flush">{t('reason.schema')}</p>}
+    {refused && <p role="status" class="flush">{t(`reason.${refused}`)}</p>}
   </div>;
   const copies = <div class="rw-noprint"><ListCard>
     <ListRow lead="compare" name={t('pair.title')} onClick={() => go(rentalRoute('pair', id))} />

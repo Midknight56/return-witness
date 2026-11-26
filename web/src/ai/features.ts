@@ -1,4 +1,4 @@
-import { plainAnswer, type CallInput, type FeatureSpec } from '@kit';
+import { plainAnswer, type CallInput, type FeatureSpec, type RunResult } from '@kit';
 import { checkF1, checkF2, checkF3 } from '@shared/logic/aiChecks';
 import { cloudBody, type PacketFacts, type PartNotes } from '@shared/logic/cloudBody';
 import { checkF5 } from '@shared/logic/packetSlots';
@@ -7,7 +7,8 @@ import picturePrompt from '@shared/prompts/f1_picture.txt?raw';
 import marksPrompt from '@shared/prompts/f2_note_marks.txt?raw';
 import partPrompt from '@shared/prompts/f3_compare.txt?raw';
 import kitPrompt from '@shared/prompts/f4_compare_kit.txt?raw';
-import packetPrompt from '@shared/prompts/f5_packet.txt?raw';
+import devicePicturePrompt from '@shared/prompts/f1_device_picture.txt?raw';
+import packetPrompt from '@shared/prompts/f5_closing.txt?raw';
 import { app, askUp, cloudOpen } from '../app/core';
 import { blobBase64 } from '../data/photos';
 
@@ -40,6 +41,14 @@ function plainProposal<T extends NonNullable<ReturnType<typeof checkF1>>>(checke
   } };
 }
 
+function devicePicture(answer: RunResult) {
+  const checked = checkF1(answer.value);
+  if (!checked) return null;
+  const proposal = plainProposal({ proposal: { ...checked.proposal, marks: [] } }).proposal;
+  if (!proposal.object.trim() && !proposal.label_text.trim()) return null;
+  return { proposal, answer: { ...answer, value: proposal, text: JSON.stringify(proposal) } };
+}
+
 export function containsPersonal(text: string) {
   const values = app.repo.snap().rentals.flatMap(({ renter_name, renter_contact }) => [renter_name ?? '', renter_contact ?? '']);
   return personalHit(text, values);
@@ -54,9 +63,10 @@ export async function readPartPicture(photo: Blob, label: string, allowCloud: bo
     prompt: picturePrompt.trim() + '\n\n' + JSON.stringify({ part_label: label }),
     attachments: [{ mimeType: photo.type, base64, bytes: photo.size, label }],
   };
-  const local = await router.runChecked('f1_picture', input, { opts: { mode: 'ONLY_ON_DEVICE', signal } });
-  const checked = local.ok ? checkF1(local.value) : null;
-  if (checked?.proposal.object.trim()) return { ...plainProposal(checked), answer: local };
+  const deviceInput = { ...input, prompt: devicePicturePrompt.trim() };
+  const local = await router.runChecked('f1_picture', deviceInput, { opts: { mode: 'ONLY_ON_DEVICE', signal } });
+  const checked = local.ok ? devicePicture(local) : null;
+  if (checked) return checked;
   if (!allowCloud || !app.signal.online() || owner !== app.store || signal?.aborted) return null;
   if (!app.hybrid.config.cloudEnabled()) return null;
 
@@ -76,6 +86,7 @@ export async function readPartPicture(photo: Blob, label: string, allowCloud: bo
       ...input,
       attachments: [{ mimeType: photo.type, base64: body.image, bytes: photo.size, label: body.part_label }],
     }, { mode: 'ONLY_IN_CLOUD', consentGiven: true, signal });
+    if (answer.source === 'device') return devicePicture(answer);
     const result = checkF1(answer.value);
     return result?.proposal.object.trim() ? { ...plainProposal(result), answer } : null;
   } catch {
@@ -110,20 +121,22 @@ export function kitCompareInput(parts: readonly PartNotes[]): CallInput {
 export async function writePacket(facts: PacketFacts, slots: { SHOP: string; DATE: string }, cloud: boolean) {
   const { router, preview } = app.hybrid;
   const owner = app.store;
-  const body = JSON.stringify(cloudBody('F5', facts));
-  if (containsPersonal(body)) return null;
-  const input = { prompt: fill(packetPrompt, { facts: body }) };
+  const input = { prompt: packetPrompt.trim() };
+  const checked = (answer: Awaited<ReturnType<typeof router.runChecked>>) => {
+    if (!answer.ok) return { answer: null, reason: 'schema' } as const;
+    const summary = checkF5(answer.value, facts, slots);
+    return summary.source === 'model' ? { answer, reason: null } : { answer: null, reason: summary.reason };
+  };
   if (cloud && app.signal.online() && app.hybrid.config.cloudEnabled()) {
     preview.assertClean?.(input.prompt);
     const desc = router.describe('f5_packet', input);
     const approved = await askUp(desc) === 'send';
-    if (owner !== app.store) return null;
+    if (owner !== app.store) return { answer: null, reason: 'schema' } as const;
     if (approved && cloudOpen()) {
-      const answer = await router.runChecked('f5_packet', input, { opts: { consentGiven: true } });
-      if (answer.ok && checkF5(answer.value, facts, slots).source === 'model') return answer;
-      return null;
+      const answer = await router.runChecked('f5_packet', input, { opts: { mode: 'ONLY_IN_CLOUD', consentGiven: true } });
+      return checked(answer);
     }
   }
   const answer = await router.runChecked('f5_packet', input, { opts: { mode: 'ONLY_ON_DEVICE' } });
-  return answer.ok && checkF5(answer.value, facts, slots).source === 'model' ? answer : null;
+  return checked(answer);
 }

@@ -1,0 +1,21 @@
+{
+  "pictures": [
+    {"object":"Camera body","label_text":"","marks":[{"text":"Small scratch on top left","kind":"scratch"},{"text":"Minor dent on the body","kind":"dent"},{"text":"Dusty area on the bottom","kind":"dirt"}]},
+    {"object":"Camera body","label_text":"EOS","marks":[{"text":"Small dent near lens mount","kind":"dent"},{"text":"Dust on lens mount","kind":"dirt"}]},
+    {"object":"Mount plate","label_text":"","marks":[{"text":"small dent","kind":"dent"},{"text":"crack","kind":"crack"}]}
+  ],
+  "facts": {
+    "counts":{"expected":8,"out":8,"back":7},
+    "missing":[{"part_id":"charger","label":"Battery charger","missing":1}],
+    "marks":[{"text":"Small scratch by the grip","status":"unsure"}]
+  },
+  "slots":{"SHOP":"Gear shop","DATE":"Today"},
+  "bodies": [
+    "**Counts:** There were expected 8 items, and 8 items were returned. 7 items were back (presumably returned successfully).",
+    "Expected items: 8\n* Received items: 8\n* Returned items: 7",
+    "Expected 8 items, 8 items were received, and 7 items were back.",
+    "On {{DATE}}, {{SHOP}} had an expected count of 8 items, with an actual count of 8 items. 7 items were back.",
+    "The expected count was 8, and the actual count was 8, with 7 items back."
+  ],
+  "compare":{"same":true,"changes":[{"quote":"Small scratch by the grip","kind":"scratch"}]}
+}

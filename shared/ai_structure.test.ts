@@ -42,13 +42,15 @@ it('keeps bare numbers beyond zero and one out of AI logic', () => {
 
 it('keeps charge and blame words out of every prompt the What goes up sheet can show (F1, F4, F5 go to the cloud)', () => {
   const banned = /\b(?:money|costs?|charges?|charged|fees?|fines?|prices?|payments?|pay|paid|liable|liability|faults?|blam(?:e[ds]?|ing)|responsib(?:le|ility)|caused)\b/iu;
-  for (const name of ['f1_picture', 'f4_compare_kit', 'f5_packet']) {
+  for (const name of ['f1_picture', 'f4_compare_kit', 'f5_packet', 'f5_closing']) {
     const text = readFileSync(new URL(`prompts/${name}.txt`, import.meta.url), 'utf8');
     expect(text.match(banned)?.[0] ?? null, name).toBeNull();
   }
 });
 
-it('asks the return summary for both slots, so the draft can carry the shop name and the date', () => {
-  const text = readFileSync(new URL('prompts/f5_packet.txt', import.meta.url), 'utf8');
-  expect(text).toContain('Keep {{SHOP}} and {{DATE}} as slots in the body.');
+it('asks only for the closing sentence', () => {
+  const text = read('./prompts/f5_closing.txt');
+  expect(text).toContain('Thank you for renting with us.');
+  expect(text).toContain('"body" set to the sentence only');
+  expect(text).not.toMatch(/[{}0-9]|Facts:/);
 });

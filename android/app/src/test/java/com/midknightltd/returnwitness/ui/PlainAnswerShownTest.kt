@@ -38,7 +38,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 // A phone model answered "1. **Circle**" and the screen showed the asterisks (Pixel, 25 Nov 2026). A model's own words
-// are shown as plain text: on Try it, in a picture reading and in a written summary.
+// are shown as plain text on Try it and in a picture reading.
 @RunWith(RobolectricTestRunner::class)
 class PlainAnswerShownTest {
     @get:Rule val rule = createComposeRule()
@@ -69,17 +69,18 @@ class PlainAnswerShownTest {
         val read = assertNotNull(core.pictureProposal("Camera body", Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888), 3)).value
         assertEquals("Camera body", read.`object`)
         assertEquals("AC", read.label_text)
-        assertEquals(listOf("Scratch on the grip"), read.marks.map { it.text })
+        assertTrue(read.marks.isEmpty())
     }
 
-    @Test fun aWrittenSummaryHasNoMarkdownMarksAndKeepsTheShopsOwnName() = runBlocking {
-        val core = world("f5_packet", """{"body":"**Return** summary for {{SHOP}} on {{DATE}}."}""")
+    @Test fun packetKeepsTheShopsOwnNameAndRefusesMarkdownInTheClosing() = runBlocking {
+        val core = world("f5_packet", """{"body":"**Thank you for renting with us.**"}""")
         core.start()
         assertTrue(core.createShop("Pine *Camera* Co", "Starter", "Part"))
         val kit = assertNotNull(core.saveKit(null, "Set", listOf(Part(core.newId(), "Charger", 1, null, listOf(View.FRONT)))))
         val id = assertNotNull(core.openRental(kit.id, "2026-12-01", "", "")).id
         val summary = assertNotNull(core.writePacket(id, deviceOnly = true))
-        assertEquals("model", summary.source)
+        assertEquals("builtin", summary.source)
+        assertEquals("wording", summary.reason)
         assertTrue(summary.body.startsWith("Return summary for Pine *Camera* Co on "), summary.body)
     }
 }

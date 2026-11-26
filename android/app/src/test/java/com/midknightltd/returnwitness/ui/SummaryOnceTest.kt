@@ -33,8 +33,6 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-// The model is asked for the whole summary, so its summary takes the built in one's place in the preview, as on web.
-// Both showed, and the heading read twice.
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w390dp-h1500dp-xxhdpi")
 class SummaryOnceTest {
@@ -44,11 +42,11 @@ class SummaryOnceTest {
     @After fun tearDown() = scope.cancel()
     @Before fun setUp() = TestShared.install()
 
-    @Test fun aModelSummaryTakesTheBuiltInOnesPlace() {
+    @Test fun aClosingSentenceFollowsTheBuiltInSummaryOnce() {
         val core = DebugWorld(
             scope, device = FakeDeviceControl(DeviceStatus.AVAILABLE),
             world = FakeWorld(online = false, deviceAvailable = true),
-            answers = listOf(FakeAnswer(feature = "f5_packet", text = """{"body":"Return summary for {{SHOP}} on {{DATE}}. One charger is out."}""")),
+            answers = listOf(FakeAnswer(feature = "f5_packet", text = """{"body":"Thank you for renting with us."}""")),
             online = false,
         ).core
         runBlocking { core.start() }
@@ -61,8 +59,9 @@ class SummaryOnceTest {
         heads().assertCountEquals(1)
         val write = hasText(S("packet.on_device"), ignoreCase = true) and hasClickAction()
         rule.onNode(write).performScrollTo().performClick()
-        rule.waitUntil(20_000) { rule.onAllNodesWithText("One charger is out.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(20_000) { rule.onAllNodesWithText("Thank you for renting with us.", substring = true).fetchSemanticsNodes().isNotEmpty() }
         heads().assertCountEquals(1)
+        rule.onAllNodesWithText("Expected: 1. Out: 0. Back: 0.", substring = true).assertCountEquals(1)
         rule.onAllNodesWithText(S("chip.device")).assertCountEquals(1)
     }
 }

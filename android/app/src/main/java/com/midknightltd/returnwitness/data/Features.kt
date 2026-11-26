@@ -87,14 +87,12 @@ private suspend fun Core.askBeforeCloud(id: String, prompt: KitPrompt, alwaysAsk
     }
 }
 
-/** The mark the packet's example names: no real record is expected to hold it. */
-private const val EXAMPLE_MARK = "a torn strap"
-
 // A phone model given the raw schema text echoes the schema back instead of answering (Pixel, 25 Nov 2026). The phone
 // gets one example answer instead; the schema check in decodeAnswer still refuses anything that breaks the schema.
 private val deviceExamples = mapOf(
-    F1 to """Answer with one JSON object and nothing else. object: what the object is, 6 words or fewer. label_text: label or tag words copied exactly, empty if none. marks: up to 3, each with text and kind (scratch, dent, crack, missing_piece, dirt or other).
-Example answer: {"object":"black camera body","label_text":"EOS 90D","marks":[{"text":"scratch on the lens hood","kind":"scratch"}]}""",
+    // The example shows one list item so the phone's model sees the shape; it names no damage, and a device
+    // answer's marks are dropped.
+    F1 to """Example answer: {"object":"black camera body","label_text":"EOS 90D","marks":[{"text":"none","kind":"other"}]}""",
     F2 to """Answer with one JSON object and nothing else. Each mark has part_label, text copied from the note, and kind (scratch, dent, crack, missing_piece, dirt or other). If the note names no marks, answer {"marks":[]}.
 Example note: The tripod has a dent on the left leg.
 Example part labels: ["Tripod"]
@@ -104,35 +102,14 @@ Now answer for the note above.""",
 Example BEFORE: clean, no marks. Example AFTER: a new dent on the lid.
 Example answer: {"same":false,"changes":[{"quote":"a new dent on the lid","kind":"dent"}]}
 Now answer for the notes above.""",
-    F5 to """Answer with one JSON object and nothing else: {"body": the summary}.
-Example facts: {"counts":{"expected":83,"out":83,"back":83},"missing":[],"marks":[{"text":"$EXAMPLE_MARK","status":"unsure"}]}
-Example answer: {"body":"Returned to {{SHOP}} on {{DATE}}. Expected: 83. Out: 83. Back: 83. Unsure mark: $EXAMPLE_MARK."}""",
+    F5 to """Example answer: {"body":"Thank you for renting with us."}""",
 )
 
-/**
- * The phone's prompt: the example after the words, except for the packet. There the example (facts and their answer)
- * stands before the real facts: after an example that read "2 parts checked. 1 new mark" the phone counted the marks
- * itself, a number the records do not hold, and the summary was refused (Pixel, 25 Nov 2026). Its numbers are ones no
- * real kit is expected to hold, so a copied number fails the number check.
- */
-internal fun devicePrompt(id: String, prompt: KitPrompt): KitPrompt {
-    val example = deviceExamples.getValue(id)
-    val facts = prompt.text.lastIndexOf("Facts: ")
-    if (id != F5 || facts < 0) return prompt.plus(example)
-    return KitPrompt(prompt.text.substring(0, facts) + example + "\n\n" + prompt.text.substring(facts), prompt.image, prompt.imageBytes, prompt.pdf)
-}
-
-/** A phone draft that names the example's mark when no record does: the example's words, not the return's. */
-private fun borrowsExample(answer: FeatureAnswer, facts: JsonObject): Boolean =
-    answer.side == Side.DEVICE && EXAMPLE_MARK in answer.data.toString() && EXAMPLE_MARK !in facts.toString()
+internal fun devicePrompt(id: String, prompt: KitPrompt): KitPrompt =
+    prompt.plus(deviceExamples.getValue(id))
 
 private suspend fun Core.deviceAnswer(id: String, prompt: KitPrompt): FeatureAnswer? =
     decodeAnswer(id, router.text(id, devicePrompt(id, prompt), Side.DEVICE))
-
-private suspend fun Core.approvedAnswer(id: String, prompt: KitPrompt): FeatureAnswer? {
-    if (!online || !askBeforeCloud(id, prompt) || !online) return null
-    return decodeAnswer(id, router.text(id, prompt, Side.CLOUD))
-}
 
 private fun FeatureAnswer.source(): com.midknightltd.returnwitness.logic.Side =
     when (side) {
@@ -152,17 +129,20 @@ internal suspend fun Core.pictureProposal(label: String, image: Bitmap?, size: I
     val id = F1
     val prompt = domainPrompt(id, emptyMap(), image, size).plus(JsonPrimitive(label).toString())
     fun checked(answer: FeatureAnswer?): PictureProposal? {
-        val data = checkF1(answer?.data)?.get("proposal") ?: return null
+        if (answer == null) return null
+        val data = checkF1(answer.data)?.get("proposal") ?: return null
         // The model's words as plain text: no markdown marks reach the form.
         val proposal = StoreJson.decodeFromJsonElement<ProposedObservation>(data).let { read ->
             read.copy(`object` = plainAnswer(read.`object`), label_text = plainAnswer(read.label_text),
-                marks = read.marks.map { it.copy(text = plainAnswer(it.text)) })
+                marks = if (answer.side == Side.CLOUD) read.marks.map { it.copy(text = plainAnswer(it.text)) }
+                    else emptyList())
         }
         if (proposal.`object`.isBlank() && proposal.label_text.isBlank() && proposal.marks.none { it.text.isNotBlank() })
             return null
-        return PictureProposal(proposal, answer!!.source(), answer.model)
+        return PictureProposal(proposal, answer.source(), answer.model)
     }
-    checked(deviceAnswer(id, prompt))?.let { return it }
+    val device = domainPrompt("f1_device_picture", emptyMap(), image, size)
+    checked(deviceAnswer(id, device))?.let { return it }
     if (!online || !askBeforeCloud(id, prompt, alwaysAsk = true) || !online) return null
     return checked(decodeAnswer(id, router.text(F1, prompt, Side.CLOUD)))
 }
@@ -317,13 +297,10 @@ private fun Core.packetInputs(id: String): DraftInputs? {
         })
         put("counts", StoreJson.encodeToJsonElement(count.counts))
         put("missing", StoreJson.encodeToJsonElement(count.missing))
-        // The parts' names stay on the device: the summary check keeps each mark with its own part.
-        put("parts", buildJsonArray { kit.parts.forEach { add(JsonPrimitive(it.label)) } })
         put("marks", buildJsonArray {
             snapshot.marks(id).forEach { mark -> add(buildJsonObject {
                 put("text", mark.text)
                 put("status", mark.status.name)
-                kit.parts.firstOrNull { it.part_id == mark.part_id }?.let { put("part", it.label) }
             }) }
         })
     }
@@ -339,20 +316,14 @@ internal fun Core.builtinPacket(id: String): PacketSummary? =
 
 internal suspend fun Core.writePacket(id: String, deviceOnly: Boolean = false): PacketSummary? {
     val inputs = packetInputs(id) ?: return null
-    val prompt = domainPrompt(F5, mapOf("facts" to cloudBody("F5", inputs.facts).toString()))
-    val cloud = if (deviceOnly) null else approvedAnswer(F5, prompt)
-    val model = cloud ?: deviceAnswer(F5, prompt)
+    val prompt = domainPrompt("f5_closing", emptyMap())
+    val cloud = !deviceOnly && online && askBeforeCloud(F5, prompt)
+    val model = if (cloud) {
+        if (online) decodeAnswer(F5, router.text(F5, prompt, Side.CLOUD)) else null
+    } else deviceAnswer(F5, prompt)
     if (packetInputs(id) != inputs) return null
-    val draft = model?.takeUnless { borrowsExample(it, inputs.facts) }?.data
-    val summary = checkF5(draft?.let(::plainDraft), inputs.facts, inputs.slots)
+    val summary = checkF5(model?.data, inputs.facts, inputs.slots)
     return if (summary.source == "model") summary.copy(side = model?.source()) else summary
-}
-
-/** A model's draft with its markdown marks taken off, before the checks fill in the shop's own words. Bold marks go
- *  first, whole: plainAnswer keeps one with no partner, and pairs one around a single character with a later one. */
-internal fun plainDraft(draft: JsonObject): JsonObject {
-    val body = (draft["body"] as? JsonPrimitive)?.takeIf { it.isString } ?: return draft
-    return JsonObject(draft + ("body" to JsonPrimitive(plainAnswer(body.content.replace("**", "")))))
 }
 
 const val MODEL_TEST = "model_test"

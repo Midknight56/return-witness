@@ -47,12 +47,13 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val ink = Tokens.p.shade.toArgb()
+    val summary = draft?.body ?: report?.body
 
     fun export(out: OutputStream) {
-        requireNotNull(report)
+        requireNotNull(summary)
         requireNotNull(rental)
         requireNotNull(kit)
-        writePdf(out, core, kit, rental, report.body, draft?.takeIf { it.source == "model" }?.body, pairs,
+        writePdf(out, core, kit, rental, summary, pairs,
             notCountedIds(ws.observations(id), ws.revisions(id)), ink)
     }
 
@@ -145,9 +146,8 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
         }
         RwCard {
             RwLabel(S("packet.preview"))
-            // The model is asked for the whole summary: its summary takes the built in one's place, as on web.
             val written = draft?.takeIf { it.source == "model" }
-            RwText(written?.body ?: report.body)
+            RwText(requireNotNull(summary))
             AnswerChip(written?.side)
             if (draft?.reason != null) RwText(S("reason.${draft?.reason}"))
             if (busy) RwText(S("common.reading"))
@@ -226,8 +226,7 @@ private fun writePdf(
     core: Core,
     kit: Kit,
     rental: Rental,
-    facts: String,
-    draft: String?,
+    summary: String,
     pairs: List<ObservationPair>,
     skipped: Set<String>,
     ink: Int,
@@ -237,7 +236,7 @@ private fun writePdf(
     try {
         paper.line(S("packet.title"))
         paper.line(kit.name)
-        packetText(facts, draft).forEach(paper::line)
+        paper.line(summary)
         rental.close_reason?.let { paper.line(S("packet.close_reason")); paper.line(it) }
         paper.line(S("pair.title"))
         for (pair in pairs) {

@@ -12,52 +12,39 @@ class PacketSlotsTest {
 
     private val fixture = TestShared.fixture("ai/f5_facts.json")
 
-    @Test fun thePromptAsksForBothSlots() {
-        // A draft without {{SHOP}} and {{DATE}} is thrown away for the basic summary.
-        assertContains(Shared.text("prompts/f5_packet.txt"), "Keep {{SHOP}} and {{DATE}} as slots in the body.")
-    }
-
-    @Test fun allSharedCases() {
-        for (row in TestShared.cases(fixture, "cases")) {
-            val name = row.getValue("name").jsonPrimitive.content
-            val packet = checkF5(row["answer"], fixture.getValue("facts").jsonObject, fixture.getValue("slots").jsonObject)
-            assertEquals(row["source"]?.jsonPrimitive?.content, packet.source, name)
-            assertEquals(row["reason"]?.jsonPrimitive?.content, packet.reason, name)
-            row["body"]?.let { assertEquals(it.jsonPrimitive.content, packet.body, name) }
-        }
-    }
-
-    /** A sentence that repeats a mark may name only the mark's own part: the model put a mark on the missing part. */
-    @Test fun aMarkStaysWithItsOwnPart() {
-        for (group in TestShared.cases(fixture, "markCases")) {
-            for (row in TestShared.cases(group, "cases")) {
-                val packet = checkF5(row["answer"], group.getValue("facts").jsonObject, group.getValue("slots").jsonObject)
-                val name = row.getValue("name").jsonPrimitive.content
-                assertEquals(row["source"]?.jsonPrimitive?.content, packet.source, name)
-                assertEquals(row["reason"]?.jsonPrimitive?.content, packet.reason, name)
-            }
-        }
-    }
-
-    @Test fun starterKitDrafts() {
-        val failures = mutableListOf<String>()
-        for (group in TestShared.cases(fixture, "returnCases")) {
+    @Test fun theOldDraftsLeaveTheBasicSummary() {
+        val groups = listOf(fixture) + TestShared.cases(fixture, "markCases") + TestShared.cases(fixture, "returnCases")
+        for (group in groups) {
             val facts = group.getValue("facts").jsonObject
             val slots = group.getValue("slots").jsonObject
+            val basic = checkF5(null, facts, slots).body
             for (row in TestShared.cases(group, "cases")) {
-                val answer = row.getValue("answer")
-                val source = row.getValue("source").jsonPrimitive.content
-                val reason = row["reason"]?.jsonPrimitive?.content
-                val body = row["body"]?.jsonPrimitive?.content
-                val packet = checkF5(answer, facts, slots)
-                if (packet.source != source || packet.reason != reason || (body != null && packet.body != body)) {
-                    val details = "${row["name"]}: facts=$facts slots=$slots draft=$answer expected=$source/$reason actual=$packet"
-                    if (source == "model" && packet.source != "model") System.err.println(details)
-                    failures.add(details)
-                }
+                val packet = checkF5(row["answer"], facts, slots)
+                assertEquals("builtin", packet.source, row["name"].toString())
+                assertEquals(basic, packet.body, row["name"].toString())
             }
         }
-        assertTrue(failures.isEmpty(), failures.joinToString("\n"))
+    }
+
+    @Test fun invalidClosingSentencesLeaveTheBasicSummary() {
+        val facts = fixture.getValue("facts").jsonObject
+        val slots = fixture.getValue("slots").jsonObject
+        val basic = checkF5(null, facts, slots)
+        val invalid = listOf(
+            "Thank you for renting with us. Thank you.",
+            "Thank you for renting with us!",
+            "Thank you for renting with 8.",
+            "Thank you from {{SHOP}}.",
+            "Thank you [today].",
+            "Thank you from Pine Camera.",
+            "Thank you for renting with us from your return kit today today today.",
+            "**Thank you for renting with us.**",
+            "Thank you for renting with us\n today.",
+            "Thankyou for renting with us.",
+        )
+        for (body in invalid) {
+            assertEquals(basic.copy(reason = "wording"), checkF5(buildJsonObject { put("body", body) }, facts, slots))
+        }
     }
 
     @Test fun builtInPacketReadsChangedSharedWords() {

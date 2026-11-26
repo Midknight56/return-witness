@@ -1,0 +1,2 @@
+Write exactly this closing sentence in plain short words: Thank you for renting with us.
+Return one JSON object with "body" set to the sentence only. Do not add a heading, any other sentence, slots, numbers or names.

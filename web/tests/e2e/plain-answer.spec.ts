@@ -29,17 +29,18 @@ test('a picture reading shows the model words without markdown marks', async ({ 
   await expect(page.getByRole('textbox', { name: 'Words on the label' })).toHaveValue('AC-12');
   const screen = page.locator('[data-screen="S6"]');
   await expect(screen).toContainText('Camera body');
-  await expect(screen).toContainText('Scratch on the grip');
+  await expect(screen).not.toContainText('Scratch on the grip');
   await expect(screen).not.toContainText(/[*`]/);
 });
 
-test('a summary the model wrote shows without markdown marks', async ({ page }) => {
-  await openRental(page, JSON.stringify({ body: '**Return** summary for {{SHOP}} on {{DATE}}.' }));
+test('a closing with markdown leaves the basic summary', async ({ page }) => {
+  await openRental(page, JSON.stringify({ body: '**Thank you for renting with us.**' }));
   const id = new URL(page.url()).hash.split('/').at(-1)!;
   await page.evaluate((path) => { location.hash = '#/' + path; }, 'packet/' + id);
   await click(page, 'Write summary');
   await click(page, 'Write on this device');
   const summary = page.locator('.rw-summary');
   await expect(summary).toContainText('Return summary for');
-  await expect(summary).not.toContainText('*');
+  await expect(page.getByText('The draft used words outside the return check. The packet has a basic summary.')).toBeVisible();
+  await expect(summary).not.toContainText('Thank you for renting with us.');
 });

@@ -70,7 +70,7 @@ class PrivateFieldsTest {
 
     @Test fun photoCloudCallNeedsAnExplicitYesEachTime() = runTest {
         val w = DebugWorld(backgroundScope,
-            answers = listOf(FakeAnswer("f1_picture", text = """{"object":"Camera","label_text":"","marks":[]}""")))
+            answers = listOf(FakeAnswer("f1_picture", text = """{"object":"Camera","label_text":"","marks":[{"text":"Small dent","kind":"dent"}]}""")))
         val c = w.core
         c.start()
         c.answerEligibility(true, "US")
@@ -86,7 +86,7 @@ class PrivateFieldsTest {
         val accepted = async { c.pictureProposal("Camera", image, 12) }
         runCurrent()
         assertNotNull(c.sheetFlow.value).answer.complete(Decision.SEND)
-        assertNotNull(accepted.await())
+        assertEquals("Small dent", assertNotNull(accepted.await()).value.marks.single().text)
         assertEquals("f1_picture", w.engine.calls.single().spec.feature)
         assertTrue(w.engine.calls.single().hadImage)
     }

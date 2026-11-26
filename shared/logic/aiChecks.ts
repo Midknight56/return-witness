@@ -65,12 +65,10 @@ export function checkF2(answer: unknown, note: string, labels: readonly string[]
 }
 
 function checkedPart(answer: PartAnswer, back: readonly string[]): CheckedPart {
-  return {
-    same: answer.same,
-    changes: answer.changes
-      .filter(change => back.some(note => exactQuote(note, change.quote, rules.quote_max_length.value)))
-      .map(change => ({ ...change, status: 'unsure' })),
-  };
+  const changes = answer.changes
+    .filter(change => back.some(note => exactQuote(note, change.quote, rules.quote_max_length.value)))
+    .map(change => ({ ...change, status: 'unsure' as const }));
+  return { same: answer.same && changes.length === 0, changes };
 }
 
 export function checkF3(answer: unknown, back: string): CheckedPart | null {

@@ -176,7 +176,7 @@ internal class WitnessWalk(
             world = FakeWorld(online = online, deviceAvailable = available), online = online, signedIn = signedIn,
             answers = listOf(
                 FakeAnswer(F2, text = """{"marks":[{"part_label":"","text":"Small scratch","kind":"scratch"}]}"""),
-                FakeAnswer(F5, text = """{"body":"Return recorded for {{SHOP}} on {{DATE}}."}"""),
+                FakeAnswer(F5, text = """{"body":"Thank you for renting with us."}"""),
                 FakeAnswer(MODEL_TEST, text = "The model is ready to read a short note."),
             ))
         runBlocking {
@@ -477,7 +477,7 @@ internal class WitnessWalk(
                 core.sheetFlow.value?.answer?.complete(Decision.NOT_NOW)
                 rule.waitForIdle()
             }
-            visit("packet-summary-draft", Screen.Packet(returned), hasText("Return recorded", substring = true)) {
+            visit("packet-summary-draft", Screen.Packet(returned), hasText("Thank you for renting with us.", substring = true)) {
                 press("packet.in_cloud")
                 waitFor(hasTestTag("up-send"))
                 tapTag("up-send")
@@ -957,4 +957,4 @@ private fun isAncestor(a: SemanticsNode, c: SemanticsNode): Boolean {
 }
 
 private fun isPacketSummary(text: String) =
-    text.startsWith("Return summary for ") || text.startsWith("Return recorded for ")
+    text.startsWith("Return summary for ")

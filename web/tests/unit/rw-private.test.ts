@@ -40,7 +40,7 @@ it('sends exactly one picture only after a yes for that picture', async () => {
   vi.spyOn(app.demo!, 'model').mockImplementation(() => ({
     async generate(input) {
       bodies.push(input);
-      return { source: 'cloud', text: '{"object":"Clamp","label_text":"","marks":[]}' };
+      return { source: 'cloud', text: '{"object":"Clamp","label_text":"","marks":[{"text":"Small dent","kind":"dent"}]}' };
     },
     async stream() { throw new Error('Unexpected stream'); },
   }));
@@ -51,7 +51,9 @@ it('sends exactly one picture only after a yes for that picture', async () => {
   expect(no.seen).toEqual(['f1_picture']);
   expect(bodies).toEqual([]);
   const yes = answerAsks(core, 'send');
-  await readPartPicture(image, 'Clamp', true);
+  expect(await readPartPicture(image, 'Clamp', true)).toMatchObject({
+    proposal: { marks: [{ text: 'Small dent', kind: 'dent' }] }, answer: { source: 'cloud' },
+  });
   yes.stop();
   expect(yes.seen).toEqual(['f1_picture']);
   expect(bodies).toHaveLength(1);
@@ -65,7 +67,7 @@ it('sends exactly one picture only after a yes for that picture', async () => {
   expect(bodies).toHaveLength(1);
 });
 
-it('keeps note checks on the device and sends only approved return facts', async () => {
+it('keeps note checks on the device and sends approved comparison notes and a closing request without facts', async () => {
   core = await boot('&device=available', { seedWorkspace: true });
   await core.saveConsent({ sync_on: false });
   await openGate(core);
@@ -90,7 +92,7 @@ it('keeps note checks on the device and sends only approved return facts', async
       requests.push({ mode, input });
       const change = { quote: note, kind: 'scratch' };
       const comparison = { same: false, changes: [change] };
-      const value = input.prompt.includes('Facts: ') ? { body: 'Return for {{SHOP}} on {{DATE}}.' }
+      const value = input.prompt.includes('closing sentence') ? { body: 'Thank you for renting with us.' }
         : input.prompt.includes('Parts: ') ? { parts: [{ part_id, ...comparison }] }
         : input.prompt.includes('AFTER:') ? comparison
         : { marks: [{ part_label: label, text: note, kind: 'scratch' }] };
@@ -119,14 +121,64 @@ it('keeps note checks on the device and sends only approved return facts', async
   expect(requests).toEqual([]);
   signal.set(true);
   await until(() => app.repo.snap().marks.some((mark) => mark.text === note && mark.status === 'unsure'));
-  expect(await writePacket(facts, { SHOP: 'Pine Camera', DATE: 'Monday' }, true)).not.toBeNull();
+  expect(await writePacket(facts, { SHOP: 'Pine Camera', DATE: 'Monday' }, true)).toMatchObject({
+    answer: { value: { body: 'Thank you for renting with us.' }, source: 'cloud' }, reason: null,
+  });
   approved.stop();
   expect(approved.seen).toEqual(['f4_compare_kit', 'f5_packet']);
-  expect(requests.map(({ mode }) => mode)).toEqual(['ONLY_IN_CLOUD', 'PREFER_IN_CLOUD']);
+  expect(requests.map(({ mode }) => mode)).toEqual(['ONLY_IN_CLOUD', 'ONLY_IN_CLOUD']);
   expect(requests.every(({ input }) => !input.attachments?.length)).toBe(true);
   expect(JSON.stringify(requests)).not.toMatch(/Private Renter|only-here@example.net|renter_name|renter_contact|photo_local_id|private picture|private ink/);
   expect(JSON.parse(requests[0]!.input.prompt.split('Parts: ')[1]!)).toEqual(
     kit.parts.map((part) => ({ part_id: part.part_id, out: [], back: part.part_id === part_id ? [note] : [] })),
   );
-  expect(JSON.parse(requests[1]!.input.prompt.split('Facts: ')[1]!)).toMatchObject({ counts: facts.counts, marks: [] });
+  expect(requests[1]!.input.prompt).toContain('Thank you for renting with us.');
+  expect(requests[1]!.input.prompt).not.toMatch(/Facts:|Pine Camera|Monday|Faint scratch/);
+});
+
+it('drops recorded device picture marks before returning the proposal or answer', async () => {
+  core = await boot('&device=available', { seedWorkspace: true });
+  const image = new Blob(['one picture'], { type: 'image/jpeg' });
+  const recorded = await import('@shared/fixtures/ai/recorded_device_answers.json');
+  let index = 0;
+  vi.spyOn(core.app.demo!, 'model').mockImplementation(() => ({
+    async generate() { return { source: 'device', text: JSON.stringify(recorded.pictures[index]) }; },
+    // A device JSON read is streamed: the same reply, as one chunk.
+    async stream(input: unknown, onChunk: (chunk: string, source?: 'device' | 'cloud') => void) {
+      const reply = await this.generate(input as never);
+      onChunk(reply.text, reply.source);
+      return reply;
+    },
+  }));
+  const proposals = [];
+  const answers = [];
+  for (const picture of recorded.pictures) {
+    const result = await readPartPicture(image, picture.object, false);
+    proposals.push(result?.proposal);
+    answers.push(result?.answer.value);
+    index++;
+  }
+  const expected = recorded.pictures.map(picture => ({ ...picture, marks: [] }));
+  expect({ proposals, answers }).toEqual({ proposals: expected, answers: expected });
+});
+
+it('reports a failed write when the device times out or sends a recorded count claim', async () => {
+  core = await boot('&device=available', { seedWorkspace: true });
+  const { HybridError } = await import('@kit');
+  const recorded = await import('@shared/fixtures/ai/recorded_device_answers.json');
+  const facts = recorded.facts as Parameters<typeof writePacket>[0];
+  const generate = vi.fn()
+    .mockRejectedValueOnce(new HybridError('timeout', 'The device did not finish.'))
+    .mockResolvedValue({ source: 'device', text: JSON.stringify({ body: recorded.bodies[3] }) });
+  vi.spyOn(core.app.demo!, 'model').mockImplementation(() => ({
+    generate,
+    // A device JSON read is streamed: the same reply, as one chunk.
+    async stream(input: unknown, onChunk: (chunk: string, source?: 'device' | 'cloud') => void) {
+      const reply = await this.generate(input as never);
+      onChunk(reply.text, reply.source);
+      return reply;
+    },
+  }));
+  expect(await writePacket(facts, recorded.slots, false)).toEqual({ answer: null, reason: 'schema' });
+  expect(await writePacket(facts, recorded.slots, false)).toEqual({ answer: null, reason: 'wording' });
 });

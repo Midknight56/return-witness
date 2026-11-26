@@ -111,12 +111,14 @@ class SideChipTest {
 
     // The real file sharing helper does not work on a Windows test machine, so this one test names the file itself.
     @Config(qualifiers = "w390dp-h1500dp-xxhdpi", shadows = [PlainFileUri::class], instrumentedPackages = ["androidx.core.content"])
-    @Test fun aPictureReadingNamesTheSide() {
-        val core = world("f1_picture" to """{"object":"Charger","label_text":"AC","marks":[]}""")
+    @Test fun aDevicePictureShowsTheLabelAndSideWithoutMarks() {
+        val core = world("f1_picture" to """{"object":"Charger","label_text":"AC-12","marks":[{"text":"Small scratch on top left","kind":"scratch"}]}""")
         val (id, _) = core.rental()
         show(core, Screen.Capture(id, Phase.OUT))
         press("capture.camera")
         chipShows()
+        rule.onAllNodesWithText("AC-12").assertCountEquals(1)
+        rule.onAllNodesWithText("Small scratch on top left").assertCountEquals(0)
     }
 
     @Test fun marksFoundInANoteNameTheSide() {
@@ -141,7 +143,7 @@ class SideChipTest {
     }
 
     @Test fun aSummaryTheModelWroteNamesTheSide() {
-        val core = world("f5_packet" to """{"body":"Return summary for {{SHOP}} on {{DATE}}."}""")
+        val core = world("f5_packet" to """{"body":"Thank you for renting with us."}""")
         val (id, _) = core.rental()
         show(core, Screen.Packet(id))
         press("packet.on_device")
