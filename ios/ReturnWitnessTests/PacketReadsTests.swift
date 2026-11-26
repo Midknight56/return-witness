@@ -1,3 +1,4 @@
+import Foundation
 import HybridKitTesting
 import ReturnWitnessLogic
 import Testing
@@ -70,6 +71,44 @@ struct PacketReadsTests {
 }
 
 extension PacketReadsTests {
+  @Test(arguments: [false, true])
+  func cloudPacketShowsCredentialWaitUntilTheSendFinishes(signedIn: Bool) async throws {
+    let good = #"{"body":"Return summary for {{SHOP}} on {{DATE}}. Expected: 2."}"#
+    let (refresh, releaseRefresh) = AsyncStream<Void>.makeStream()
+    let clock = FakeClock()
+    let backend = FakeBackend([.fail(.appCheck), signedIn ? .fail(.appCheck) : .answer(good, source: .inCloud)]) {
+      for await _ in refresh {}
+    }
+    let fixture = WorkspaceFixture()
+    defer { fixture.cleanUp() }
+    let app = fixture.makeApp(backend: backend, credentialClock: clock)
+    let linker = WorkspaceLinker()
+    linker.currentUID = signedIn ? "test-user" : nil
+    app.linker = linker
+    try #require(app.startTestWorkspace(name: "Studio"))
+    enableRentalCloud(app)
+    let (_, id) = try rentalSample(app)
+    let view = try #require(app.rentalView(id))
+    let request = try #require(app.packetRequest(view))
+    try #require(app.recordSend(request))
+    let sendId = request.id.uuidString.lowercased()
+    let reading = S.t("common.reading")
+    #expect(app.readingStatus(sendId: sendId) == reading)
+    let run = Task { await app.writePacket(view, approved: request).answer != nil }
+    let deadline = ContinuousClock.now + .seconds(1)
+    while app.readingStatus(sendId: sendId) == reading, ContinuousClock.now < deadline {
+      try? await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(app.readingStatus(sendId: sendId) == (signedIn ? "Waiting for the cloud." : "Still waiting for sign in."))
+    #expect(app.readingStatus(sendId: UUID().uuidString) == reading)
+    releaseRefresh.finish()
+    #expect(await run.value == !signedIn)
+    #expect(app.readingStatus(sendId: sendId) == reading)
+    #expect(clock.sleeps == [.seconds(8)])
+    #expect(backend.refreshCount == 1)
+    #expect(backend.requests.count == 2)
+  }
+
   @Test func cloudPacketUsesItsLoggedFactsAndFillsTheShopLocally() async throws {
     let good = #"{"body":"Return summary for {{SHOP}} on {{DATE}}. Expected: 2."}"#
     let rig = Rig(steps: [.answer("{}", source: .inCloud), .answer(good, source: .inCloud)])

@@ -101,6 +101,7 @@ private struct CaptureSlot: SwiftUI.View {
   @State private var camera = false
   @State private var photoItem: PhotosPickerItem?
   @State private var send: AppModel.SendRequest?
+  @State private var sendId: String?
   @State private var work: Task<Void, Never>?
 
   init(rental: RentalView, phase: Phase, part: Part, angle: ReturnWitnessLogic.View, old: PartObservation?, out: PartObservation?,
@@ -164,7 +165,7 @@ private struct CaptureSlot: SwiftUI.View {
             .accessibilityAddTraits(mode == .skip ? .isSelected : [])
         }
         .disabled(busy)
-        if busy { ReadingMark() }
+        if busy { ReadingMark(word: app.readingStatus(sendId: sendId)) }
         if let message { ErrorLine(text: S.t(message)) }
         if let mode {
           if mode == .skip {
@@ -203,8 +204,10 @@ private struct CaptureSlot: SwiftUI.View {
       SendSheet(request: request, onSend: {
         send = nil
         busy = true
+        sendId = request.id.uuidString.lowercased()
         work = Task {
           acceptPicture(await app.readPictureInCloud(request))
+          sendId = nil
           busy = false
         }
       }, onNotNow: {

@@ -119,6 +119,7 @@ extension AppModel {
       guard !accountSwitching, !deletingData else { return }
       if await jobStore.loadError == nil {
         let before = await jobStore.all()
+        jobs = before.filter { $0.status != .removed }
         do {
           try await action()
           if await jobStore.all() != before { try await jobStore.persist() }
@@ -135,6 +136,7 @@ extension AppModel {
 
   func jobState(_ job: CloudJob) -> String {
     if job.deviceId != prefs.deviceId { return S.t("ledger.on_phone") }
+    if let waiting = kitCompareCredentialWait(forJob: job) { return waiting }
     return switch job.status {
     case .waiting: online ? S.t("ledger.waiting") : S.t("wait.signal")
     case .running: S.t("common.reading")

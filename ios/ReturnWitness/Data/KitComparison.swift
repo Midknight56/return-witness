@@ -50,7 +50,20 @@ extension AppModel {
   }
 
   func kitCompareWaiting(_ id: String) -> Bool {
-    jobs.contains { $0.kind == "f4_compare_kit" && $0.target == id && $0.isLive }
+    pendingKitComparison(id) != nil
+  }
+
+  private func pendingKitComparison(_ id: String) -> CloudJob? {
+    jobs.first { $0.kind == "f4_compare_kit" && $0.target == id && $0.isLive }
+  }
+
+  func kitCompareCredentialWait(forRental id: String) -> String? {
+    pendingKitComparison(id).flatMap { kitCompareCredentialWait(forJob: $0) }
+  }
+
+  func kitCompareCredentialWait(forJob job: CloudJob) -> String? {
+    guard job.kind == "f4_compare_kit", job.isLive, let payload = KitJobPayload(job) else { return nil }
+    return cloudCredentialWaits[payload.sendId]
   }
 
   func queueKitCompare(_ id: String, request: SendRequest) async -> Bool {

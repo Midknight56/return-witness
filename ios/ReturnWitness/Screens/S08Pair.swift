@@ -51,7 +51,8 @@ struct PairScreen: SwiftUI.View {
           .disabled(busy || app.kitCompareWaiting(id))
         }
         if app.kitCompareWaiting(id) {
-          WaitCard(title: S.t("ledger.waiting"), line: app.online ? nil : S.t("wait.signal"))
+          WaitCard(title: app.kitCompareCredentialWait(forRental: id) ?? S.t("ledger.waiting"),
+                   line: app.online ? nil : S.t("wait.signal"))
         }
         if busy { ReadingMark() }
         if let message { ErrorLine(text: S.t(message)) }

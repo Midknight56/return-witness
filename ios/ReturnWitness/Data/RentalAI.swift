@@ -106,6 +106,10 @@ struct RentalAnswer {
 }
 
 extension AppModel {
+  func readingStatus(sendId: String?) -> String {
+    sendId.flatMap { cloudCredentialWaits[$0] } ?? S.t("common.reading")
+  }
+
   var markTextLimit: Int { rentalAI.markTextLimit }
   var renterValues: [String] { rentals.flatMap { [$0.renterName, $0.renterContact].compactMap { $0 } } }
   var rentalOwner: String { defaults.string(forKey: Self.ownerKey) ?? "" }
@@ -180,7 +184,15 @@ extension AppModel {
       guard !Task.isCancelled, confirm(feature: spec.id, id: sendId, text: text),
             flags.isCloudOn, owner == rentalOwner, shop == workspace?.createdAt,
             cloudBlock(text: text, personalFields: renterValues) == nil else { throw HybridError(.cloudOff) }
-      let result = await ai.router.run(spec, prompt: text, files: files)
+      // Multiple sends can share a feature, so each task carries its own status update.
+      let result = await AIService.$credentialWait.withValue({
+        guard !Task.isCancelled, owner == self.rentalOwner, shop == self.workspace?.createdAt else { return }
+        self.cloudCredentialWaits[sendId] = self.linker?.currentUID == nil
+          ? S.t("wait.sign_in") : S.t("wait.cloud_pending")
+      }) {
+        await ai.router.run(spec, prompt: text, files: files)
+      }
+      cloudCredentialWaits.removeValue(forKey: sendId)
       guard !Task.isCancelled, owner == rentalOwner, shop == workspace?.createdAt else { throw HybridError(.cloudOff) }
       switch result {
       case let .answer(answer):

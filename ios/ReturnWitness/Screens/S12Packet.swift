@@ -10,6 +10,7 @@ struct PacketScreen: SwiftUI.View {
   @State private var draft: String?
   @State private var source: SourceChip.Side?
   @State private var send: AppModel.SendRequest?
+  @State private var sendId: String?
   @State private var message: String?
   @State private var pdf: URL?
   @State private var work: Task<Void, Never>?
@@ -83,7 +84,7 @@ struct PacketScreen: SwiftUI.View {
             }
             .disabled(busy)
           }
-          if busy { ReadingMark() }
+          if busy { ReadingMark(word: app.readingStatus(sendId: sendId)) }
         }
       }
       SectionTitle(S.t("packet.unresolved"))
@@ -155,8 +156,12 @@ struct PacketScreen: SwiftUI.View {
 
   private func write(_ request: AppModel.SendRequest? = nil) async {
     busy = true
+    sendId = request?.id.uuidString.lowercased()
     message = nil
-    defer { busy = false }
+    defer {
+      sendId = nil
+      busy = false
+    }
     let (answer, reason) = await app.writePacket(view, approved: request)
     guard !Task.isCancelled else { return }
     draft = answer?.value["body"]?.text
