@@ -1,3 +1,4 @@
+import Foundation
 import ReturnWitnessLogic
 import Testing
 
@@ -54,5 +55,45 @@ struct PacketSlotsTests {
     #expect(fallback.body.contains(slots["SHOP"]!))
     #expect(fallback.body.contains(slots["DATE"]!))
     #expect(!fallback.body.contains("{{"))
+  }
+}
+
+extension PacketSlotsTests {
+  @Test(arguments: [
+    "Thank you for renting with us.",
+    "  Thank you for renting with us.\n",
+    "Thank you from your return kit today.",
+  ])
+  func closingFollowsTheBuiltSummary(_ body: String) throws {
+    let packet = try Fixtures.fixture("ai/recorded_device_answers")
+    let facts = try #require(packet["facts"])
+    let slots = try #require(packet["slots"]).decode([String: String].self)
+    let result = try checks.checkF5(.object(["body": .string(body)]), facts: facts, slots: slots, words: words)
+    let basic = try checks.checkF5(.null, facts: facts, slots: slots, words: words).body
+    #expect(result.source == .model)
+    #expect(result.reason == nil)
+    #expect(result.body == basic + "\n" + body.trimmingCharacters(in: .whitespacesAndNewlines))
+  }
+
+  @Test(arguments: [
+    "thank you for renting with us.",
+    "Thank you for renting with us!",
+    "Thank you for renting  with us.",
+    "**Thank you for renting with us.**",
+    "Thank you for renting with us. Thank you.",
+    "Thank you for renting Acme.",
+    "Thank you for renting 8 kits.",
+    "Thank you for renting with us from your return kit today today.",
+    "Thank you for renting with {{SHOP}}.",
+  ])
+  func closingOutsideTheSharedRuleUsesTheBuiltSummary(_ body: String) throws {
+    let packet = try Fixtures.fixture("ai/recorded_device_answers")
+    let facts = try #require(packet["facts"])
+    let slots = try #require(packet["slots"]).decode([String: String].self)
+    let result = try checks.checkF5(.object(["body": .string(body)]), facts: facts, slots: slots, words: words)
+    let basic = try checks.checkF5(.null, facts: facts, slots: slots, words: words).body
+    #expect(result.source == .builtin)
+    #expect(result.reason == .wording)
+    #expect(result.body == basic)
   }
 }

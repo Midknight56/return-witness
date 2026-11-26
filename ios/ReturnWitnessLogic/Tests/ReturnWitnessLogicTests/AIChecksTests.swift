@@ -45,3 +45,14 @@ struct AIChecksTests {
     #expect(checks.checkF3(part, back: "Cafe\u{301}") == .object(["same": .bool(false), "changes": .array([])]))
   }
 }
+
+extension AIChecksTests {
+  @Test(arguments: [true, false])
+  func sameRequiresNoCheckedChanges(grounded: Bool) throws {
+    let recorded = try Fixtures.fixture("ai/recorded_device_answers")
+    let answer = try #require(recorded["compare"])
+    let checked = try #require(checks.checkF3(answer, back: grounded ? "Small scratch by the grip" : "Clean"))
+    #expect(checked["same"] == .bool(!grounded))
+    #expect(checked["changes"]?.array?.count == (grounded ? 1 : 0))
+  }
+}

@@ -30,3 +30,12 @@ struct DeviceInstructionsTests {
     #expect(!app.rentalAI.prompt(.packet, values: ["facts": "{}"]).contains("\"properties\""))
   }
 }
+
+extension DeviceInstructionsTests {
+  @Test func devicePictureShowsOneNeutralExampleMark() {
+    let rig = Rig()
+    defer { rig.fixture.cleanUp() }
+    let example = #"Example answer: {"object":"black camera body","label_text":"EOS 90D","marks":[{"text":"none","kind":"other"}]}"#
+    #expect(rig.app.featureSpec(.picture, mode: .onlyOnDevice).instructions?.contains(example) == true)
+  }
+}
