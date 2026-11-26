@@ -22,4 +22,11 @@ class PlainDraftTest {
         )
         assertEquals("Keep 2 * 3 and {{SHOP}}.", shown("Keep 2 * 3 and {{SHOP}}."))
     }
+
+    /** A real answer (25 Nov 2026): plainAnswer paired a bold mark around one character with a later one. As web. */
+    @Test
+    fun boldMarksAroundOneCharacterGoWhole() {
+        val real = "The return included **8** items expected. **7** items were returned. **1** Battery charger was missing. A **small scratch by the grip** was noted, status uncertain. The return was processed on {{DATE}} at {{SHOP}}."
+        assertEquals("The return included 8 items expected. 7 items were returned. 1 Battery charger was missing. A small scratch by the grip was noted, status uncertain. The return was processed on {{DATE}} at {{SHOP}}.", shown(real))
+    }
 }

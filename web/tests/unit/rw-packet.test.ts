@@ -25,3 +25,10 @@ it('drops the bold marks a model left without a partner', () => {
     'Expected 8 items were present, but 7 were back. 1 battery charger was missing. A small scratch was noted by the grip, status unsure.');
   expect((plainDraft({ body: 'Keep 2 * 3 and {{SHOP}}.' }) as { body: string }).body).toBe('Keep 2 * 3 and {{SHOP}}.');
 });
+
+// A real answer (25 Nov 2026): plainAnswer paired a bold mark around one character with a later one, and the summary
+// showed "*7 items were returned. 1* Battery charger".
+it('takes off bold marks around one character whole', () => {
+  const real = 'The return included **8** items expected. **7** items were returned. **1** Battery charger was missing. A **small scratch by the grip** was noted, status uncertain. The return was processed on {{DATE}} at {{SHOP}}.';
+  expect((plainDraft({ body: real }) as { body: string }).body).toBe('The return included 8 items expected. 7 items were returned. 1 Battery charger was missing. A small scratch by the grip was noted, status uncertain. The return was processed on {{DATE}} at {{SHOP}}.');
+});
