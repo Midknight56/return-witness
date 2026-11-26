@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { createRouter, type GateState, type KitConfig } from '@kit';
 import sweep from '@shared/fixtures/ai/device_sweep.json';
+import recount from '@shared/fixtures/ai/note_mark_recount.json';
 import { features, comparePartNotes, readNoteMarks, readPartPicture } from '../../src/ai/features';
 import { schemaGuard } from '../../src/data/schemas';
 import { ReadNotices } from '../../src/ui/ReadNotices';
@@ -33,6 +34,31 @@ function useAnswer(raw: string, source: 'device' | 'cloud') {
   app.hybrid.router = router;
   return router;
 }
+
+const [cleanNote, dentNote] = recount.cases as [typeof recount.cases[number], typeof recount.cases[number]];
+
+it.each(['before', 'after'] as const)('treats the recorded %s clean answer like no marks', async (build) => {
+  useAnswer(cleanNote[build], 'device');
+  const result = await readNoteMarks(cleanNote.note, cleanNote.parts);
+  expect(result).toMatchObject({ marks: [], notices: [] });
+});
+
+it('drops a clean quote and keeps a dent and a missing cap', async () => {
+  const recordedMarks = (raw: string) => JSON.parse(raw.split('\n').slice(1, -1).join('\n')).marks;
+  useAnswer(JSON.stringify({ marks: [
+    ...recordedMarks(cleanNote.after),
+    ...recordedMarks(dentNote.after),
+    { part_label: 'Lens', text: 'no lens cap', kind: 'missing_piece' },
+  ] }), 'device');
+  const result = await readNoteMarks(`${cleanNote.note}. ${dentNote.note} Also no lens cap.`, dentNote.parts);
+  expect(result).toMatchObject({
+    marks: [
+      { part_label: 'Camera body', text: 'small dent', kind: 'dent', needs_pick: false },
+      { part_label: 'Lens', text: 'no lens cap', kind: 'missing_piece', needs_pick: false },
+    ],
+    notices: [],
+  });
+});
 
 it.each(sweep.cases)('keeps the usable phone answer from $id', async ({ id, raw, read, args }) => {
   useAnswer(raw, 'device');

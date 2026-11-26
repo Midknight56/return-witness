@@ -1,0 +1,28 @@
+{
+  "cases": [
+    {
+      "id": "rw-notemarks-04",
+      "note": "No damage at all, looks great",
+      "parts": [
+        "Camera body",
+        "Lens",
+        "Tripod",
+        "Bag"
+      ],
+      "before": "```json\n{\n  \"marks\": [\n    {\n      \"part_label\": \"Camera body\",\n      \"text\": \"No damage at all, looks great\",\n      \"kind\": \"none\"\n    }\n  ]\n}\n```",
+      "after": "```json\n{\n  \"marks\": [\n    {\n      \"part_label\": \"Camera body\",\n      \"text\": \"No damage at all, looks great\",\n      \"kind\": \"other\"\n    }\n  ]\n}\n```"
+    },
+    {
+      "id": "rw-notemarks-10",
+      "note": "Lens fine. Body has a small dent, not a scratch.",
+      "parts": [
+        "Camera body",
+        "Lens",
+        "Tripod",
+        "Bag"
+      ],
+      "before": "```json\n{\n  \"marks\": [\n    {\n      \"part_label\": \"Camera body\",\n      \"text\": \"small dent\",\n      \"kind\": \"dent\"\n    }\n  ]\n}\n```",
+      "after": "```json\n{\n  \"marks\": [\n    {\n      \"part_label\": \"Camera body\",\n      \"text\": \"small dent\",\n      \"kind\": \"dent\"\n    }\n  ]\n}\n```"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { plainAnswer, type CallInput, type FeatureSpec, type LeftOut, type RunResult } from '@kit';
-import { checkF1, checkF2, checkF3, pictureDescriptionFits } from '@shared/logic/aiChecks';
+import { checkF1, checkF2, checkF3, isNoDamageNoteQuote, pictureDescriptionFits } from '@shared/logic/aiChecks';
 import { cloudBody, type PacketFacts, type PartNotes } from '@shared/logic/cloudBody';
 import { checkF5 } from '@shared/logic/packetSlots';
 import { personalHit } from '@shared/logic/personalScan';
@@ -114,11 +114,14 @@ export async function readNoteMarks(note: string, labels: string[]) {
     { opts: { mode: 'ONLY_ON_DEVICE' } });
   if (!answer.ok) return null;
   const value = answer.value as { marks: { text: string }[] | null };
-  const result = checkF2(answer.leftOut ? { marks: value.marks ?? [] } : value, note, labels, answer.source === 'device');
+  const device = answer.source === 'device';
+  const result = checkF2(answer.leftOut ? { marks: value.marks ?? [] } : value, note, labels, device);
   if (!result) return null;
-  const notices = answer.leftOut ? readNotices(value, answer.leftOut, 'marks') : [];
+  const cleanQuote = (text: unknown) => device && typeof text === 'string' && isNoDamageNoteQuote(note, text);
+  const leftOut = answer.leftOut?.filter(({ raw }) => !cleanQuote((raw as { text?: unknown } | null)?.text));
+  const notices = leftOut ? readNotices(value, leftOut, 'marks') : [];
   if (neededRepair(value, answer.leftOut)) value.marks?.forEach((row, i) => {
-    if (!result.marks.some(mark => mark.text === row.text)) notices.push(leftOutNotice(row.text, i + 1));
+    if (!cleanQuote(row.text) && !result.marks.some(mark => mark.text === row.text)) notices.push(leftOutNotice(row.text, i + 1));
   });
   return { ...result, answer, notices };
 }

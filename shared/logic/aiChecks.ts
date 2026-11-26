@@ -49,6 +49,12 @@ function exactQuote(note: string, quote: string, limit: number): boolean {
   return quote.trim() !== '' && note.includes(quote) && Array.from(quote).length <= limit;
 }
 
+export function isNoDamageNoteQuote(note: string, quote: string): boolean {
+  if (!exactQuote(note, quote, rules.mark_text_max_length.value)) return false;
+  const clauses = quote.split(/[,;.!?\n]+/u).map(clause => clause.trim()).filter(Boolean);
+  return clauses.length > 0 && clauses.every(saysNoDamage);
+}
+
 export function checkF1(answer: unknown): { proposal: PictureAnswer } | null {
   if (!validPicture(answer)) return null;
   if (!pictureDescriptionFits(answer.object)) return null;
@@ -68,6 +74,7 @@ export function checkF2(answer: unknown, note: string, labels: readonly string[]
   return {
     marks: answer.marks
       .filter(mark => exactQuote(note, mark.text, rules.mark_text_max_length.value))
+      .filter(mark => !device || !isNoDamageNoteQuote(note, mark.text))
       .map(mark => ({ ...mark, needs_pick: !labels.includes(mark.part_label) ||
         !contentWords(mark.part_label).some(part => words.some(word => part === word || device && oneLetterApart(part, word))) })),
   };

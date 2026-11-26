@@ -37,6 +37,14 @@ fun checkF1(answer: JsonElement?): JsonObject? {
 internal fun pictureDescriptionFits(text: String): Boolean =
     returnWord.findAll(text).count() <= ReturnRules.aiLimit("object_max_words")
 
+private val noteClauseBreak = Regex("[,;.!?\n]+")
+
+internal fun isNoDamageNoteQuote(note: String, quote: String): Boolean {
+    if (!exactQuote(note, quote, ReturnRules.aiLimit("mark_text_max_length"))) return false
+    val clauses = quote.split(noteClauseBreak).map(String::trim).filter(String::isNotEmpty)
+    return clauses.isNotEmpty() && clauses.all(::saysNoDamage)
+}
+
 fun checkF2(answer: JsonElement?, note: String, labels: List<String>, device: Boolean = false): JsonObject? {
     val result = answer.objectWithKeys("marks") ?: return null
     val marks = result["marks"] as? JsonArray ?: return null
@@ -49,7 +57,7 @@ fun checkF2(answer: JsonElement?, note: String, labels: List<String>, device: Bo
             val label = mark["part_label"].strictText() ?: return null
             val text = mark["text"].strictText() ?: return null
             if (mark["kind"].strictText() !in kinds) return null
-            if (exactQuote(note, text, limit)) {
+            if (exactQuote(note, text, limit) && (!device || !isNoDamageNoteQuote(note, text))) {
                 val named = contentWords(label).any { part ->
                     words.any { part == it || device && oneLetterApart(part, it) }
                 }

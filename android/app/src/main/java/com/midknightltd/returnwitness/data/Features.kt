@@ -171,7 +171,11 @@ internal suspend fun Core.noteMarks(note: String, labels: List<String>, report: 
         buildJsonObject { put("marks", JsonArray(emptyList())) } else answer.data
     val marks = checkF2(input, note, labels, device = answer.side == Side.DEVICE)?.getValue("marks")?.jsonArray
         ?: return emptyList()
-    if (answer.repaired) report(answer.noticesFor("marks", "text", marks.map { it.jsonObject.getValue("text") }.toSet()))
+    if (answer.repaired) {
+        report(answer.noticesFor("marks", "text", marks.map { it.jsonObject.getValue("text") }.toSet()) { name ->
+            name.strictText()?.let { isNoDamageNoteQuote(note, it) } == true
+        })
+    }
     return marks.map { row ->
         val entry = row.jsonObject
         NoteMark(entry.getValue("part_label").jsonPrimitive.content,
@@ -180,13 +184,16 @@ internal suspend fun Core.noteMarks(note: String, labels: List<String>, report: 
     }
 }
 
-private fun FeatureAnswer.noticesFor(list: String, key: String, kept: Set<JsonElement>): List<String> = buildList {
-    addAll(shape.notices(list))
+private fun FeatureAnswer.noticesFor(
+    list: String, key: String, kept: Set<JsonElement>, ignore: (JsonElement?) -> Boolean = { false },
+): List<String> = buildList {
+    val leftOut = shape.leftOut.filterNot { ignore((it.raw as? JsonObject)?.get(key)) }
+    addAll(shape.copy(leftOut = leftOut).notices(list))
     // A row the app's own check drops is named only when the answer also needed repair.
     if (shape.leftOut.isEmpty() && data.values.none { it == JsonNull }) return@buildList
     (data[list] as? JsonArray)?.forEachIndexed { index, row ->
         val name = row.jsonObject[key]
-        if (name !in kept) add(leftOutNotice(name, index))
+        if (!ignore(name) && name !in kept) add(leftOutNotice(name, index))
     }
 }
 
