@@ -18,7 +18,8 @@ struct SendSheet: View {
   }
 
   var body: some View {
-    ScreenFrame(title: S.t("up.title"), close: onNotNow, closeLabel: S.t("up.not_now")) {
+    ScreenFrame(title: S.t("up.title"), close: onNotNow, closeLabel: S.t("up.not_now"),
+                pinBarAtAccessibilitySizes: true) {
       Text(request.title).font(T.bodyBold).foregroundStyle(T.p.text)
       // The chips wrap to the next line, and each one wraps its words, so a long model name is never cut.
       FlowLayout(spacing: T.gap) {
@@ -49,6 +50,7 @@ struct SendSheet: View {
           if app.recordSend(request) { onSend() } else { saveFailed = true }
         }
         Button(S.t("up.not_now"), action: onNotNow).buttonStyle(.sandbagSecond)
+          .accessibilityIdentifier("up.not_now")
       }
     }
     .interactiveDismissDisabled()

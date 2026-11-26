@@ -114,7 +114,21 @@ final class ScreenTests: XCTestCase {
     let app = launch("-uiTest", "imageSend", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
     let chip = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", ShellNames.longModel)).firstMatch
     XCTAssertTrue(chip.waitForExistence(timeout: 5))
-    XCTAssertLessThanOrEqual(chip.frame.maxX, app.frame.maxX)
+    let scroll = app.scrollViews.firstMatch
+    let footer = app.otherElements["pinned-bar"]
+    XCTAssertTrue(footer.exists)
+    let bounds = scroll.frame
+    let bottom = min(bounds.maxY, footer.frame.minY)
+    let viewport = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: bottom - bounds.minY)
+    // Bring the entire chip above the pinned actions before taking the OCR sample.
+    for _ in 0..<3 where chip.frame.maxY > viewport.maxY {
+      let distance = min(chip.frame.maxY - viewport.maxY + 20, viewport.height * 0.75)
+      let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+        .withOffset(CGVector(dx: 0, dy: viewport.height - 8))
+      start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                  withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+    XCTAssertTrue(viewport.contains(chip.frame), "The full chip \(chip.frame) fits in the visible request area \(viewport)")
     shot("shell-send-chips-xxxl")
     // Each part of the name shows, in order: a cut chip ends early ("testmodelwit").
     let read = try readLines(chip, in: app).joined().lowercased()

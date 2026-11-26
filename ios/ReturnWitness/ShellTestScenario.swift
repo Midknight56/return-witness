@@ -6,7 +6,7 @@ import SwiftUI
 /// Launch fixtures for XCUITest. Screens and controls still use the app's views and model actions.
 enum ShellTestScenario: String {
   case savedWorkspace, finishTour, cancelledLink, blockedLink, clashCard, accountWorkspace
-  case unknownSource, deviceSource, cloudSource, markedAnswer, topBars, imageSend, tabLayout, phoneProofNote
+  case unknownSource, deviceSource, cloudSource, markedAnswer, topBars, imageSend, sendSheetFit, tabLayout, phoneProofNote
 
   static var launched: Self? {
     guard Launch.fresh else { return nil }
@@ -40,8 +40,8 @@ enum ShellTestScenario: String {
     case .markedAnswer:
       app.ai.autoScript = false
       (app.ai.backend as? FakeBackend)?.push(.answer("1. **Circle**", source: .onDevice))
-    case .imageSend:
-      // Cloud help on, so the image tick is the only thing that holds Send.
+    case .imageSend, .sendSheetFit:
+      // Give the send previews consent without using a live backend.
       app.setSync(true)
       app.remoteFresh = true
       app.answerEligibility(adult: true, country: app.cloudCountries.first)
@@ -59,6 +59,15 @@ enum ShellTestScenario: String {
       SendSheet(request: AppModel.SendRequest(feature: "f_test", title: S.t("up.feature_f1_picture"), modelName: "test-model-with-a-long-name",
                                               text: S.t("up.exact_picture"), files: [Self.testPicture]),
                 onSend: {}, onNotNow: {})
+    case .sendSheetFit:
+      Color.clear.sheet(isPresented: .constant(true)) {
+        SendSheet(request: AppModel.SendRequest(
+          feature: RentalFeature.compareKit.rawValue, title: S.t("up.feature_f4_compare_kit"),
+          modelName: "test-model-with-a-long-name",
+          text: "Compare the checkout and return observations for each part.\n\n" +
+            String(repeating: "Camera body: the checkout and return notes both show a scratch on the front.\n", count: 8)),
+          onSend: {}, onNotNow: {})
+      }
     case .clashCard:
       // The card sits in a scroll, as on More: at accessibility text sizes it is taller than a 568 point screen.
       ScrollView {

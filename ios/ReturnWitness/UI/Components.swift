@@ -354,6 +354,7 @@ struct ScreenFrame<Content: View, Bar: View>: View {
   var titleID: String?
   var close: (() -> Void)?
   var closeLabel: String
+  var pinBarAtAccessibilitySizes: Bool
   @ViewBuilder var content: () -> Content
   @ViewBuilder var bar: () -> Bar
 
@@ -363,6 +364,7 @@ struct ScreenFrame<Content: View, Bar: View>: View {
 
   init(title: String, titleID: String? = nil, close: (() -> Void)? = nil, closeLabel: String = S.t("common.close"),
        lead: HeaderLead? = nil, accessory: AnyView? = nil, subtitle: String? = nil,
+       pinBarAtAccessibilitySizes: Bool = false,
        @ViewBuilder content: @escaping () -> Content, @ViewBuilder bar: @escaping () -> Bar) {
     self.title = title
     self.titleID = titleID
@@ -371,6 +373,7 @@ struct ScreenFrame<Content: View, Bar: View>: View {
     self.subtitle = subtitle
     self.close = close
     self.closeLabel = closeLabel
+    self.pinBarAtAccessibilitySizes = pinBarAtAccessibilitySizes
     self.content = content
     self.bar = bar
   }
@@ -384,7 +387,7 @@ struct ScreenFrame<Content: View, Bar: View>: View {
           LeadButton(lead: lead)
         }
       }
-      PointingScroll {
+      PointingScroll(pinBarAtAccessibilitySizes: pinBarAtAccessibilitySizes) {
         VStack(alignment: .leading, spacing: T.gap, content: content)
           .padding(.horizontal, T.edge)
           .padding(.bottom, T.edge)
@@ -509,19 +512,22 @@ struct ListRow: View {
 /// stays pinned under the column, so a main button and its reason are in view without scrolling.
 struct PointingScroll<Content: View, Bar: View>: View {
   @State private var pointer = Pointer()
+  private let pinBarAtAccessibilitySizes: Bool
   @ViewBuilder var content: () -> Content
   @ViewBuilder var bar: () -> Bar
 
-  init(@ViewBuilder content: @escaping () -> Content, @ViewBuilder bar: @escaping () -> Bar) {
+  init(pinBarAtAccessibilitySizes: Bool = false,
+       @ViewBuilder content: @escaping () -> Content, @ViewBuilder bar: @escaping () -> Bar) {
+    self.pinBarAtAccessibilitySizes = pinBarAtAccessibilitySizes
     self.content = content
     self.bar = bar
   }
 
   @Environment(\.dynamicTypeSize) private var typeSize
 
-  /// At the accessibility text sizes the header is tall and the bar's buttons are too, so the bar scrolls with the
-  /// content (at the end of it) instead of taking the lower part of the screen.
-  private var barScrolls: Bool { typeSize.isAccessibilitySize }
+  /// At accessibility text sizes, scrolling the bar normally leaves more space for the content. A sheet can keep
+  /// its actions pinned when people need them throughout the request.
+  private var barScrolls: Bool { typeSize.isAccessibilitySize && !pinBarAtAccessibilitySizes }
 
   var body: some View {
     VStack(spacing: T.space.none) {
