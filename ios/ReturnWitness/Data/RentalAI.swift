@@ -249,15 +249,23 @@ extension AppModel {
   }
 
   func readPictureHints(_ hints: String) async -> RentalAnswer? {
+    guard var observations = (try? LogicJSON(json: hints))?.object else { return nil }
+    let observed = observations["label_text"]?.text ?? ""
+    let subjects = (observations["subjects"]?.array ?? []).compactMap(\.text)
+      .filter { !Self.isBroadPictureLabel($0) }.prefix(4)
+    guard !observed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !subjects.isEmpty else { return nil }
+    observations["subjects"] = .array(subjects.map(LogicJSON.string))
+    guard let hints = try? LogicJSON.object(observations).jsonText() else { return nil }
+
     let instruction = "\n\nUse only these observations from the picture: "  // words-ok: model instruction or log reason, never on screen
     let checks = rentalAI.checks
     let spec = featureSpec(.picture, mode: .onlyOnDevice)
-    let observed = (try? LogicJSON(json: hints))?["label_text"]?.text ?? ""
     let text = rentalAI.prompt(.picture) + instruction + hints
     return await readOnDevice(spec, text: text, generating: PictureAnswer.self) { raw in
       guard let proposal = checks.checkF1(raw)?["proposal"], let object = proposal["object"]?.text,
             let label = proposal["label_text"]?.text else { return nil }
-      let objectText = plainAnswer(object)
+      let description = plainAnswer(object)
+      let objectText = Self.isBroadPictureLabel(description) ? "" : description
       let labelText = plainAnswer(label)
       guard [objectText, labelText].contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
             labelText.isEmpty || observed.range(of: labelText, options: .literal) != nil else { return nil }
@@ -292,12 +300,22 @@ extension AppModel {
     let objects = VNClassifyImageRequest()
     do { try VNImageRequestHandler(data: data).perform([text, objects]) } catch { return nil }
     let labels = (text.results ?? []).prefix(6).compactMap { $0.topCandidates(1).first?.string }
-    let subjects = (objects.results ?? []).filter { $0.confidence >= 0.15 }.prefix(4).map(\.identifier)
+    let subjects = (objects.results ?? []).filter { $0.confidence >= 0.15 }.map(\.identifier)
     guard !labels.isEmpty || !subjects.isEmpty else { return nil }
     return try? LogicJSON.object([
       "label_text": .string(labels.joined(separator: " ")),
       "subjects": .array(subjects.map(LogicJSON.string)),
     ]).jsonText()
+  }
+
+  nonisolated private static func isBroadPictureLabel(_ label: String) -> Bool {
+    let broad: Set<String> = [
+      "adult", "person", "people", "child", "man", "woman", "hand", "finger",
+      "material", "texture", "structure", "object", "thing", "indoor", "outdoor",
+      "a", "an", "the", "part",
+    ]
+    let words = label.lowercased().split { !$0.isLetter && !$0.isNumber }
+    return words.allSatisfy { broad.contains(String($0)) }
   }
 
   func readNoteMarks(_ note: String, labels: [String]) async -> RentalAnswer? {
@@ -324,10 +342,7 @@ extension AppModel {
     let checks = rentalAI.checks
     let spec = featureSpec(.comparePart, mode: .onlyOnDevice)
     return await readOnDevice(spec, text: text, generating: ComparePartAnswer.self) { answer in
-      guard let checked = checks.checkF3(answer, back: back),
-            let kept = checked["changes"]?.array,
-            !kept.isEmpty || answer["changes"]?.array?.isEmpty == true else { return nil }
-      return checked
+      checks.checkF3(answer, back: back, out: out, requireGroundedChange: true)
     }
   }
 }

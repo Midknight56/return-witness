@@ -23,9 +23,10 @@ struct AIChecksTests {
 
   @Test func partComparisons() throws {
     for (index, item) in try Fixtures.cases("ai/f3_pairs").enumerated() {
+      let out = try #require(item["out"]?.text)
       let back = try #require(item["back"]?.text)
       let expected = item["expected"] == .null ? nil : item["expected"]
-      #expect(checks.checkF3(try #require(item["answer"]), back: back) == expected, "Case \(index + 1)")
+      #expect(checks.checkF3(try #require(item["answer"]), back: back, out: out) == expected, "Case \(index + 1)")
     }
   }
 
@@ -35,6 +36,13 @@ struct AIChecksTests {
       let fallback = try #require(item["fallback"])
       #expect(checks.checkF4(try #require(item["answer"]), kit: kit, fallback: fallback) == item["expected"], "Case \(index + 1)")
     }
+  }
+
+  @Test func noDamageNoteCannotGroundAMarkEvenWithAPartialQuote() throws {
+    let answer = try LogicJSON(json: #"{"same":false,"changes":[{"quote":"damage","kind":"scratch"}]}"#)
+    let checked = try #require(checks.checkF3(answer, back: "no damage"))
+    #expect(checked["changes"] == .array([]))
+    #expect(checked["same"] == .bool(true))
   }
 
   @Test func quotesAndLabelsAreExactCodeUnits() throws {

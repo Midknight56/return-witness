@@ -13,6 +13,7 @@ public struct AIChecks: Sendable {
 
   private static let picture = "ai/f1_picture.schema.json"
   private let limits: [Limit: Int]
+  private let comparisonWords: ComparisonWords
   let schemas: DomainSchemas
   let writing: WritingRules
 
@@ -28,6 +29,9 @@ public struct AIChecks: Sendable {
     )
     self.limits = limits
     self.schemas = schemas
+    let decoder = JSONDecoder()
+    decoder.keyDecodingStrategy = .convertFromSnakeCase
+    comparisonWords = try decoder.decode(ComparisonWords.self, from: Data(contentsOf: shared.appending(path: "rules/ai_words.json")))
     writing = try JSONDecoder().decode(WritingRules.self, from: Data(contentsOf: shared.appending(path: "rules/writing-words.json")))
   }
 
@@ -50,9 +54,18 @@ public struct AIChecks: Sendable {
     return .object(["marks": .array(checked)])
   }
 
-  public func checkF3(_ answer: LogicJSON, back: String) -> LogicJSON? {
+  public func checkF3(_ answer: LogicJSON, back: String, out: String = "", requireGroundedChange: Bool = false) -> LogicJSON? {
     guard schemas.isValid(answer, schema: "ai/f3_compare_part.schema.json") else { return nil }
-    return .object(checkedPart(answer, back: [back]))
+    let grounded = groundedChanges(answer, back: [back])
+    // A device read can retry a bad quote. A grounded quote can still describe no new damage.
+    guard !requireGroundedChange || !grounded.isEmpty || answer["changes"]?.array?.isEmpty == true else { return nil }
+    let unchanged = comparisonWords.saysNoDamage(back) || comparisonWords.restates(out, back)
+    let changes = unchanged ? [] : grounded.filter { change in
+      guard let quote = change["quote"]?.text else { return false }
+      return !comparisonWords.saysNoDamage(quote) && !comparisonWords.restates(out, quote)
+    }
+    let same = changes.isEmpty && (answer["same"] == .bool(true) || unchanged)
+    return .object(["same": .bool(same), "changes": .array(changes)])
   }
 
   public func checkF4(_ answer: LogicJSON, kit: [PartNotes], fallback: LogicJSON) -> LogicJSON {
@@ -73,13 +86,17 @@ public struct AIChecks: Sendable {
   }
 
   private func checkedPart(_ answer: LogicJSON, back: [String]) -> [String: LogicJSON] {
-    let changes: [LogicJSON] = (answer["changes"]?.array ?? []).compactMap { change in
+    let changes = groundedChanges(answer, back: back)
+    return ["same": .bool(answer["same"] == .bool(true) && changes.isEmpty), "changes": .array(changes)]
+  }
+
+  private func groundedChanges(_ answer: LogicJSON, back: [String]) -> [LogicJSON] {
+    (answer["changes"]?.array ?? []).compactMap { change in
       guard var fields = change.object, let quote = fields["quote"]?.text,
             back.contains(where: { exactQuote(quote, in: $0, limit: limits[.quoteMaxLength]!) }) else { return nil }
       fields["status"] = .string(MarkStatus.unsure.rawValue)
       return .object(fields)
     }
-    return ["same": .bool(answer["same"] == .bool(true) && changes.isEmpty), "changes": .array(changes)]
   }
 }
 

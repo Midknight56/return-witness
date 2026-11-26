@@ -26,12 +26,36 @@ struct RecordedDeviceAnswersTests {
     let rig = readingRig(try raw.jsonText(), retry: false)
     defer { rig.fixture.cleanUp() }
     let label = try #require(raw["label_text"]?.text)
-    let hints = try LogicJSON.object(["label_text": .string(label)]).jsonText()
+    let description = try #require(raw["object"]?.text)
+    let subject = description.localizedCaseInsensitiveContains("camera") ? "camera" : "plate"
+    let hints = try LogicJSON.object(["label_text": .string(label), "subjects": .array([.string(subject)])]).jsonText()
     let picture = try #require(await rig.app.readPictureHints(hints)?.value["proposal"])
     #expect(picture["object"] == raw["object"])
     #expect(picture["label_text"] == raw["label_text"])
     #expect(picture["marks"] == .array([]))
     checkDeviceCalls(rig, retry: false)
+  }
+
+  @Test(arguments: ["adult", "material"])
+  func broadPictureLabelsNeverReachPromptOrPart(_ object: String) async throws {
+    let rig = readingRig("""
+      {"object":"\(object)","label_text":"RIM","marks":[]}
+      """, retry: false)
+    defer { rig.fixture.cleanUp() }
+    let hints = #"{"label_text":"RIM","subjects":["adult","person","people","child","man","woman","hand","finger","material","texture","structure","object","thing","indoor","outdoor","brake rotor"]}"#
+    let picture = try #require(await rig.app.readPictureHints(hints)?.value["proposal"])
+    #expect(picture["object"] == .string(""))
+    #expect(picture["label_text"] == .string("RIM"))
+    let backend = try #require(rig.app.ai.backend as? FakeBackend)
+    let prompt = try #require(backend.requests.first?.prompt)
+    #expect(prompt.hasSuffix(#"{"label_text":"RIM","subjects":["brake rotor"]}"#))
+  }
+
+  @Test func pictureWithOnlyBroadLabelsLeavesThePartBlank() async {
+    let rig = readingRig(#"{"object":"adult","label_text":"","marks":[]}"#, retry: false)
+    defer { rig.fixture.cleanUp() }
+    #expect(await rig.app.readPictureHints(#"{"label_text":"","subjects":["adult","hand","material"]}"#) == nil)
+    #expect((rig.app.ai.backend as? FakeBackend)?.requests.isEmpty == true)
   }
 
   @Test(arguments: November26Answers.cloudPictures)
@@ -65,6 +89,21 @@ struct RecordedDeviceAnswersTests {
     #expect(answer.value["same"] == .bool(false))
     #expect(answer.value["changes"]?.array?.first?["quote"]?.text == Self.back)
     #expect(answer.value["changes"]?.array?.first?["status"]?.text == "unsure")
+  }
+
+  @Test(arguments: [
+    ("scratch on side", "no damage"),
+    ("small scratch on lid", "lid has a small scratch"),
+  ])
+  func compareDropsReportedScratchesWhenBackHasNoNewDamage(out: String, back: String) async throws {
+    let rig = readingRig("""
+      {"same":false,"changes":[{"quote":"\(back)","kind":"scratch"}]}
+      """, retry: false)
+    defer { rig.fixture.cleanUp() }
+    let answer = try #require(await rig.app.comparePartNotes(out: out, back: back))
+    #expect(answer.value["changes"] == .array([]))
+    #expect(answer.value["same"] == .bool(true))
+    checkDeviceCalls(rig, retry: false)
   }
 
   @Test(arguments: November26Answers.originalPackets)
