@@ -4,6 +4,17 @@ import Testing
 
 @MainActor
 struct PacketReadsTests {
+  @Test func packetSummaryDropsUnmatchedBoldMarks() throws {
+    let rig = Rig(steps: [])
+    defer { rig.fixture.cleanUp() }
+    let (_, id) = try rentalSample(rig.app)
+    let view = try #require(rig.app.rentalView(id))
+    let draft = "Expected 8** items were present, but **7 were back."
+    let clean = "Expected 8 items were present, but 7 were back."
+    #expect(rig.app.packetSummary(view, draft: draft) == clean)
+    #expect(rig.app.packetShareText(view, draft: draft).contains(clean))
+  }
+
   @Test(arguments: [false, true])
   func packetUsesOnlyGroundedFactsAndFillsSlotsLocally(retry: Bool) async throws {
     let good = #"{"body":"Return summary for {{SHOP}} on {{DATE}}. Expected: 2."}"#
