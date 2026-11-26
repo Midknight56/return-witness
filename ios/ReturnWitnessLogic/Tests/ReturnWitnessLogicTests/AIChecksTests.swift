@@ -42,6 +42,23 @@ struct AIChecksTests {
     }
   }
 
+  @Test func damageWordsOverrideMissingPieceOnlyForTheirOwnMark() throws {
+    let answer = try LogicJSON(json: #"{"marks":[{"part_label":"Bag zipper","text":"bag zipper broken","kind":"missing_piece"},{"part_label":"Lens cap","text":"lens cap missing","kind":"missing_piece"}]}"#)
+    let checked = try #require(checks.checkF2(answer, note: "bag zipper broken, lens cap missing", labels: ["Bag zipper", "Lens cap"], device: true))
+    #expect(checked["marks"]?.array?[0]["kind"] == .string("other"))
+    #expect(checked["marks"]?.array?[1]["kind"] == .string("missing_piece"))
+  }
+
+  @Test(arguments: [
+    ("screen cracked", "crack"), ("strap torn", "other"), ("charger missing", "missing_piece"),
+    ("missing screw", "missing_piece"), ("case scratched", "scratch"),
+  ])
+  func damageWordsClassifyEachMark(text: String, kind: String) throws {
+    let answer = try LogicJSON(json: #"{"marks":[{"part_label":"Case","text":"\#(text)","kind":"missing_piece"}]}"#)
+    let checked = try #require(checks.checkF2(answer, note: text, labels: ["Case"], device: true))
+    #expect(checked["marks"]?.array?.first?["kind"] == .string(kind), "\(text)")
+  }
+
   @Test func partComparisons() throws {
     for (index, item) in try Fixtures.cases("ai/f3_pairs").enumerated() {
       let out = try #require(item["out"]?.text)

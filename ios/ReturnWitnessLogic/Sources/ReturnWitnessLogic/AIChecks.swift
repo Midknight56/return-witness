@@ -97,6 +97,10 @@ public struct AIChecks: Sendable {
       if !missingKind, let kind = fields["kind"] {
         fields["kind"] = checkedKind(kind, quote: quote, device: device)
       }
+      // A part named with a damage word ("bag zipper broken") is damage, not a missing piece.
+      if fields["kind"]?.text == MarkKind.missingPiece.rawValue, let damage = comparisonWords.damageKind(in: quote) {
+        fields["kind"] = .string(damage)
+      }
       fields["needs_pick"] = .bool(needsPick)
       return .object(fields)
     }

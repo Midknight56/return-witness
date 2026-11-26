@@ -31,6 +31,14 @@ struct ComparisonWords: Decodable, Sendable {
     return noDamageQuotes.contains { contentWords($0) == words }
   }
 
+  func damageKind(in notePart: String) -> String? {
+    let words = Set(contentWords(notePart))
+    if !words.isDisjoint(with: ["cracked", "cracks"]) { return "crack" }
+    if !words.isDisjoint(with: ["scratched", "scratches", "scratch"]) { return "scratch" }
+    let damageWords: Set<String> = ["broken", "breaks", "cracked", "cracks", "torn", "tears", "bent", "bends", "scratched", "scratches", "scratch"]
+    return words.isDisjoint(with: damageWords) ? nil : "other"
+  }
+
   func onlyNoDamageClauses(_ quote: String) -> Bool {
     let source = quote as NSString
     let range = NSRange(location: 0, length: source.length)
