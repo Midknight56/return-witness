@@ -96,7 +96,12 @@ it('keeps note checks on the device and sends only approved return facts', async
         : { marks: [{ part_label: label, text: note, kind: 'scratch' }] };
       return { source: mode === 'ONLY_ON_DEVICE' ? 'device' : 'cloud', text: JSON.stringify(value) };
     },
-    async stream() { throw new Error('Unexpected stream'); },
+    // A device JSON read is streamed: the same reply, as one chunk.
+    async stream(input, onChunk) {
+      const reply = await this.generate(input);
+      onChunk(reply.text, reply.source);
+      return reply;
+    },
   }));
   const refused = answerAsks(core, 'not_now');
   expect(await readNoteMarks(note, [label])).toMatchObject({ marks: [{ text: note }] });
