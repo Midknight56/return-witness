@@ -71,7 +71,8 @@ test('a judge can follow the web walk from the tour to More', async ({ page }, i
   await page.route(/\/assets\/demoBackend-[^/]+\.js$/, async route => {
     const original = new URL(route.request().url());
     original.searchParams.set('original', '1');
-    const script = { match: JSON.stringify({ part_label: plate.label }), steps: [{ text: JSON.stringify(pictureReading) }] };
+    // The phone's picture prompt names no part, so the answer is matched on its first words.
+    const script = { match: 'Describe what is in the picture', steps: [{ text: JSON.stringify(pictureReading) }] };
     await route.fulfill({
       contentType: 'text/javascript',
       body: `

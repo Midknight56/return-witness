@@ -68,21 +68,18 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
             )
             if (rental?.state == RentalState.BACK) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap), maxItemsInEachRow = 2) {
-                    ActionButton(S("compare.part"), false, Modifier.weight(1f), enabled = deviceReady && !busy &&
-                        pair.back?.let { it.id !in skipped && !it.confirmed?.note.isNullOrBlank() } == true) {
-                        if (!core.gate.isReady) return@ActionButton
+                    ActionButton(S("compare.part"), false, Modifier.weight(1f), enabled = !busy && pair.back?.let { it.id !in notCountedIds(listOf(it), ws.revisions(id)) } == true) {
                         busy = true
                         scope.launch {
                             try {
                                 answerSide = null
-                                val compared = core.comparePart(id, pair) { answerSide = it }
-                                message = partRefused.takeIf { !compared && core.gate.isReady }
+                                message = if (core.comparePart(id, pair) { answerSide = it }) null else S("reason.part_compare_refused")
                             } finally {
                                 busy = false
                             }
                         }
                     }
-                    if (core.cloudOpen()) ActionButton(S("compare.kit"), false, Modifier.weight(1f), enabled = !busy) {
+                    ActionButton(S("compare.kit"), false, Modifier.weight(1f), enabled = !busy) {
                         busy = true
                         scope.launch {
                             try {
@@ -98,7 +95,7 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
         if (rental?.state == RentalState.BACK) ReadModelCard(core, gate, busy, onType = {
             nav.to(Screen.Capture(id, Phase.BACK, pair?.let { it.part_id to it.view }))
         })
-        if (pair == null && rental?.state == RentalState.BACK && core.cloudOpen()) RwButton(S("compare.kit"), enabled = !busy) {
+        if (pair == null && rental?.state == RentalState.BACK) RwButton(S("compare.kit"), enabled = !busy) {
             busy = true
             scope.launch {
                 try {

@@ -35,8 +35,8 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
     val ws by core.workspace.collectAsState()
     val gate by core.gate.state.collectAsState()
     val online by core.env.signal.online.collectAsState()
-    val deviceReady = gate is GateState.Ready
     val cloudReady = online && core.cloudOpen()
+    val summaryUnavailable = gate !is GateState.Ready && !cloudReady
     val rental = ws.rentals().find { it.id == id }
     val kit = rental?.let { kitForRental(ws.allKits(), it) }
     val report = core.builtinPacket(id)
@@ -81,16 +81,6 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
             } finally {
                 busy = false
             }
-        }
-    }
-
-    fun writeSummary(cloud: Boolean) {
-        if (busy || (if (cloud) !core.online || !core.cloudOpen() else !core.gate.isReady)) return
-        val cloudOnly = !core.gate.isReady
-        runFile {
-            val read = core.writePacket(id, deviceOnly = !cloud, cloudOnly = cloudOnly)
-            draft = read?.takeIf { it.source == "model" || !cloudOnly && core.gate.isReady }
-            if (draft?.source == "model") { closing = ""; typing = false }
         }
     }
 
@@ -170,16 +160,23 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
             val written = draft?.takeIf { it.source == "model" }
             RwText(requireNotNull(summary))
             AnswerChip(written?.side)
-            if (deviceReady && draft?.reason != null) RwText(S("reason.${draft?.reason}"))
+            if (!summaryUnavailable && draft?.reason != null) RwText(S("reason.${draft?.reason}"))
             if (busy) RwText(S("common.reading"))
             RwLabel(S("packet.write_summary"))
             Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                ReadModelCard(core, gate, busy, onType = { draft = null; typing = true },
-                    onCloud = { writeSummary(cloud = true) })
-                if (deviceReady) {
-                    RwButton(S("packet.on_device"), enabled = !busy, icon = "edit_note") { writeSummary(cloud = false) }
-                    if (cloudReady) RwButton(S("packet.in_cloud"), enabled = !busy) { writeSummary(cloud = true) }
+                RwButton(S("packet.on_device"), enabled = !busy, icon = "edit_note") {
+                    runFile {
+                        draft = core.writePacket(id, deviceOnly = true)
+                        if (draft?.source == "model") { closing = ""; typing = false }
+                    }
                 }
+                RwButton(S("packet.in_cloud"), enabled = !busy && cloudReady) {
+                    runFile {
+                        draft = core.writePacket(id)
+                        if (draft?.source == "model") { closing = ""; typing = false }
+                    }
+                }
+                if (summaryUnavailable) ReadModelCard(core, gate, busy, onType = { draft = null; typing = true })
                 if (typing) RwField(S("packet.closing_note"), closing) {
                     closing = it.take(ReturnRules.returnLimit("confirmed_note_max"))
                 }

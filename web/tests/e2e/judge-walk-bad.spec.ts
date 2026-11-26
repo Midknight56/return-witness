@@ -38,7 +38,9 @@ test('a judge can keep a typed note offline and close with a reason', async ({ p
     mimeType: 'image/png',
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aAgwAAAAASUVORK5CYII=', 'base64'),
   });
-  await expect(words('Could not read the picture. Type a note instead.')).toBeVisible();
+  // Nothing here can read a picture, so nothing tried: the card says so, with typing offered.
+  await expect(words('The on device model is not ready.').first()).toBeVisible();
+  await expect(words('Could not read the picture. Type a note instead.')).toHaveCount(0);
   await expect(words('Check the details before you confirm.')).toHaveCount(0);
   await expect(field('Words on the label')).toHaveValue('');
   await click('Type');

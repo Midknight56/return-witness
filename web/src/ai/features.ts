@@ -56,21 +56,19 @@ export function containsPersonal(text: string) {
   return personalHit(text, values);
 }
 
-export async function readPartPicture(photo: Blob, label: string, allowCloud: boolean, signal?: AbortSignal, cloudOnly = false) {
+export async function readPartPicture(photo: Blob, label: string, allowCloud: boolean, signal?: AbortSignal) {
   const { router, preview } = app.hybrid;
   const owner = app.store;
-  if (containsPersonal(label) || cloudOnly && !cloudOpen()) return null;
+  if (containsPersonal(label)) return null;
   const base64 = await blobBase64(photo);
   const input: CallInput = {
     prompt: picturePrompt.trim() + '\n\n' + JSON.stringify({ part_label: label }),
     attachments: [{ mimeType: photo.type, base64, bytes: photo.size, label }],
   };
-  if (!cloudOnly) {
-    const deviceInput = { ...input, prompt: devicePicturePrompt.trim() };
-    const local = await router.runChecked('f1_picture', deviceInput, { opts: { mode: 'ONLY_ON_DEVICE', signal } });
-    const checked = local.ok ? checkedPicture(local, true) : null;
-    if (checked) return checked;
-  }
+  const deviceInput = { ...input, prompt: devicePicturePrompt.trim() };
+  const local = await router.runChecked('f1_picture', deviceInput, { opts: { mode: 'ONLY_ON_DEVICE', signal } });
+  const checked = local.ok ? checkedPicture(local, true) : null;
+  if (checked) return checked;
   if (!allowCloud || !app.signal.online() || owner !== app.store || signal?.aborted) return null;
   if (!app.hybrid.config.cloudEnabled()) return null;
 
@@ -120,7 +118,7 @@ export function kitCompareInput(parts: readonly PartNotes[]): CallInput {
   return { prompt: fill(kitPrompt, { parts: JSON.stringify(cloudBody('F4', { parts }).parts) }) };
 }
 
-export async function writePacket(facts: PacketFacts, slots: { SHOP: string; DATE: string }, cloud: boolean, cloudOnly = false) {
+export async function writePacket(facts: PacketFacts, slots: { SHOP: string; DATE: string }, cloud: boolean) {
   const { router, preview } = app.hybrid;
   const owner = app.store;
   const input = { prompt: packetPrompt.trim() };
@@ -139,7 +137,6 @@ export async function writePacket(facts: PacketFacts, slots: { SHOP: string; DAT
       return checked(answer);
     }
   }
-  if (cloudOnly) return { answer: null, reason: null } as const;
   const answer = await router.runChecked('f5_packet', input, { opts: { mode: 'ONLY_ON_DEVICE' } });
   return checked(answer);
 }

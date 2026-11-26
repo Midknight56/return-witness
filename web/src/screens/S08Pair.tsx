@@ -6,14 +6,14 @@ import type { Kit, Observation, Revision } from '@shared/logic/records';
 import { comparePartNotes } from '../ai/features';
 import { queueKitCompare } from '../ai/jobs';
 import { sourceSide } from '../ai/jobNote';
-import { app, cloudOpen, guarded, useApp } from '../app/core';
+import { app, guarded, useApp } from '../app/core';
 import { go, rentalRoute } from '../app/route';
 import type { RentalView } from '../logic/rentalView';
 import { BottomAction, Button, Sheet, SourceChip, t, type ChipSource } from '../ui/parts';
 import { Icon, ScreenHead } from '../ui/frame';
 import { EvidencePicture } from './S06Out';
 import { hasCloudUser, waitMessageKey } from '../ui/waitMessage';
-import { ModelMissing } from '../ui/modelCard';
+import { ReadModelCard } from '../ui/modelCard';
 
 // Board 02: Out and Back are two slots cut into the foam, side by side; they stack when there is no room.
 function side(row: Observation | null, phase: 'out' | 'back', revisions: readonly Revision[]) {
@@ -50,9 +50,7 @@ export function PairRows({ rentalId, observations, revisions = [], kit, index, c
 
 export function PairBoard(view: RentalView) {
   const { rental, kit, observations } = view;
-  const { jobs, online, gate } = useApp();
-  const deviceReady = gate.kind === 'available';
-  const kitCloud = cloudOpen();
+  const { jobs, online } = useApp();
   const [index, setIndex] = useState(0);
   const [zoom, setZoom] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -65,7 +63,7 @@ export function PairBoard(view: RentalView) {
   const wait = pending?.status === 'waiting' ? waitMessageKey(online, hasCloudUser(), pending.lastError) : undefined;
 
   async function compare(kind: 'part' | 'kit') {
-    if (busy || (kind === 'part' ? app.state.gate.kind !== 'available' : !cloudOpen())) return;
+    if (busy) return;
     setBusy(true);
     setMessage('');
     setSource(null);
@@ -83,7 +81,7 @@ export function PairBoard(view: RentalView) {
         const out = selected.out && countedRows([selected.out], view.revisions)[0];
         const result = await comparePartNotes(out?.confirmed.note ?? '', back.confirmed.note);
         if (!result) {
-          if (app.state.gate.kind === 'available') setMessage('reason.part_compare_refused');
+          setMessage('reason.part_compare_refused');
           return;
         }
         if (repo !== app.repo) return;
@@ -115,15 +113,15 @@ export function PairBoard(view: RentalView) {
     </PairRows>
     {rental.state === 'back' && <div class="stack rw-noprint">
       <div class="row-btns">
-        <Button disabled={busy || !comparable || !deviceReady} onClick={() => void compare('part')}>{t('compare.part')}</Button>
-        {kitCloud && <Button disabled={busy} onClick={() => void compare('kit')}>{t('compare.kit')}</Button>}
+        <Button disabled={busy || !comparable} onClick={() => void compare('part')}>{t('compare.part')}</Button>
+        <Button disabled={busy} onClick={() => void compare('kit')}>{t('compare.kit')}</Button>
       </div>
-      <ModelMissing busy={busy} onType={() => {
+      <ReadModelCard busy={busy} onType={() => {
         const slot = selected ? '?type=' + encodeURIComponent(selected.part_id + ':' + selected.view) : '';
         go(rentalRoute('back', rental.id) + slot);
       }} />
       {pending && <p class="flush" role="status">{t(wait ?? 'ledger.waiting')}</p>}
-      {message && (deviceReady || message !== 'reason.part_compare_refused') && <p class="flush" role="status">{t(message)}</p>}
+      {message && <CompareMessage message={message} />}
       <SourceChip source={source} />
     </div>}
     <BottomAction>
@@ -133,4 +131,10 @@ export function PairBoard(view: RentalView) {
       <div class="rw-zoom"><PairRows {...pairProps} /></div>
     </Sheet>}
   </section>;
+}
+
+function CompareMessage({ message }: { message: string }) {
+  const { gate } = useApp();
+  if (message === 'reason.part_compare_refused' && gate.kind !== 'available') return null;
+  return <p class="flush" role="status">{t(message)}</p>;
 }

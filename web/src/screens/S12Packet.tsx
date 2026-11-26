@@ -12,7 +12,7 @@ import { savedText } from '../app/format';
 import { go, rentalRoute } from '../app/route';
 import { packetFacts, type RentalView } from '../logic/rentalView';
 import { BottomAction, Button, Field, SourceChip, t, type ChipSource } from '../ui/parts';
-import { ModelMissing } from '../ui/modelCard';
+import { ReadModelCard } from '../ui/modelCard';
 import { Icon, ListCard, ListRow, ScreenHead } from '../ui/frame';
 import { PairRows } from './S08Pair';
 import { CloseReason, SignaturePicture } from './S11Sign';
@@ -78,8 +78,7 @@ export function PacketPreview(view: PacketView) {
 
 export function Packet(view: PacketView) {
   const { gate, online } = useApp();
-  const deviceReady = gate.kind === 'available';
-  const cloudReady = online && cloudOpen();
+  const summaryUnavailable = gate.kind !== 'available' && !(online && cloudOpen());
   const [writing, setWriting] = useState(false);
   const [typing, setTyping] = useState(false);
   const [closing, setClosing] = useState('');
@@ -89,20 +88,18 @@ export function Packet(view: PacketView) {
   const [refused, setRefused] = useState<'schema' | 'wording' | null>(null);
 
   async function write(cloud: boolean) {
-    if (busy || (cloud ? !cloudReady : app.state.gate.kind !== 'available')) return;
+    if (busy) return;
     setBusy(true);
     setRefused(null);
     try {
       const version = app.repo;
-      const result = await guarded(() => writePacket(packetFacts(view), slots(view), cloud, !deviceReady));
+      const result = await guarded(() => writePacket(packetFacts(view), slots(view), cloud));
       if (version !== app.repo) return;
       const answer = result?.answer;
       if (answer) { setClosing(''); setTyping(false); }
       setDraft(answer?.value);
       setSource(answer ? sourceSide(answer) : null);
-      if (deviceReady && app.state.gate.kind === 'available') {
-        setRefused(result?.reason ?? (result ? null : 'schema'));
-      }
+      setRefused(result?.reason ?? (result ? null : 'schema'));
     } finally {
       setBusy(false);
     }
@@ -131,19 +128,18 @@ export function Packet(view: PacketView) {
 
   const id = view.rental.id;
   const summaryTools = <div class="stack rw-noprint">
-    <ModelMissing busy={busy} onType={() => { setTyping(true); setDraft(undefined); setRefused(null); }}
-      onCloud={() => void write(true)} />
-    {deviceReady && <Button aria-expanded={writing} onClick={() => setWriting(!writing)}><Icon name="edit_note" />{t('packet.write_summary')}</Button>}
-    {deviceReady && writing && <div class="row-btns">
+    <Button aria-expanded={writing} onClick={() => setWriting(!writing)}><Icon name="edit_note" />{t('packet.write_summary')}</Button>
+    {writing && <div class="row-btns">
       <Button disabled={busy} onClick={() => void write(false)}><Icon name="mobile" />{t('packet.on_device')}</Button>
-      {cloudReady && <Button disabled={busy} onClick={() => void write(true)}><Icon name="cloud" />{t('packet.in_cloud')}</Button>}
+      <Button disabled={busy} onClick={() => void write(true)}><Icon name="cloud" />{t('packet.in_cloud')}</Button>
     </div>}
+    {summaryUnavailable && <ReadModelCard busy={busy} onType={() => { setTyping(true); setDraft(undefined); setRefused(null); }} />}
     {typing && <Field id="packet-closing" label={t('packet.closing_note')}>
       <textarea id="packet-closing" class="input" value={closing} maxLength={rules.confirmed_note_max.value}
         onInput={(event) => setClosing(event.currentTarget.value)} />
     </Field>}
     {busy && <p role="status" class="flush">{t('common.reading')}</p>}
-    {refused && deviceReady && <p role="status" class="flush">{t(`reason.${refused}`)}</p>}
+    {refused && !summaryUnavailable && <p role="status" class="flush">{t(`reason.${refused}`)}</p>}
   </div>;
   const copies = <div class="rw-noprint"><ListCard>
     <ListRow lead="compare" name={t('pair.title')} onClick={() => go(rentalRoute('pair', id))} />

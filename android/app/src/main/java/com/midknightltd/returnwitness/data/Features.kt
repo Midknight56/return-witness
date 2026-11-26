@@ -124,7 +124,7 @@ internal data class PictureProposal(
     val model: String?,
 )
 
-internal suspend fun Core.pictureProposal(label: String, image: Bitmap?, size: Int, cloudOnly: Boolean = false): PictureProposal? {
+internal suspend fun Core.pictureProposal(label: String, image: Bitmap?, size: Int): PictureProposal? {
     if (image == null || size <= 0) return null
     val id = F1
     val prompt = domainPrompt(id, emptyMap(), image, size).plus(JsonPrimitive(label).toString())
@@ -141,10 +141,8 @@ internal suspend fun Core.pictureProposal(label: String, image: Bitmap?, size: I
             return null
         return PictureProposal(proposal, answer.source(), answer.model)
     }
-    if (!cloudOnly) {
-        val device = domainPrompt("f1_device_picture", emptyMap(), image, size)
-        checked(deviceAnswer(id, device))?.let { return it }
-    }
+    val device = domainPrompt("f1_device_picture", emptyMap(), image, size)
+    checked(deviceAnswer(id, device))?.let { return it }
     if (!online || !askBeforeCloud(id, prompt, alwaysAsk = true) || !online) return null
     return checked(decodeAnswer(id, router.text(F1, prompt, Side.CLOUD)))
 }
@@ -317,11 +315,10 @@ private fun Core.packetInputs(id: String): DraftInputs? {
 internal fun Core.builtinPacket(id: String): PacketSummary? =
     packetInputs(id)?.let { checkF5(null, it.facts, it.slots) }
 
-internal suspend fun Core.writePacket(id: String, deviceOnly: Boolean = false, cloudOnly: Boolean = false): PacketSummary? {
+internal suspend fun Core.writePacket(id: String, deviceOnly: Boolean = false): PacketSummary? {
     val inputs = packetInputs(id) ?: return null
     val prompt = domainPrompt("f5_closing", emptyMap())
     val cloud = !deviceOnly && online && askBeforeCloud(F5, prompt)
-    if (!cloud && cloudOnly) return null
     val model = if (cloud) {
         if (online) decodeAnswer(F5, router.text(F5, prompt, Side.CLOUD)) else null
     } else deviceAnswer(F5, prompt)

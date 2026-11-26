@@ -104,7 +104,9 @@ test('keeps a blurred image offline and closes after the renter declines to sign
     mimeType: 'image/png',
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aAgwAAAAASUVORK5CYII=', 'base64'),
   });
-  await expect(page.getByText('Could not read the picture. Type a note instead.')).toBeVisible();
+  // Nothing here can read a picture, so nothing tried: the card says so, with typing offered.
+  await expect(page.getByText('The on device model is not ready.').first()).toBeVisible();
+  await expect(page.getByText('Could not read the picture. Type a note instead.')).toHaveCount(0);
   await click(page, 'Type');
   await page.getByRole('textbox', { name: 'Note', exact: true }).fill('Label unreadable in picture');
   await click(page, 'Confirm');

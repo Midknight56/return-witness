@@ -112,48 +112,42 @@ private fun CaptureView(
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val gate by core.gate.state.collectAsState()
+    val online by core.env.signal.online.collectAsState()
     val deviceReady = gate is GateState.Ready
+    val pictureUnavailable = !deviceReady && !(online && core.cloudOpen())
     val pictureRefused = S("reason.picture_refused")
     val noteRefused = S("reason.note_refused")
-    var cloudPicture by rememberSaveable { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    fun readPhoto(result: RentalPhoto, cloudOnly: Boolean) {
+    fun typeNote() {
         typed = true
-        photo = result
         skip = false
-        message = null
-        answerSide = null
-        proposal = null
-        accepted = emptyList()
-        if (!cloudOnly && !core.gate.isReady) return
-        busy = true
-        scope.launch {
-            try {
-                proposal = core.pictureProposal(part.label, result.bitmap, result.jpeg.size, cloudOnly = cloudOnly)
-                answerSide = proposal?.side
-                accepted = proposal?.value?.marks.orEmpty().filter { mark ->
-                    mark.text.isNotBlank() && mark.text.none(Char::isDigit)
-                }
-                proposal?.value?.label_text?.takeIf {
-                    it.isNotBlank() && (answerSide == Side.DEVICE || it.none(Char::isDigit))
-                }?.let { label = it }
-                message = when {
-                    proposal != null -> S("capture.proposal_waiting")
-                    !cloudOnly && core.gate.isReady -> pictureRefused
-                    else -> null
-                }
-            } finally {
-                busy = false
-            }
-        }
+        message = S("capture.typed_path")
     }
+    val scope = rememberCoroutineScope()
     val camera = rememberRentalCamera { result ->
-        val cloudOnly = cloudPicture
-        cloudPicture = false
-        if (result != null) readPhoto(result, cloudOnly)
-        else if (core.gate.isReady) {
-            typed = true
+        typed = true
+        if (result == null) {
             message = pictureRefused
+        } else {
+            busy = true
+            photo = result
+            skip = false
+            message = null
+            answerSide = null
+            scope.launch {
+                try {
+                    proposal = core.pictureProposal(part.label, result.bitmap, result.jpeg.size)
+                    answerSide = proposal?.side
+                    accepted = proposal?.value?.marks.orEmpty().filter { mark ->
+                        mark.text.isNotBlank() && mark.text.none(Char::isDigit)
+                    }
+                    proposal?.value?.label_text?.takeIf {
+                        it.isNotBlank() && (answerSide == Side.DEVICE || it.none(Char::isDigit))
+                    }?.let { label = it }
+                    message = if (proposal == null) pictureRefused else S("capture.proposal_waiting")
+                } finally {
+                    busy = false
+                }
+            }
         }
     }
     val fontScale = LocalDensity.current.fontScale
@@ -179,20 +173,15 @@ private fun CaptureView(
     } else if (photo == null && phase == Phase.OUT) PhotoSlot()
     // Camera and Type are outlined (the filled button is Confirm, pinned); Skip is a link.
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap), itemVerticalAlignment = Alignment.CenterVertically) {
-        ActionButton(S("capture.camera"), false, Modifier.weight(1f).widthIn(min = (90 * fontScale).dp),
-            enabled = !busy, icon = "photo_camera") { cloudPicture = false; camera() }
-        ActionButton(S("capture.type"), false, Modifier.weight(1f).widthIn(min = (90 * fontScale).dp), enabled = !busy, icon = "keyboard") { typed = true; skip = false; message = S("capture.typed_path") }
+        ActionButton(S("capture.camera"), false, Modifier.weight(1f).widthIn(min = (90 * fontScale).dp), enabled = !busy, icon = "photo_camera", onClick = camera)
+        ActionButton(S("capture.type"), false, Modifier.weight(1f).widthIn(min = (90 * fontScale).dp), enabled = !busy, icon = "keyboard", onClick = ::typeNote)
         StepLink(S("capture.skip"), underline = true, enabled = !busy) { skip = !skip; typed = true; message = null }
     }
-    if (!skip) ReadModelCard(core, gate, busy,
-        onType = { typed = true; message = S("capture.typed_path") },
-        onCloud = {
-            val captured = photo
-            if (captured != null) readPhoto(captured, cloudOnly = true)
-            else { cloudPicture = true; camera() }
-        })
     if (busy) RwText(S("common.reading"))
-    message?.takeIf { deviceReady || it != pictureRefused && it != noteRefused }?.let { RwText(it) }
+    if (pictureUnavailable) ReadModelCard(core, gate, busy, onType = ::typeNote)
+    message?.takeUnless {
+        (it == pictureRefused && pictureUnavailable) || (it == noteRefused && !deviceReady)
+    }?.let { RwText(it) }
     if (previous?.confirmed != null) RwText(S(if (savedSkipReason.isEmpty()) "capture.confirmed" else "capture.skipped"))
     if (!typed) {
         // Confirm is there from the start, off until a part is typed (the board's pinned bar).
@@ -231,8 +220,7 @@ private fun CaptureView(
                 }
             }
         }
-        RwButton(S("up.feature_f2_note_marks"), enabled = !busy && note.isNotBlank() && deviceReady) {
-            if (!core.gate.isReady) return@RwButton
+        RwButton(S("up.feature_f2_note_marks"), enabled = !busy && note.isNotBlank()) {
             busy = true
             scope.launch {
                 try {
@@ -242,11 +230,14 @@ private fun CaptureView(
                     picked = found.mapIndexedNotNull { i, mark ->
                         if (mark.needsPick) null else parts.singleOrNull { it.label == mark.partLabel }?.let { i to it.part_id }
                     }.toMap()
-                    message = noteRefused.takeIf { found.isEmpty() && core.gate.isReady }
+                    message = noteRefused.takeIf { found.isEmpty() }
                 } finally {
                     busy = false
                 }
             }
+        }
+        if (!pictureUnavailable && !deviceReady && note.isNotBlank()) {
+            ReadModelCard(core, gate, busy, onType = ::typeNote)
         }
         noteMarks.forEachIndexed { i, mark ->
             val selected = picked[i]

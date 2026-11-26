@@ -1,7 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { CallInput } from '@kit';
 import fixture from '@shared/fixtures/returns/r02.json';
-import sweep from '@shared/fixtures/ai/sweep_checks.json';
 import type { Part } from '@shared/logic/records';
 import { comparePartNotes, readNoteMarks, readPartPicture, writePacket } from '../../src/ai/features';
 import { queueKitCompare } from '../../src/ai/jobs';
@@ -41,7 +40,7 @@ it('sends exactly one picture only after a yes for that picture', async () => {
   vi.spyOn(app.demo!, 'model').mockImplementation(() => ({
     async generate(input) {
       bodies.push(input);
-      return { source: 'cloud', text: '{"object":"Clamp","label_text":"n/a","marks":[{"text":"Small dent","kind":"dent"}]}' };
+      return { source: 'cloud', text: '{"object":"Clamp","label_text":"","marks":[{"text":"Small dent","kind":"dent"}]}' };
     },
     async stream() { throw new Error('Unexpected stream'); },
   }));
@@ -53,8 +52,7 @@ it('sends exactly one picture only after a yes for that picture', async () => {
   expect(bodies).toEqual([]);
   const yes = answerAsks(core, 'send');
   expect(await readPartPicture(image, 'Clamp', true)).toMatchObject({
-    proposal: { label_text: '', marks: [{ text: 'Small dent', kind: 'dent' }] },
-    answer: { source: 'cloud', value: { label_text: '' } },
+    proposal: { marks: [{ text: 'Small dent', kind: 'dent' }] }, answer: { source: 'cloud' },
   });
   yes.stop();
   expect(yes.seen).toEqual(['f1_picture']);
@@ -144,9 +142,7 @@ it('drops recorded device picture marks before returning the proposal or answer'
   const recorded = await import('@shared/fixtures/ai/recorded_device_answers.json');
   let index = 0;
   vi.spyOn(core.app.demo!, 'model').mockImplementation(() => ({
-    async generate() {
-      return { source: 'device', text: JSON.stringify(recorded.pictures[index] ?? sweep.pictures[0]!.answer) };
-    },
+    async generate() { return { source: 'device', text: JSON.stringify(recorded.pictures[index]) }; },
     // A device JSON read is streamed: the same reply, as one chunk.
     async stream(input: unknown, onChunk: (chunk: string, source?: 'device' | 'cloud') => void) {
       const reply = await this.generate(input as never);
@@ -164,7 +160,6 @@ it('drops recorded device picture marks before returning the proposal or answer'
   }
   const expected = recorded.pictures.map(picture => ({ ...picture, marks: [] }));
   expect({ proposals, answers }).toEqual({ proposals: expected, answers: expected });
-  expect(await readPartPicture(image, 'Clamp', false)).toBeNull();
 });
 
 it('reports a failed write when the device times out or sends a recorded count claim', async () => {
@@ -186,4 +181,32 @@ it('reports a failed write when the device times out or sends a recorded count c
   }));
   expect(await writePacket(facts, recorded.slots, false)).toEqual({ answer: null, reason: 'schema' });
   expect(await writePacket(facts, recorded.slots, false)).toEqual({ answer: null, reason: 'wording' });
+});
+
+it('rejects a blank device picture and removes placeholder words from the cloud answer', async () => {
+  core = await boot('&device=available', { seedWorkspace: true });
+  await openGate(core);
+  vi.spyOn(core.app.demo!, 'model').mockImplementation(({ mode }) => ({
+    async generate() {
+      return mode === 'ONLY_ON_DEVICE'
+        ? { source: 'device', text: '{"object":"white background","label_text":"none","marks":[]}' }
+        : { source: 'cloud', text: '{"object":"Clamp","label_text":"n/a","marks":[]}' };
+    },
+    async stream(_input, onChunk) {
+      const answer = await this.generate(_input);
+      onChunk(answer.text, answer.source);
+      return answer;
+    },
+  }));
+  const image = new Blob(['a picture'], { type: 'image/jpeg' });
+  expect(await readPartPicture(image, 'Clamp', false)).toBeNull();
+  const yes = answerAsks(core, 'send');
+  try {
+    expect(await readPartPicture(image, 'Clamp', true)).toMatchObject({
+      proposal: { object: 'Clamp', label_text: '' },
+      answer: { source: 'cloud', value: { label_text: '' } },
+    });
+  } finally {
+    yes.stop();
+  }
 });
