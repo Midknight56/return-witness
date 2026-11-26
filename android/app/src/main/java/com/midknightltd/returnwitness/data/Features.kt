@@ -163,13 +163,16 @@ internal suspend fun Core.pictureProposal(label: String, image: Bitmap?, size: I
 internal data class NoteMark(val partLabel: String, val mark: ProposedMark, val needsPick: Boolean,
     val side: com.midknightltd.returnwitness.logic.Side = com.midknightltd.returnwitness.logic.Side.TYPED)
 
-internal suspend fun Core.noteMarks(note: String, labels: List<String>, report: (List<String>) -> Unit = {}): List<NoteMark> {
+internal suspend fun Core.noteMarks(
+    note: String, labels: List<String>, onScreenLabel: String? = null, report: (List<String>) -> Unit = {},
+): List<NoteMark> {
     if (note.isBlank()) return emptyList()
     val prompt = domainPrompt(F2, mapOf("note" to note, "part_labels" to JsonArray(labels.map(::JsonPrimitive)).toString()))
     val answer = deviceAnswer(F2, prompt) ?: return emptyList()
     val input = if (answer.repaired && answer.data["marks"] == JsonNull)
         buildJsonObject { put("marks", JsonArray(emptyList())) } else answer.data
-    val marks = checkF2(input, note, labels, device = answer.side == Side.DEVICE)?.getValue("marks")?.jsonArray
+    val marks = checkF2(input, note, labels, device = answer.side == Side.DEVICE, onScreenLabel = onScreenLabel)
+        ?.getValue("marks")?.jsonArray
         ?: return emptyList()
     if (answer.repaired) {
         report(answer.noticesFor("marks", "text", marks.map { it.jsonObject.getValue("text") }.toSet()) { name ->

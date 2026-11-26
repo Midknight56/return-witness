@@ -1,0 +1,64 @@
+{
+  "labels": ["Camera body", "Lens", "Tripod", "Bag"],
+  "onScreen": "Camera body",
+  "cases": [
+    {
+      "note": "Small scratch by the grip",
+      "marks": [{"part_label": "Camera body", "text": "Small scratch by the grip", "kind": "scratch"}],
+      "picks": [false]
+    },
+    {
+      "note": "small scratches (2) near the lens mount; dirt inside bag",
+      "marks": [
+        {"part_label": "Camera body", "text": "small scratches (2) near the lens mount", "kind": "scratch"},
+        {"part_label": "Bag", "text": "dirt inside bag", "kind": "dirt"}
+      ],
+      "picks": [true, false]
+    },
+    {
+      "note": "the previous renter scratched it",
+      "marks": [{"part_label": "Camera body", "text": "scratched it", "kind": "scratch"}],
+      "picks": [false]
+    },
+    {
+      "note": "screen cracked",
+      "marks": [{"part_label": "Camera body", "text": "screen cracked", "kind": "crack"}],
+      "picks": [false]
+    },
+    {
+      "note": "Lens fine. Body has a small dent, not a scratch.",
+      "marks": [{"part_label": "Camera body", "text": "small dent", "kind": "dent"}],
+      "picks": [false]
+    },
+    {
+      "note": "scratch on the glass",
+      "marks": [{"part_label": "Lens", "text": "scratch on the glass", "kind": "scratch"}],
+      "picks": [true]
+    },
+    {
+      "note": "Lens cap scratched",
+      "marks": [{"part_label": "Lens cap", "text": "Lens cap scratched", "kind": "scratch"}],
+      "picks": [true]
+    },
+    {
+      "note": "dent on body by the lens mount",
+      "marks": [{"part_label": "Camera body", "text": "dent on body by the lens mount", "kind": "dent"}],
+      "picks": [false]
+    },
+    {
+      "note": "Body fine. Small scratch near the lens mount.",
+      "marks": [{"part_label": "Camera body", "text": "Small scratch near the lens mount", "kind": "scratch"}],
+      "picks": [true]
+    },
+    {
+      "note": "dirt inside the bgg",
+      "marks": [{"part_label": "Bag", "text": "dirt inside the bgg", "kind": "dirt"}],
+      "picks": [false]
+    },
+    {
+      "note": "dirt inside the bgg",
+      "marks": [{"part_label": "Camera body", "text": "dirt inside the bgg", "kind": "dirt"}],
+      "picks": [false]
+    }
+  ]
+}

@@ -335,7 +335,7 @@ extension AppModel {
     return words.allSatisfy { broad.contains(String($0)) }
   }
 
-  func readNoteMarks(_ note: String, labels: [String]) async -> RentalAnswer? {
+  func readNoteMarks(_ note: String, labels: [String], onScreenLabel: String? = nil) async -> RentalAnswer? {
     let values = renterValues
     guard !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
           !([note] + labels).contains(where: { personalHit($0, denyList: values) }),
@@ -344,7 +344,7 @@ extension AppModel {
     let checks = rentalAI.checks
     let spec = featureSpec(.noteMarks, mode: .onlyOnDevice)
     return await readOnDevice(spec, text: text, generating: NoteMarksAnswer.self, arrayKey: "marks") { answer in
-      checks.checkF2(answer, note: note, labels: labels, device: true, requireGroundedMark: true)
+      checks.checkF2(answer, note: note, labels: labels, device: true, requireGroundedMark: true, onScreenLabel: onScreenLabel)
     }
   }
 

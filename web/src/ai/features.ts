@@ -107,7 +107,7 @@ export async function readPartPicture(photo: Blob, label: string, allowCloud: bo
   }
 }
 
-export async function readNoteMarks(note: string, labels: string[]) {
+export async function readNoteMarks(note: string, labels: string[], onScreenLabel?: string) {
   if (!note.trim() || containsPersonal(note) || labels.some(containsPersonal)) return null;
   const { router } = app.hybrid;
   const answer = await router.runChecked('f2_note_marks', { prompt: fill(marksPrompt, { note, part_labels: JSON.stringify(labels) }) },
@@ -115,7 +115,7 @@ export async function readNoteMarks(note: string, labels: string[]) {
   if (!answer.ok) return null;
   const value = answer.value as { marks: { text: string }[] | null };
   const device = answer.source === 'device';
-  const result = checkF2(answer.leftOut ? { marks: value.marks ?? [] } : value, note, labels, device);
+  const result = checkF2(answer.leftOut ? { marks: value.marks ?? [] } : value, note, labels, device, onScreenLabel);
   if (!result) return null;
   const cleanQuote = (text: unknown) => device && typeof text === 'string' && isNoDamageNoteQuote(note, text);
   const leftOut = answer.leftOut?.filter(({ raw }) => !cleanQuote((raw as { text?: unknown } | null)?.text));

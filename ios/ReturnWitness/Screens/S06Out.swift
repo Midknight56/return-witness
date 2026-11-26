@@ -338,7 +338,7 @@ private struct CaptureSlot: SwiftUI.View {
     message = nil
     defer { busy = false }
     let original = note
-    let answer = await app.readNoteMarks(original, labels: rental.kit.parts.map(\.label))
+    let answer = await app.readNoteMarks(original, labels: rental.kit.parts.map(\.label), onScreenLabel: part.label)
     guard !Task.isCancelled, note == original else { return }
     guard let answer, let found = answer.value["marks"]?.array else {
       if app.gateState == .ready { message = "reason.note_refused" }
@@ -350,7 +350,8 @@ private struct CaptureSlot: SwiftUI.View {
     }
     marks = found.compactMap { item in
       guard let text = item["text"]?.text, let raw = item["kind"]?.text, let kind = MarkKind(rawValue: raw) else { return nil }
-      let parts = rental.kit.parts.filter { $0.label == item["part_label"]?.text }
+      let label = item["part_label"]?.text
+      let parts = label?.utf8.elementsEqual(part.label.utf8) == true ? [part] : rental.kit.parts.filter { $0.label == label }
       let partId = parts.count == 1 && item["needs_pick"] == .bool(false) ? parts[0].partId : ""
       return Suggested(partId: partId, text: text, kind: kind)
     }

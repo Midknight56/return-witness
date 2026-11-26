@@ -34,6 +34,35 @@ class JudgeWalkTest {
 
     @After fun tearDown() = walk.stop()
 
+    @Test fun judgesNoteTicksCameraBodyWithoutPartChoice() = with(walk) {
+        val fixture = TestShared.fixture("ai/note_capture_part.json")
+        val labels = fixture.getValue("labels").jsonArray.map { it.jsonPrimitive.content }
+        val row = TestShared.cases(fixture, "cases").first()
+        val note = row.getValue("note").jsonPrimitive.content
+        val answer = buildJsonObject { put("marks", row.getValue("marks")) }
+        start(online = true, device = DeviceStatus.AVAILABLE,
+            answers = listOf(FakeAnswer("f2_note_marks", text = answer.toString())))
+        createKit(labels)
+        openRental()
+        for (label in labels) {
+            see(label)
+            press("capture.type")
+            press("capture.confirm")
+        }
+        sign(staff = true)
+        sign(staff = false)
+        press("common.done")
+        press("capture.back_title")
+        see(labels.first())
+        press("capture.type")
+        fill("capture.note", note)
+        press("up.feature_f2_note_marks")
+        val markTag = "rw-typed-mark-0"
+        rule.waitUntil(20_000) { rule.onAllNodesWithTag(markTag).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag(markTag).assertTextEquals(note).assertIsOn()
+        rule.onNodeWithText(S("reason.needs_pick")).assertDoesNotExist()
+    }
+
     @Test fun eightPartsWithOneMissingAndOneUnsureBothSignaturesAndPacket() = with(walk) {
         val markFixture = TestShared.fixture("ai/f2_notes.json").getValue("cases").jsonArray
             .map { it.jsonObject }.first { it.getValue("note").jsonPrimitive.content == "The Grip has a fine scratch." }

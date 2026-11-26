@@ -21,6 +21,27 @@ struct AIChecksTests {
     }
   }
 
+  @Test func noteMarksUseThePartOnTheCaptureCard() throws {
+    let fixture = try Fixtures.fixture("ai/note_capture_part")
+    let labels = try #require(fixture["labels"]).decode([String].self)
+    let onScreenLabel = try #require(fixture["onScreen"]?.text)
+    for item in try #require(fixture["cases"]?.array) {
+      let note = try #require(item["note"]?.text)
+      let marks = try #require(item["marks"]?.array)
+      let picks = try #require(item["picks"]?.array)
+      let expected: [LogicJSON] = try zip(marks, picks).map { mark, pick in
+        var fields = try #require(mark.object)
+        fields["needs_pick"] = pick
+        return .object(fields)
+      }
+      let checked = checks.checkF2(
+        .object(["marks": .array(marks)]), note: note, labels: labels, device: true, requireGroundedMark: true,
+        onScreenLabel: onScreenLabel
+      )
+      #expect(checked?["marks"] == .array(expected), "\(note)")
+    }
+  }
+
   @Test func partComparisons() throws {
     for (index, item) in try Fixtures.cases("ai/f3_pairs").enumerated() {
       let out = try #require(item["out"]?.text)

@@ -106,6 +106,11 @@ private fun CaptureView(
     var proposal by remember { mutableStateOf<PictureProposal?>(null) }
     var accepted by remember { mutableStateOf(emptyList<ProposedMark>()) }
     var noteMarks by remember { mutableStateOf(emptyList<NoteMark>()) }
+    fun suggestedPart(mark: NoteMark): Part? = when {
+        mark.needsPick -> null
+        mark.partLabel == part.label -> part
+        else -> parts.singleOrNull { it.label == mark.partLabel }
+    }
     // Who answered the last picture reading or note search; nothing until a model has.
     var answerSide by remember { mutableStateOf<com.midknightltd.returnwitness.logic.Side?>(null) }
     var picked by remember { mutableStateOf(emptyMap<Int, String>()) }
@@ -237,11 +242,11 @@ private fun CaptureView(
             notices = emptyList()
             scope.launch {
                 try {
-                    val found = core.noteMarks(note, parts.map(Part::label)) { notices = it }
+                    val found = core.noteMarks(note, parts.map(Part::label), onScreenLabel = part.label) { notices = it }
                     noteMarks = found
                     found.firstOrNull()?.let { answerSide = it.side }
                     picked = found.mapIndexedNotNull { i, mark ->
-                        if (mark.needsPick) null else parts.singleOrNull { it.label == mark.partLabel }?.let { i to it.part_id }
+                        suggestedPart(mark)?.let { i to it.part_id }
                     }.toMap()
                     message = noteRefused.takeIf { found.isEmpty() && notices.isEmpty() }
                 } finally {
@@ -254,13 +259,14 @@ private fun CaptureView(
         }
         noteMarks.forEachIndexed { i, mark ->
             val selected = picked[i]
-            if (mark.needsPick || parts.count { it.label == mark.partLabel } != 1) {
+            val suggested = suggestedPart(mark)
+            if (suggested == null) {
                 ChoiceRow(S("reason.needs_pick"), parts.map { it.part_id to it.label },
                     selected = selected, onSelect = { picked = picked + (i to it) })
             }
             TickLine(mark.mark.text, selected != null, "rw-typed-mark-$i") { keep ->
                 if (!keep) picked = picked - i
-                else if (!mark.needsPick) parts.singleOrNull { it.label == mark.partLabel }?.let { picked = picked + (i to it.part_id) }
+                else if (suggested != null) picked = picked + (i to suggested.part_id)
             }
         }
         // A mark typed by hand, as on web: it needs no model.

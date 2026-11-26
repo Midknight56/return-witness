@@ -68,15 +68,23 @@ export function pictureDescriptionFits(text: string): boolean {
   return (text.match(/\S+/gu) ?? []).length <= rules.object_max_words.value;
 }
 
-export function checkF2(answer: unknown, note: string, labels: readonly string[], device = false) {
+export function checkF2(answer: unknown, note: string, labels: readonly string[], device = false, onScreenLabel?: string) {
   if (!validTyped(answer)) return null;
   const words = contentWords(note);
+  const namesPart = (label: string, inWords: string[], allowTypo = false) =>
+    contentWords(label).some(part => inWords.some(word => part === word || allowTypo && oneLetterApart(part, word)));
+  function needsPick(label: string, quote: string): boolean {
+    if (!labels.includes(label)) return true;
+    if (label !== onScreenLabel) return !namesPart(label, words, device);
+    const quoteWords = contentWords(quote);
+    return !namesPart(label, quoteWords) &&
+      labels.some(other => other !== label && namesPart(other, quoteWords));
+  }
   return {
     marks: answer.marks
       .filter(mark => exactQuote(note, mark.text, rules.mark_text_max_length.value))
       .filter(mark => !device || !isNoDamageNoteQuote(note, mark.text))
-      .map(mark => ({ ...mark, needs_pick: !labels.includes(mark.part_label) ||
-        !contentWords(mark.part_label).some(part => words.some(word => part === word || device && oneLetterApart(part, word))) })),
+      .map(mark => ({ ...mark, needs_pick: needsPick(mark.part_label, mark.text) })),
   };
 }
 

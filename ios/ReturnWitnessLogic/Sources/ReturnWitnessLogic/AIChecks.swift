@@ -45,7 +45,8 @@ public struct AIChecks: Sendable {
   }
 
   public func checkF2(
-    _ answer: LogicJSON, note: String, labels: [String], device: Bool = false, requireGroundedMark: Bool = false
+    _ answer: LogicJSON, note: String, labels: [String], device: Bool = false, requireGroundedMark: Bool = false,
+    onScreenLabel: String? = nil
   ) -> LogicJSON? {
     guard schemas.isValid(answer, schema: "ai/f2_note_marks.schema.json"), let marks = answer["marks"]?.array else {
       return nil
@@ -59,8 +60,18 @@ public struct AIChecks: Sendable {
     let checked: [LogicJSON] = grounded.compactMap { mark in
       guard var fields = mark.object, let quote = fields["text"]?.text, let label = fields["part_label"]?.text,
             !device || !comparisonWords.onlyNoDamageClauses(quote) else { return nil }
-      let known = labels.contains { $0.utf8.elementsEqual(label.utf8) }
-      fields["needs_pick"] = .bool(!known || !comparisonWords.namesPart(label, in: noteWords, allowTypo: device))
+      let needsPick: Bool
+      if !labels.contains(where: { $0.utf8.elementsEqual(label.utf8) }) {
+        needsPick = true
+      } else if let onScreenLabel, onScreenLabel.utf8.elementsEqual(label.utf8) {
+        let quoteWords = comparisonWords.contentWords(quote)
+        needsPick = !comparisonWords.namesPart(label, in: quoteWords, allowTypo: false) && labels.contains {
+          !$0.utf8.elementsEqual(label.utf8) && comparisonWords.namesPart($0, in: quoteWords, allowTypo: false)
+        }
+      } else {
+        needsPick = !comparisonWords.namesPart(label, in: noteWords, allowTypo: device)
+      }
+      fields["needs_pick"] = .bool(needsPick)
       return .object(fields)
     }
     return .object(["marks": .array(checked)])

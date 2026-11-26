@@ -45,12 +45,22 @@ internal fun isNoDamageNoteQuote(note: String, quote: String): Boolean {
     return clauses.isNotEmpty() && clauses.all(::saysNoDamage)
 }
 
-fun checkF2(answer: JsonElement?, note: String, labels: List<String>, device: Boolean = false): JsonObject? {
+fun checkF2(
+    answer: JsonElement?, note: String, labels: List<String>, device: Boolean = false, onScreenLabel: String? = null,
+): JsonObject? {
     val result = answer.objectWithKeys("marks") ?: return null
     val marks = result["marks"] as? JsonArray ?: return null
     val limit = ReturnRules.aiLimit("mark_text_max_length")
     val kinds = markKinds
     val words = contentWords(note)
+    fun namesPart(label: String, inWords: List<String>, allowTypo: Boolean = false): Boolean =
+        contentWords(label).any { part -> inWords.any { part == it || allowTypo && oneLetterApart(part, it) } }
+    fun needsPick(label: String, quote: String): Boolean {
+        if (label !in labels) return true
+        if (label != onScreenLabel) return !namesPart(label, words, allowTypo = device)
+        val quoteWords = contentWords(quote)
+        return !namesPart(label, quoteWords) && labels.any { it != label && namesPart(it, quoteWords) }
+    }
     val checked = buildList {
         for (row in marks) {
             val mark = row.objectWithKeys("part_label", "text", "kind") ?: return null
@@ -58,10 +68,7 @@ fun checkF2(answer: JsonElement?, note: String, labels: List<String>, device: Bo
             val text = mark["text"].strictText() ?: return null
             if (mark["kind"].strictText() !in kinds) return null
             if (exactQuote(note, text, limit) && (!device || !isNoDamageNoteQuote(note, text))) {
-                val named = contentWords(label).any { part ->
-                    words.any { part == it || device && oneLetterApart(part, it) }
-                }
-                add(JsonObject(mark + ("needs_pick" to JsonPrimitive(label !in labels || !named))))
+                add(JsonObject(mark + ("needs_pick" to JsonPrimitive(needsPick(label, text)))))
             }
         }
     }

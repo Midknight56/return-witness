@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { h, type VNode } from 'preact';
 import type { GateState } from '@kit';
+import noteCapture from '@shared/fixtures/ai/note_capture_part.json';
 import fixture from '@shared/fixtures/returns/r02.json';
 import type { RentalView } from '../../src/logic/rentalView';
 import { Capture } from '../../src/screens/S06Out';
@@ -18,6 +19,7 @@ const state = vi.hoisted(() => ({
   refresh: vi.fn(),
   readPicture: vi.fn(),
   readMarks: vi.fn(),
+  runChecked: vi.fn(),
   comparePart: vi.fn(),
   writePacket: vi.fn(),
 }));
@@ -35,7 +37,8 @@ vi.mock('preact/hooks', async (original) => ({
   },
 }));
 vi.mock('../../src/app/core', () => ({
-  app: { state: state.app, hybrid: { gate: { get: state.download, refresh: state.refresh } }, telemetry: { log: vi.fn() } },
+  app: { state: state.app, hybrid: { gate: { get: state.download, refresh: state.refresh }, router: { runChecked: state.runChecked } },
+    repo: { snap: () => ({ rentals: [] }) }, telemetry: { log: vi.fn() } },
   useApp: () => state.app, cloudOpen: () => state.cloud, guarded: (run: () => unknown) => run(),
 }));
 vi.mock('../../src/ai/features', async (original) => ({
@@ -51,19 +54,22 @@ vi.mock('../../src/data/photos', async (original) => ({
 }));
 
 const view = { ...fixture, revisions: [] } as RentalView;
-type Control = { text: string; disabled?: boolean; click?: () => void };
+type Control = { text: string; disabled?: boolean; checked?: boolean; click?: () => void; enter?: (value: string) => void };
 function render(node: unknown, path = 'root', controls: Control[] = []): string {
   if (Array.isArray(node)) return node.map((child, i) => render(child, path + '/' + i, controls)).join(' ');
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   if (!node || typeof node !== 'object' || !('props' in node)) return '';
-  const { type, props } = node as VNode<{ children?: unknown; disabled?: boolean; onClick?: () => void; onInput?: (event: object) => void; oninput?: (event: object) => void; onChange?: (event: object) => void; onchange?: (event: object) => void; id?: string; type?: string }>;
+  const { type, props } = node as VNode<{ children?: unknown; disabled?: boolean; checked?: boolean; onClick?: () => void; onInput?: (event: object) => void; oninput?: (event: object) => void; onChange?: (event: object) => void; onchange?: (event: object) => void; id?: string; type?: string }>;
   if (typeof type === 'function') {
     state.path = path + '/' + type.name;
     state.hook = 0;
     return render((type as (props: object) => unknown)(props), path + '/' + type.name, controls);
   }
   if (type === 'textarea' && props.id === 'capture-note') {
-    controls.push({ text: 'capture-note', click: () => (props.onInput ?? props.oninput)!({ currentTarget: { value: 'Small scratch' } }) });
+    controls.push({ text: 'capture-note', enter: (value) => (props.onInput ?? props.oninput)!({ currentTarget: { value } }) });
+  }
+  if (type === 'input' && props.type === 'checkbox') {
+    controls.push({ text: 'checkbox', checked: props.checked });
   }
   if (type === 'input' && props.type === 'file') {
     controls.push({ text: 'picture-file', click: () => (props.onChange ?? props.onchange)!({
@@ -79,7 +85,8 @@ function screen(node: unknown) {
   const controls: Control[] = [];
   const text = render(node, 'root', controls);
   return { text, button: (key: string) => controls.find(button => button.text === t(key)),
-    enterNote: () => controls.find(control => control.text === 'capture-note')!.click!(),
+    enterNote: (value = 'Small scratch') => controls.find(control => control.text === 'capture-note')!.enter!(value),
+    checkboxes: controls.filter(control => control.text === 'checkbox'),
     choosePicture: () => controls.find(control => control.text === 'picture-file')!.click!(),
   };
 }
@@ -134,10 +141,30 @@ it('capture note marks explains why the read is unavailable', async () => {
   expect(typed.button('up.feature_f2_note_marks')?.disabled).toBe(false);
   typed.button('up.feature_f2_note_marks')?.click?.();
   await vi.waitFor(() => {
-    expect(state.readMarks).toHaveBeenCalledWith('Small scratch', expect.any(Array));
+    expect(state.readMarks).toHaveBeenCalledWith('Small scratch', expect.any(Array), view.kit.parts[0]!.label);
     const after = screen(node);
     expect(after.button('up.feature_f2_note_marks')?.disabled).toBe(false);
     expect(after.text).not.toContain(t('reason.note_refused'));
+  });
+});
+
+it('ticks the judges’ note mark on the Camera body card without asking for a part', async () => {
+  const { note, marks } = noteCapture.cases[0]!;
+  const { readNoteMarks } = await vi.importActual<typeof import('../../src/ai/features')>('../../src/ai/features');
+  state.app.gate = { kind: 'available' };
+  state.runChecked.mockResolvedValueOnce({ ok: true, source: 'device', value: { marks } });
+  state.readMarks.mockImplementationOnce(readNoteMarks);
+  const parts = noteCapture.labels.map((label) => ({ ...view.kit.parts[0]!, label, part_id: label }));
+  const node = h(Capture, { ...view, kit: { ...view.kit, parts }, phase: 'back', observations: [] });
+  screen(node).button('capture.type')!.click!();
+  screen(node).enterNote(note);
+  screen(node).button('up.feature_f2_note_marks')!.click!();
+  await vi.waitFor(() => {
+    const after = screen(node);
+    expect(after.text).toContain(note);
+    expect(after.checkboxes).toContainEqual({ text: 'checkbox', checked: true });
+    expect(after.text).not.toContain(t('reason.needs_pick'));
+    expect(after.button('capture.confirm')?.disabled).toBe(false);
   });
 });
 

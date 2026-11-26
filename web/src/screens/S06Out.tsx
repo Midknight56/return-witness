@@ -196,7 +196,7 @@ function CaptureSlot({ rental, kit, observations, revisions, phase, part, view, 
     setMessage('');
     setNotices([]);
     try {
-      const result = await readNoteMarks(note, kit.parts.map((item) => item.label));
+      const result = await readNoteMarks(note, kit.parts.map((item) => item.label), part.label);
       if (!result || !result.marks.length && !result.notices.length) {
         setMessage('reason.note_refused');
         return;
@@ -204,7 +204,7 @@ function CaptureSlot({ rental, kit, observations, revisions, phase, part, view, 
       setNotices(result.notices);
       setSource(sourceSide(result.answer));
       setMarks(result.marks.map(({ part_label, text, kind, needs_pick }) => {
-        const matches = kit.parts.filter((item) => item.label === part_label);
+        const matches = part_label === part.label ? [part] : kit.parts.filter((item) => item.label === part_label);
         const partId = !needs_pick && matches.length === 1 ? matches[0]!.part_id : '';
         return { part_id: partId, text, kind, picked: true };
       }));
