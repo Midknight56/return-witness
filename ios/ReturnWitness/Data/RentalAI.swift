@@ -28,6 +28,7 @@ struct RentalAI {
   let schemas: DomainSchemas
   let markTextLimit: Int
   private let prompts: [RentalFeature: String]
+  private let devicePicturePrompt: String
   private let schemaText: [RentalFeature: String]
 
   init(shared: URL) throws {
@@ -39,10 +40,18 @@ struct RentalAI {
     let rules = try read("rules/ai_rules.json")
     guard let limit = rules["mark_text_max_length"]?["value"]?.integer else { throw LogicError.invalidRuleTable }
     markTextLimit = limit
+    func readPrompt(_ file: String) throws -> String {
+      try String(contentsOf: shared.appending(path: "prompts/\(file).txt"), encoding: .utf8)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    devicePicturePrompt = try readPrompt("f1_device_picture")
     prompts = try Dictionary(uniqueKeysWithValues: RentalFeature.allCases.map { feature in
-      let file = feature == .comparePart ? "f3_compare" : feature.rawValue
-      let text = try String(contentsOf: shared.appending(path: "prompts/\(file).txt"), encoding: .utf8)
-      return (feature, text.trimmingCharacters(in: .whitespacesAndNewlines))
+      let file = switch feature {
+      case .comparePart: "f3_compare"
+      case .packet: "f5_closing"
+      default: feature.rawValue
+      }
+      return (feature, try readPrompt(file))
     })
     var documents = ["domain_enums.json": try read("schemas/domain_enums.json")]
     for feature in RentalFeature.allCases {
@@ -74,7 +83,7 @@ struct RentalAI {
   }
 
   func prompt(_ feature: RentalFeature, values: [String: String] = [:], suffix: String = "", cloud: Bool = false) -> String {
-    let template = prompts[feature]!
+    let template = feature == .picture && !cloud ? devicePicturePrompt : prompts[feature]!
     let slots = try! NSRegularExpression(pattern: #"(?<!\{)\{([a-z_]+)\}(?!\})"#)
     let range = NSRange(template.startIndex..., in: template)
     let filled = NSMutableString(string: template)
@@ -89,7 +98,12 @@ struct RentalAI {
   /// Device instructions with no schema text: a small on device model given the raw schema can echo it back (Pixel
   /// probe, 25 Nov). The device reads are guided, so the answer shape already reaches the model.
   func instructions(_ feature: RentalFeature) -> String {
-    "Fill only the answer fields. Copy words from the text exactly. Do not work anything out."  // words-ok: model instruction or log reason, never on screen
+    let fields = "Fill only the answer fields. Copy words from the text exactly. Do not work anything out."  // words-ok: model instruction, never on screen
+    if feature == .picture {
+      let example = #"Example answer: {"object":"black camera body","label_text":"EOS 90D","marks":[{"text":"none","kind":"other"}]}"#  // words-ok: model example, never on screen
+      return fields + "\n\n" + example
+    }
+    return fields
   }
 }
 
@@ -120,7 +134,7 @@ extension AppModel {
     case .picture: [.preferOnDevice, .onlyOnDevice, .onlyInCloud]
     case .noteMarks, .comparePart: [.preferOnDevice, .onlyOnDevice]
     case .compareKit: [.onlyInCloud]
-    case .packet: [.preferInCloud, .onlyOnDevice]
+    case .packet: [.preferInCloud, .onlyOnDevice, .onlyInCloud]
     }
     return FeatureSpec(id: feature.rawValue, mode: mode, allowedModes: allowed, cloudModels: models,
                        instructions: mode == .onlyOnDevice ? rentalAI.instructions(feature) : nil,
@@ -212,16 +226,16 @@ extension AppModel {
     throw HybridError(.badOutput)
   }
 
-  private func pictureText(_ label: String, cloud: Bool = false) -> String {
+  private func cloudPictureText(_ label: String) -> String {
     let fields = (try? LogicJSON.object(["part_label": .string(label)]).jsonText()) ?? ""
-    return rentalAI.prompt(.picture, suffix: "\n\n" + fields, cloud: cloud)
+    return rentalAI.prompt(.picture, suffix: "\n\n" + fields, cloud: true)
   }
 
   func pictureRequest(_ photo: FilePart, label: String) -> SendRequest? {
     guard Evidence(photo) != nil else { return nil }
     var photo = photo
     photo.label = label
-    return rentalSend(.picture, text: pictureText(label, cloud: true), files: [photo])
+    return rentalSend(.picture, text: cloudPictureText(label), files: [photo])
   }
 
   func readPicture(_ photo: FilePart, label: String) async -> RentalAnswer? {
@@ -231,26 +245,32 @@ extension AppModel {
     // The local model takes text. Vision reads the label and recognizes image subjects on the phone.
     guard let hints = await Task.detached(operation: { Self.pictureHints(photo.data) }).value,
           !Task.isCancelled, owner == rentalOwner, shop == workspace?.createdAt else { return nil }
-    return await readPictureHints(hints, label: label)
+    return await readPictureHints(hints)
   }
 
-  func readPictureHints(_ hints: String, label: String) async -> RentalAnswer? {
+  func readPictureHints(_ hints: String) async -> RentalAnswer? {
     let instruction = "\n\nUse only these observations from the picture: "  // words-ok: model instruction or log reason, never on screen
     let checks = rentalAI.checks
     let spec = featureSpec(.picture, mode: .onlyOnDevice)
     let observed = (try? LogicJSON(json: hints))?["label_text"]?.text ?? ""
-    return await readOnDevice(spec, text: pictureText(label) + instruction + hints, generating: PictureAnswer.self) { raw in
-      guard let checked = Self.checkedPicture(raw, checks: checks), let proposal = checked["proposal"],
-            proposal["marks"]?.array?.isEmpty == true, let label = proposal["label_text"]?.text,
-            label.isEmpty || observed.range(of: label, options: .literal) != nil else { return nil }
-      return checked
+    let text = rentalAI.prompt(.picture) + instruction + hints
+    return await readOnDevice(spec, text: text, generating: PictureAnswer.self) { raw in
+      guard let proposal = checks.checkF1(raw)?["proposal"], let object = proposal["object"]?.text,
+            let label = proposal["label_text"]?.text else { return nil }
+      let objectText = plainAnswer(object)
+      let labelText = plainAnswer(label)
+      guard [objectText, labelText].contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
+            labelText.isEmpty || observed.range(of: labelText, options: .literal) != nil else { return nil }
+      return .object(["proposal": .object([
+        "object": .string(objectText), "label_text": .string(labelText), "marks": .array([]),
+      ])])
     }
   }
 
   func readPictureInCloud(_ request: SendRequest) async -> RentalAnswer? {
     guard request.feature == RentalFeature.picture.rawValue, request.files.count == 1,
           loggedSend(request), let file = request.files.first, let label = file.label,
-          request.text == pictureText(label, cloud: true),
+          request.text == cloudPictureText(label),
           (try? ReturnWitnessLogic.cloudBody(.f1, .object([
             "part_label": .string(label), "image": .string(file.data.base64EncodedString()), "consent": .bool(true),
           ]))) != nil else { return nil }

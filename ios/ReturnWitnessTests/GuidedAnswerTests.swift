@@ -31,7 +31,7 @@ struct GuidedAnswerTests {
       .answer(#"{"object":"Plate","label_text":"RIM","marks":[]}"#, source: .onDevice),
     ])
     let app = fixture.makeApp(backend: backend)
-    let answer = await app.readPictureHints(#"{"label_text":"RIM","subjects":["plate"]}"#, label: "Plate")
+    let answer = await app.readPictureHints(#"{"label_text":"RIM","subjects":["plate"]}"#)
     #expect(answer?.value["proposal"]?["label_text"]?.text == "RIM")
   }
 
@@ -40,15 +40,16 @@ struct GuidedAnswerTests {
     defer { fixture.cleanUp() }
     let backend = GuidedReadBackend([
       .answer(#"{"body":"Return summary for {{SHOP}} on {{DATE}}. Expected: 900."}"#, source: .onDevice),
-      .answer(#"{"body":"Return summary for {{SHOP}} on {{DATE}}. Expected: 2."}"#, source: .onDevice),
+      .answer(#"{"body":"Thank you for renting with us."}"#, source: .onDevice),
     ])
     let app = fixture.makeApp(backend: backend)
     #expect(app.startTestWorkspace(name: "Studio"))
     let (_, id) = try rentalSample(app)
     let view = try #require(app.rentalView(id))
     let (answer, _) = await app.writePacket(view)
-    #expect(answer?.value["body"]?.text?.hasPrefix("Return summary for Studio on ") == true)
-    #expect(answer?.value["body"]?.text?.hasSuffix("Expected: 2.") == true)
+    let closing = try #require(answer?.value["body"]?.text)
+    #expect(closing == "Thank you for renting with us.")
+    #expect(app.packetSummary(view, draft: closing) == app.packetSummary(view) + "\n" + closing)
   }
 }
 

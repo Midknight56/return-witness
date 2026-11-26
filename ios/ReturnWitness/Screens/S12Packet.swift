@@ -78,7 +78,7 @@ struct PacketScreen: SwiftUI.View {
             RentalButtonRow {
               RentalButton(key: "packet.on_device") { work = Task { await write() } }
               RentalButton(key: "packet.in_cloud") {
-                if app.online, let request = app.packetRequest(view) { send = request }
+                if app.online, let request = app.packetRequest() { send = request }
                 else { work = Task { await write() } }
               }
             }
@@ -166,6 +166,6 @@ struct PacketScreen: SwiftUI.View {
     guard !Task.isCancelled else { return }
     draft = answer?.value["body"]?.text
     source = answer?.chip
-    if draft == nil { message = reason == .wording ? "reason.wording" : "reason.schema" }
+    message = reason.map { "reason.\($0.rawValue)" }
   }
 }

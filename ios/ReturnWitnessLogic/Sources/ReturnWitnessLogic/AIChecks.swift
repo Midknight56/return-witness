@@ -14,6 +14,7 @@ public struct AIChecks: Sendable {
   private static let picture = "ai/f1_picture.schema.json"
   private let limits: [Limit: Int]
   let schemas: DomainSchemas
+  let writing: WritingRules
 
   public init(shared: URL) throws {
     let limits = try readLimits(Limit.self, from: shared.appending(path: "rules/ai_rules.json"))
@@ -27,6 +28,7 @@ public struct AIChecks: Sendable {
     )
     self.limits = limits
     self.schemas = schemas
+    writing = try JSONDecoder().decode(WritingRules.self, from: Data(contentsOf: shared.appending(path: "rules/writing-words.json")))
   }
 
   public func checkF1(_ answer: LogicJSON) -> LogicJSON? {
@@ -77,7 +79,7 @@ public struct AIChecks: Sendable {
       fields["status"] = .string(MarkStatus.unsure.rawValue)
       return .object(fields)
     }
-    return ["same": answer["same"]!, "changes": .array(changes)]
+    return ["same": .bool(answer["same"] == .bool(true) && changes.isEmpty), "changes": .array(changes)]
   }
 }
 

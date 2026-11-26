@@ -52,13 +52,13 @@ struct DeviceAnswerShapeTests {
   @Test func aFencedPacketObjectStillReads() throws {
     let answer = """
       ```json
-      {"body":"Return summary for {{SHOP}} on {{DATE}}. Expected: 2."}
+      {"body":"Thank you for renting with us."}
       ```
       """
     let json = try #require(AppModel.answerJSON(answer))
-    let result = try checks().checkF5(json, facts: packetFacts(), slots: ["SHOP": "Studio", "DATE": "Today"], words: [:])
+    let result = try checks().checkF5(json, facts: packetFacts(), slots: ["SHOP": "Studio", "DATE": "Today"], words: S.table.table)
     #expect(result.source == .model)
-    #expect(result.body == "Return summary for Studio on Today. Expected: 2.")
+    #expect(result.body == "Return summary for Studio on Today.\nExpected: 2. Out: 2. Back: 2.\nThank you for renting with us.")
   }
 
   @Test(arguments: [#"[]"#, "```json\n[]\n```"])

@@ -27,7 +27,7 @@ struct RecordedDeviceAnswersTests {
     defer { rig.fixture.cleanUp() }
     let label = try #require(raw["label_text"]?.text)
     let hints = try LogicJSON.object(["label_text": .string(label)]).jsonText()
-    let picture = try #require(await rig.app.readPictureHints(hints, label: "Part")?.value["proposal"])
+    let picture = try #require(await rig.app.readPictureHints(hints)?.value["proposal"])
     #expect(picture["object"] == raw["object"])
     #expect(picture["label_text"] == raw["label_text"])
     #expect(picture["marks"] == .array([]))

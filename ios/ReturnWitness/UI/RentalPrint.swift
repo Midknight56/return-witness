@@ -51,9 +51,7 @@ extension AppModel {
   func packetShareText(_ view: RentalView, draft: String?) -> String {
     let rental = view.rental
     let reason = closeGuard(rental.signed, closeReason: rental.closeReason, rules: returnRules).reason
-    var sections = [view.kit.name]
-    if let draft { sections.append(plainAnswer(draft.replacingOccurrences(of: "**", with: ""))) }
-    sections += [packetSummary(view), S.t("reason.\(reason.rawValue)")]
+    var sections = [view.kit.name, packetSummary(view, draft: draft), S.t("reason.\(reason.rawValue)")]
     if let reason = rental.closeReason { sections.append(S.t("packet.close_reason") + ": " + reason) }
     return sections.joined(separator: "\n\n")
   }

@@ -26,8 +26,8 @@ struct DeviceInstructionsTests {
     defer { fixture.cleanUp() }
     let app = fixture.makeApp()
     #expect(app.featureSpec(.packet).instructions == nil)
-    #expect(app.rentalAI.prompt(.packet, values: ["facts": "{}"], cloud: true).contains("\"properties\""))
-    #expect(!app.rentalAI.prompt(.packet, values: ["facts": "{}"]).contains("\"properties\""))
+    #expect(app.rentalAI.prompt(.packet, cloud: true).contains("\"properties\""))
+    #expect(!app.rentalAI.prompt(.packet).contains("\"properties\""))
   }
 }
 

@@ -13,9 +13,14 @@ struct CaptureReadsTests {
     let wrong = #"{"object":"Plate","label_text":"XYZ","marks":[]}"#
     let rig = readingRig(good, retry: retry, wrong: wrong)
     defer { rig.fixture.cleanUp() }
-    #expect(await rig.app.readPictureHints(#"{"label_text":"RIM","subjects":["plate"]}"#, label: "Plate")?
+    #expect(await rig.app.readPictureHints(#"{"label_text":"RIM","subjects":["plate"]}"#)?
       .value["proposal"]?["object"]?.text == "Plate")
     checkDeviceCalls(rig, retry: retry)
+    let backend = try #require(rig.app.ai.backend as? FakeBackend)
+    let prompt = try String(contentsOf: Rig.sharedURL.appending(path: "prompts/f1_device_picture.txt"), encoding: .utf8)
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    #expect(backend.requests.first?.prompt.hasPrefix(prompt + "\n\n") == true)
+    #expect(backend.requests.first?.prompt.contains("part_label") == false)
   }
 
   @Test(arguments: [false, true])
