@@ -54,8 +54,8 @@ class ReadModelUnavailableTest {
         }
     }
 
-    private fun show(screen: (String) -> Screen, returned: Boolean = false, cloud: Boolean = false): DebugWorld {
-        val world = DebugWorld(scope, device = FakeDeviceControl(DeviceStatus.DOWNLOADABLE),
+    private fun show(screen: (String) -> Screen, returned: Boolean = false, cloud: Boolean = false, checkFails: Boolean = false): DebugWorld {
+        val world = DebugWorld(scope, device = FakeDeviceControl(DeviceStatus.DOWNLOADABLE).apply { this.checkFails = checkFails },
             world = FakeWorld(online = cloud, deviceAvailable = false), online = cloud, signedIn = cloud,
             answers = listOf(
                 FakeAnswer(F1, text = """{"object":"Tripod","label_text":"","marks":[]}"""),
@@ -63,7 +63,8 @@ class ReadModelUnavailableTest {
             ))
         val core = world.core
         runBlocking { core.start(); core.gate.refresh() }
-        assertIs<GateState.CanDownload>(core.gate.state.value)
+        if (checkFails) assertIs<GateState.CheckFailed>(core.gate.state.value)
+        else assertIs<GateState.CanDownload>(core.gate.state.value)
         val rental = core.testRental()
         if (cloud) {
             core.answerEligibility(true, "JM")
@@ -194,5 +195,29 @@ class ReadModelUnavailableTest {
         assertTrue(world.engine.calls.isEmpty())
         rule.onNodeWithTag("up-send").performScrollTo().performClick()
         waitFor(hasText(S("chip.cloud")))
+    }
+
+    @Test fun aFailedCheckOffersTypingWithoutBlamingThePicture() {
+        show({ Screen.Capture(it, Phase.OUT) }, checkFails = true)
+        rule.onNodeWithText("Could not check the on device model. Try again.").assertExists()
+        rule.onNodeWithText(S("capture.camera")).assertIsEnabled()
+        rule.onNodeWithText(S("reason.picture_refused")).assertDoesNotExist()
+        rule.onNodeWithText(S("gate.get")).assertDoesNotExist()
+        rule.onNodeWithTag("model-type").assertIsEnabled().performScrollTo().performClick()
+        rule.onNode(hasSetTextAction() and hasContentDescription(S("capture.note"))).assertExists()
+    }
+
+    @Config(shadows = [PlainFileUri::class], instrumentedPackages = ["androidx.core.content"])
+    @Test fun aFailedCheckKeepsTheCloudCameraConsentAndAnswer() {
+        val world = show({ Screen.Capture(it, Phase.OUT) }, cloud = true, checkFails = true)
+        rule.onNodeWithTag("model-missing").assertDoesNotExist()
+        press("capture.camera")
+        waitFor(hasTestTag("up-payload"))
+        assertTrue(world.engine.calls.isEmpty())
+        rule.onNodeWithTag("up-send").assertIsNotEnabled()
+        rule.onNodeWithTag("up-tick").performScrollTo().performClick()
+        rule.onNodeWithTag("up-send").performScrollTo().performClick()
+        waitFor(hasText(S("chip.cloud")))
+        rule.onNodeWithTag("model-missing").assertDoesNotExist()
     }
 }

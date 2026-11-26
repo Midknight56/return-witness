@@ -7,12 +7,15 @@ import { Capture } from '../../src/screens/S06Out';
 import { PairBoard } from '../../src/screens/S08Pair';
 import { Packet } from '../../src/screens/S12Packet';
 import { t } from '../../src/ui/parts';
+import { ModelScreen } from '../../src/screens/S20Model';
+import { ModelMissing } from '../../src/ui/modelCard';
 
 const state = vi.hoisted(() => ({
   hooks: new Map<string, unknown>(), path: '', hook: 0,
   app: { gate: { kind: 'downloadable' } as GateState, online: true, jobs: [] },
   cloud: false,
   download: vi.fn(),
+  refresh: vi.fn(),
   readPicture: vi.fn(),
   readMarks: vi.fn(),
   comparePart: vi.fn(),
@@ -32,7 +35,7 @@ vi.mock('preact/hooks', async (original) => ({
   },
 }));
 vi.mock('../../src/app/core', () => ({
-  app: { state: state.app, hybrid: { gate: { get: state.download } }, telemetry: { log: vi.fn() } },
+  app: { state: state.app, hybrid: { gate: { get: state.download, refresh: state.refresh } }, telemetry: { log: vi.fn() } },
   useApp: () => state.app, cloudOpen: () => state.cloud, guarded: (run: () => unknown) => run(),
 }));
 vi.mock('../../src/ai/features', async (original) => ({
@@ -229,4 +232,61 @@ it('keeps the normal summary path when cloud can write', async () => {
     expect(after.button('packet.in_cloud')?.disabled).toBe(false);
     expect(after.text).toContain(t('reason.schema'));
   });
+});
+
+const failedCheck = { kind: 'error', reason: 'check_failed', message: 'Status check failed' } as const;
+const checkFailedLine = 'Could not check the on device model. Try again.';
+
+it.each([failedCheck, { ...failedCheck, timedOut: true } as const])(
+  'a failed check is the missing card heading and keeps both actions (%j)', (gate) => {
+    state.app.gate = gate;
+    state.cloud = true;
+    const onType = vi.fn();
+    const onCloud = vi.fn();
+    const result = screen(h(ModelMissing, { onType, onCloud }));
+    result.button('gate.type_it')!.click!();
+    result.button('gate.use_cloud')!.click!();
+    expect(onType).toHaveBeenCalledOnce();
+    expect(onCloud).toHaveBeenCalledOnce();
+    expect(result.text.replace(/\s+/g, ' ').trim())
+      .toBe(`${checkFailedLine} ${t('gate.type_it')} ${t('gate.use_cloud')}`);
+  },
+);
+
+it('the model screen offers Check again and only reports still none after a definite missing result', async () => {
+  state.app.gate = failedCheck;
+  state.refresh
+    .mockResolvedValueOnce(failedCheck)
+    .mockImplementationOnce(async () => (state.app.gate = { kind: 'unavailable' }));
+  const node = h(ModelScreen, {});
+  expect(screen(node).button('gate.check')?.disabled).toBeFalsy();
+  await screen(node).button('gate.check')!.click!();
+  const afterFailure = screen(node);
+  expect(afterFailure.text).not.toContain(t('model_still_none'));
+  expect(afterFailure.text).toContain(checkFailedLine);
+  await afterFailure.button('gate.check')!.click!();
+  expect(screen(node).text).toContain(t('model_still_none'));
+});
+
+it('a failed picture check keeps the cloud path and offers typing when cloud help is off', async () => {
+  state.app.gate = failedCheck;
+  state.cloud = true;
+  const node = h(Capture, { ...view, phase: 'out', rental: { ...view.rental, state: 'out' }, observations: [] });
+  const cloud = screen(node);
+  expect(cloud.text).not.toContain(checkFailedLine);
+  expect(cloud.button('gate.type_it')).toBeUndefined();
+  expect(cloud.button('capture.camera')?.disabled).toBe(false);
+  cloud.choosePicture();
+  await vi.waitFor(() => expect(state.readPicture)
+    .toHaveBeenCalledWith(expect.any(File), expect.any(String), true, expect.any(AbortSignal)));
+
+  state.hooks.clear();
+  state.cloud = false;
+  const manual = screen(node);
+  expect(manual.button('gate.type_it')?.click).toBeTypeOf('function');
+  expect(manual.button('gate.get')).toBeUndefined();
+  expect(manual.text).toContain(checkFailedLine);
+  expect(manual.text).not.toContain(t('reason.picture_refused'));
+  manual.button('gate.type_it')!.click!();
+  expect(screen(node).text).toContain(t('capture.note'));
 });

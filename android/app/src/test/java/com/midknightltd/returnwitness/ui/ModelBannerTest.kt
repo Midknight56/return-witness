@@ -51,4 +51,15 @@ class ModelBannerTest {
         assertTrue(typed && sent)
     }
 
+    @Test fun aFailedCheckShowsOneLineAndKeepsBothActions() {
+        var typed = false
+        var sent = false
+        val line = "Could not check the on device model. Try again."
+        rule.setContent { ModelMissingCard(GateState.CheckFailed(timedOut = true), true, { typed = true }, { sent = true }) }
+        rule.onAllNodesWithText(line).assertCountEquals(1)
+        rule.onNodeWithText(S("gate.missing")).assertDoesNotExist()
+        rule.onNodeWithTag("model-type").performClick()
+        rule.onNodeWithTag("model-cloud").performClick()
+        assertTrue(typed && sent)
+    }
 }

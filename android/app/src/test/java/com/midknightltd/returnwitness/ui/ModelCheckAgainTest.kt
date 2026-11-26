@@ -45,6 +45,21 @@ class ModelCheckAgainTest {
             .assertTextEquals(LINE)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
     }
+
+    @Test fun aFailedCheckCanBeRetriedAndOnlyMissingShowsStillNone() {
+        val world = DebugWorld(scope)
+        val failedLine = "Could not check the on device model. Try again."
+        rule.setContent { ScreensModel(world.core, onBack = {}) }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Check again").fetchSemanticsNodes().isNotEmpty() }
+        rule.runOnIdle { world.device.checkFails = true }
+        rule.onNodeWithText("Check again").performScrollTo().performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(failedLine).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("gate-still-none").assertDoesNotExist()
+        rule.runOnIdle { world.device.checkFails = false }
+        rule.onNodeWithText("Check again").performScrollTo().performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("gate-still-none").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("gate-still-none").assertTextEquals(LINE)
+    }
 }
 
 private const val LINE = "Still no on device model here. Type your notes yourself, or turn on Cloud help in More."
