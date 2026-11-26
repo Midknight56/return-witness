@@ -345,10 +345,11 @@ internal suspend fun Core.writePacket(id: String, deviceOnly: Boolean = false): 
     return if (summary.source == "model") summary.copy(side = model?.source()) else summary
 }
 
-/** A model's draft with its markdown marks taken off, before the checks fill in the shop's own words. */
-private fun plainDraft(draft: JsonObject): JsonObject {
+/** A model's draft with its markdown marks taken off, before the checks fill in the shop's own words. A bold mark
+ *  with no partner, which plainAnswer keeps, goes too. */
+internal fun plainDraft(draft: JsonObject): JsonObject {
     val body = (draft["body"] as? JsonPrimitive)?.takeIf { it.isString } ?: return draft
-    return JsonObject(draft + ("body" to JsonPrimitive(plainAnswer(body.content))))
+    return JsonObject(draft + ("body" to JsonPrimitive(plainAnswer(body.content).replace("**", ""))))
 }
 
 const val MODEL_TEST = "model_test"

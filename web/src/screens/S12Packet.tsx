@@ -18,9 +18,10 @@ import { CloseReason, SignaturePicture } from './S11Sign';
 
 type PacketView = RentalView & { shop: string; draft?: unknown; source?: ChipSource; summaryTools?: ComponentChildren; afterOpen?: ComponentChildren };
 const slots = (view: PacketView) => ({ SHOP: view.shop, DATE: savedText(view.rental.back_at ?? view.rental.out_at) });
-/** A model's draft with its markdown marks taken off, before the checks fill in the shop's own words. */
-const plainDraft = (draft: unknown) => typeof (draft as { body?: unknown } | undefined)?.body === 'string'
-  ? { ...(draft as { body: string }), body: plainAnswer((draft as { body: string }).body) } : draft;
+/** A model's draft with its markdown marks taken off, before the checks fill in the shop's own words. A bold mark
+ *  with no partner, which plainAnswer keeps, goes too. */
+export const plainDraft = (draft: unknown) => typeof (draft as { body?: unknown } | undefined)?.body === 'string'
+  ? { ...(draft as { body: string }), body: plainAnswer((draft as { body: string }).body).replaceAll('**', '') } : draft;
 const phases = ['out', 'back'] as const;
 const parties = ['staff', 'renter'] as const;
 
