@@ -52,3 +52,11 @@ it.each(packets.returnCases.flatMap(({ facts, slots, cases }) =>
   if (source === 'model' && result.source !== 'model') console.error(details);
   expect(result, details).toMatchObject(reason ? { source, reason } : body ? { source, body } : { source });
 });
+
+// A sentence that repeats a mark may name only the mark's own part: the model put a mark on the missing part.
+it.each(packets.markCases.flatMap(({ facts, slots, cases }) => cases.map((row) => ({ ...row, facts, slots }))))(
+  'keeps a mark with its own part: $name', ({ answer, facts, slots, source, ...row }) => {
+    const reason = 'reason' in row ? row.reason : undefined;
+    expect(checkF5(answer, facts as PacketFacts, slots)).toMatchObject(reason ? { source, reason } : { source });
+  },
+);

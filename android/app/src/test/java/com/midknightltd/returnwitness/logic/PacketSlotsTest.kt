@@ -27,6 +27,18 @@ class PacketSlotsTest {
         }
     }
 
+    /** A sentence that repeats a mark may name only the mark's own part: the model put a mark on the missing part. */
+    @Test fun aMarkStaysWithItsOwnPart() {
+        for (group in TestShared.cases(fixture, "markCases")) {
+            for (row in TestShared.cases(group, "cases")) {
+                val packet = checkF5(row["answer"], group.getValue("facts").jsonObject, group.getValue("slots").jsonObject)
+                val name = row.getValue("name").jsonPrimitive.content
+                assertEquals(row["source"]?.jsonPrimitive?.content, packet.source, name)
+                assertEquals(row["reason"]?.jsonPrimitive?.content, packet.reason, name)
+            }
+        }
+    }
+
     @Test fun starterKitDrafts() {
         val failures = mutableListOf<String>()
         for (group in TestShared.cases(fixture, "returnCases")) {

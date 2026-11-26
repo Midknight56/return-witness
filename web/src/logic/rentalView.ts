@@ -13,7 +13,12 @@ export interface RentalView {
 export function packetFacts({ kit, rental, observations, marks, revisions }: RentalView) {
   const { counts, missing } = countReturn(kit, rental, observations, revisions);
   const skipped = notCountedParts(kit, rental, observations, revisions);
-  return { counts, missing, marks: marks.map(({ status, text }) => ({ status, text })), skipped };
+  // The parts' names stay on the device: the summary check keeps each mark with its own part (the cloud body drops them).
+  const partName = (id: string) => kit.parts.find((part) => part.part_id === id)?.label;
+  return {
+    counts, missing, skipped, parts: kit.parts.map((part) => part.label),
+    marks: marks.map(({ status, text, part_id }) => ({ status, text, part: partName(part_id) })),
+  };
 }
 
 export function kitNotes({ kit, rental, observations, revisions }: RentalView) {

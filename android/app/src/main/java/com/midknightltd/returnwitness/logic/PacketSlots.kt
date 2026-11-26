@@ -86,6 +86,35 @@ private fun numbersMatch(body: String, facts: JsonObject): Boolean {
     }
 }
 
+private val sentenceEnd = Regex("""[.!?](?=\s|$)|\n""")
+private val trailingStops = Regex("""[.!?\s]+$""")
+private fun plainWords(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase()
+private fun holdsName(text: String, name: String) =
+    Regex("""(?<![\p{L}\p{N}_])${Regex.escape(name)}(?![\p{L}\p{N}_])""").containsMatchIn(text)
+
+/** A sentence that repeats a mark may name only the mark's own part: no other part, and nothing "missing" (as web). The
+ *  parts' names and each mark's part come from [input] and stay on the device; the cloud body drops them. */
+private fun marksStayWithTheirPart(body: String, facts: JsonObject, input: JsonObject): Boolean {
+    val draft = plainWords(body)
+    val ends = sentenceEnd.findAll(draft).map { it.range.first }.toList()
+    val parts = ((input["parts"] as? JsonArray).orEmpty().map { it.jsonPrimitive.content } +
+        facts.getValue("missing").jsonArray.map { it.jsonObject.getValue("label").jsonPrimitive.content })
+        .map { plainWords(it).trim() }
+    return (input["marks"] as? JsonArray).orEmpty().map { it.jsonObject }.all { mark ->
+        val words = plainWords(mark["text"].strictText().orEmpty()).replace(trailingStops, "").trim()
+        val own = plainWords(mark["part"].strictText().orEmpty()).trim()
+        words.isEmpty() || generateSequence(draft.indexOf(words).takeIf { it >= 0 }) { at ->
+            draft.indexOf(words, at + words.length).takeIf { it >= 0 }
+        }.all { at ->
+            val start = (ends.lastOrNull { it < at } ?: -1) + 1
+            val end = ends.firstOrNull { it >= at + words.length } ?: draft.length
+            // The sentence without the mark's own words, which may name a part themselves.
+            val rest = draft.substring(start, at) + " " + draft.substring(at + words.length, end)
+            !holdsName(rest, "missing") && parts.none { it.isNotEmpty() && it != own && holdsName(rest, it) }
+        }
+    }
+}
+
 private fun fillSlots(body: String, values: Map<String, String?>): String? {
     val used = mutableSetOf<String>()
     val filled = slotsPattern.replace(body) { match ->
@@ -118,6 +147,7 @@ fun checkF5(answer: JsonElement?, input: JsonObject, slots: JsonObject): PacketS
     val body = fillSlots(raw, values) ?: return fallback("slots")
     if (!numbersMatch(raw, facts)) return fallback("number")
     if (amountOrBlame.containsMatchIn(raw)) return fallback("wording")
+    if (!marksStayWithTheirPart(raw, facts, input)) return fallback("wording")
     return PacketSummary(body, "model")
 }
 

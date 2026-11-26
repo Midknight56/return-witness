@@ -317,10 +317,13 @@ private fun Core.packetInputs(id: String): DraftInputs? {
         })
         put("counts", StoreJson.encodeToJsonElement(count.counts))
         put("missing", StoreJson.encodeToJsonElement(count.missing))
+        // The parts' names stay on the device: the summary check keeps each mark with its own part.
+        put("parts", buildJsonArray { kit.parts.forEach { add(JsonPrimitive(it.label)) } })
         put("marks", buildJsonArray {
             snapshot.marks(id).forEach { mark -> add(buildJsonObject {
                 put("text", mark.text)
                 put("status", mark.status.name)
+                kit.parts.firstOrNull { it.part_id == mark.part_id }?.let { put("part", it.label) }
             }) }
         })
     }

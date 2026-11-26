@@ -93,6 +93,35 @@ function numbersInFacts(body: string, facts: PacketFacts): boolean {
   });
 }
 
+/** The parts' names, and for each mark the part it is on: kept on the device for the check, never sent to a model. */
+type PartNames = { marks: readonly { text: string; part?: string }[]; parts?: readonly string[] };
+
+const sentenceEnd = /[.!?](?=\s|$)|\n/g;
+const plainWords = (text: string) => text.normalize('NFKC').toLowerCase();
+const holdsName = (text: string, name: string) =>
+  new RegExp(`(?<![\\p{L}\\p{N}_])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'u').test(text);
+
+/** A sentence that repeats a mark may name only the mark's own part: no other part, and nothing "missing". A model
+ *  wrote "a small scratch by the grip on the missing Battery charger" (25 Nov 2026). */
+function marksStayWithTheirPart(body: string, facts: PacketFacts, names: PartNames): boolean {
+  const draft = plainWords(body);
+  const ends = [...draft.matchAll(sentenceEnd)].map((end) => end.index!);
+  const parts = [...(names.parts ?? []), ...facts.missing.map((item) => item.label)].map((name) => plainWords(name).trim());
+  return names.marks.every((mark) => {
+    const words = plainWords(mark.text).replace(/[.!?\s]+$/, '').trim();
+    if (!words) return true;
+    const own = plainWords(mark.part ?? '').trim();
+    for (let at = draft.indexOf(words); at >= 0; at = draft.indexOf(words, at + words.length)) {
+      const start = (ends.filter((end) => end < at).at(-1) ?? -1) + 1;
+      const end = ends.find((x) => x >= at + words.length) ?? draft.length;
+      // The sentence without the mark's own words, which may name a part themselves.
+      const rest = `${draft.slice(start, at)} ${draft.slice(at + words.length, end)}`;
+      if (holdsName(rest, 'missing') || parts.some((name) => name && name !== own && holdsName(rest, name))) return false;
+    }
+    return true;
+  });
+}
+
 function fillSlots(body: string, values: Slots): string | null {
   const slots = new Map(requiredSlots.map(name => [name, values[name]] as const));
   const filledNames = new Set<Slot>();
@@ -141,7 +170,7 @@ export function withoutHeading(model: string, facts: string): string {
   return heading && body.startsWith(heading) ? body.slice(heading.length).trimStart() : model;
 }
 
-export function checkF5(answer: unknown, input: PacketFacts & { skipped?: readonly SkippedLine[] }, values: Slots) {
+export function checkF5(answer: unknown, input: PacketFacts & PartNames & { skipped?: readonly SkippedLine[] }, values: Slots) {
   const facts = cloudBody('F5', input);
   const fallback = (reason: Refusal) => ({ body: builtinPacket(facts, values, input.skipped ?? []), source: 'builtin', reason }) as const;
   if (!validPacket(answer) || !answer.body.trim()) return fallback('schema');
@@ -149,5 +178,6 @@ export function checkF5(answer: unknown, input: PacketFacts & { skipped?: readon
   if (body === null) return fallback('slots');
   if (!numbersInFacts(answer.body, facts)) return fallback('number');
   if (amountOrBlame.test(answer.body)) return fallback('wording');
+  if (!marksStayWithTheirPart(answer.body, facts, input)) return fallback('wording');
   return { body, source: 'model' } as const;
 }

@@ -60,5 +60,20 @@
     {"name":"Extra slot","answer":{"body":"{{SHOP}} on {{DATE}}. {{EXTRA}}"},"source":"builtin","reason":"slots"},
     {"name":"Missing date slot","answer":{"body":"{{SHOP}}. A Cap is missing."},"source":"builtin","reason":"slots"},
     {"name":"Blame","answer":{"body":"{{SHOP}} on {{DATE}}. The renter caused the dent."},"source":"builtin","reason":"wording"}
+  ],
+  "markCases": [
+    {
+      "facts": {"counts":{"expected":8,"out":8,"back":7},"missing":[{"label":"Battery charger","missing":1}],"marks":[{"text":"Small scratch by the grip","status":"unsure","part":"Camera body"}],"parts":["Camera body","Battery charger","Lens cap"]},
+      "slots": {"SHOP":"Pine Camera","DATE":"2026-11-26"},
+      "cases": [
+        {"name": "A mark put on the missing item (a real draft, 25 Nov)", "answer": {"body": "A shipment of 8 items was expected. 8 items were dispatched. 7 items were returned. 1 Battery charger is missing. There is a (unsure) small scratch by the grip on the missing item. This occurred at {{SHOP}} on {{DATE}}."}, "source": "builtin", "reason": "wording"},
+        {"name": "A mark put on the missing part by name (a real draft, 25 Nov)", "answer": {"body": "A total of 8 items were expected at {{SHOP}} on {{DATE}}. 8 items went out. 7 items came back. 1 Battery charger is missing. There is a (unsure) small scratch by the grip on the missing Battery charger."}, "source": "builtin", "reason": "wording"},
+        {"name": "A mark put on another part", "answer": {"body": "{{SHOP}} on {{DATE}}. 8 items were expected. 8 items went out. 7 items came back. 1 Battery charger is missing. Unsure: small scratch by the grip, on the Lens cap."}, "source": "builtin", "reason": "wording"},
+        {"name": "A mark in one sentence with the missing part", "answer": {"body": "{{SHOP}} on {{DATE}}. The Battery charger is missing and there is a small scratch by the grip, unsure."}, "source": "builtin", "reason": "wording"},
+        {"name": "A mark on its own part", "answer": {"body": "{{SHOP}} on {{DATE}}. 8 items were expected. 8 items went out. 7 items came back. 1 Battery charger is missing. There is an unsure small scratch by the grip on the Camera body."}, "source": "model"},
+        {"name": "A mark in its own sentence", "answer": {"body": "{{SHOP}} on {{DATE}}. 8 items were expected. 8 items went out. 7 items came back. 1 Battery charger is missing. There is an unsure mark noting a \"Small scratch by the grip\"."}, "source": "model"},
+        {"name": "A mark in its own line of a list", "answer": {"body": "Return summary for {{SHOP}} on {{DATE}}\nMissing Items:\n• Battery charger: 1\nMarks:\n• Small scratch by the grip: unsure"}, "source": "model"}
+      ]
+    }
   ]
 }
