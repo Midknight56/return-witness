@@ -11,6 +11,37 @@ final class ScreenTests: XCTestCase {
     XCTAssertEqual(error.label, "Google sign in did not finish. Try again.")
   }
 
+  /// Every screen title is upper case on the board (CHECK OUT, PAIR BOARD); More is one too. VoiceOver keeps the word
+  /// More, so the check reads the picture: in MORE the last letters reach the top of the M; in More they stop lower.
+  func testTheMoreTitleIsUpperCaseLikeEveryScreenTitle() throws {
+    let app = launch("-seed", "-screen", "S19")
+    let title = app.staticTexts["more.title"]
+    XCTAssertTrue(title.waitForExistence(timeout: 5))
+    let shot = XCUIScreen.main.screenshot()
+    let a = XCTAttachment(screenshot: shot); a.name = "more-title"; a.lifetime = .keepAlways; add(a)
+    let image = try XCTUnwrap(shot.image.cgImage)
+    let scale = CGFloat(image.width) / app.windows.firstMatch.frame.width
+    let box = title.frame.applying(CGAffineTransform(scaleX: scale, y: scale)).integral
+    let ink = try XCTUnwrap(inkTops(image, in: box))
+    let first = ink.prefix(ink.count / 4).min() ?? 0
+    let last = ink.suffix(ink.count / 2).min() ?? 0
+    XCTAssertLessThanOrEqual(CGFloat(last - first), 0.08 * box.height, "the last letters stop \(last - first) px below the M")
+  }
+
+  /// For each inked column of the box, the row of its highest ink pixel; columns with no ink are left out.
+  private func inkTops(_ image: CGImage, in box: CGRect) -> [Int]? {
+    let w = Int(box.width), h = Int(box.height)
+    guard w > 0, h > 0, let crop = image.cropping(to: box) else { return nil }
+    var pixels = [UInt8](repeating: 0, count: w * h * 4)
+    guard let context = CGContext(data: &pixels, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    else { return nil }
+    context.draw(crop, in: CGRect(x: 0, y: 0, width: w, height: h))
+    func value(_ x: Int, _ y: Int) -> Int { let i = (y * w + x) * 4; return Int(pixels[i]) + Int(pixels[i + 1]) + Int(pixels[i + 2]) }
+    let paper = value(w - 1, h - 1)
+    return (0..<w).compactMap { x in (0..<h).first { y in abs(value(x, y) - paper) > 150 } }
+  }
+
   func testTheGoogleLinkErrorLineRendersThePopupInstructions() {
     let app = launch("-seed", "-screen", "S19", "-uiTest", "blockedLink")
     app.buttons["more.link_google"].tap()

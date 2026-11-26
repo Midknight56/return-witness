@@ -53,7 +53,7 @@ struct MoreScreen: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: T.gap) {
-        Text(S.t("tab.more")).font(T.title).foregroundStyle(T.p.text).accessibilityAddTraits(.isHeader).accessibilityIdentifier("more.title")
+        Text(S.t("tab.more")).font(T.title).textCase(.uppercase).foregroundStyle(T.p.text).accessibilityAddTraits(.isHeader).accessibilityIdentifier("more.title")
         GoogleLinkControls()
         link(S.t("more.model"), S.t(app.gateState == .ready ? "more.model_ready" : "more.model_not_ready"), icon: T.icon.model) { nav.sheet = .gate }
         CardBox {
