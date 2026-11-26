@@ -36,19 +36,31 @@ public struct AIChecks: Sendable {
   }
 
   public func checkF1(_ answer: LogicJSON) -> LogicJSON? {
-    guard schemas.isValid(answer, schema: Self.picture), let object = answer["object"]?.text,
+    guard schemas.isValid(answer, schema: Self.picture), var fields = answer.object,
+          let object = fields["object"]?.text, let label = fields["label_text"]?.text,
           LogicText.wordCount(object) <= limits[.objectMaxWords]! else { return nil }
-    return .object(["proposal": answer])
+    fields["object"] = .string(comparisonWords.pictureText(object, label: false))
+    fields["label_text"] = .string(comparisonWords.pictureText(label, label: true))
+    return .object(["proposal": .object(fields)])
   }
 
-  public func checkF2(_ answer: LogicJSON, note: String, labels: [String]) -> LogicJSON? {
+  public func checkF2(
+    _ answer: LogicJSON, note: String, labels: [String], device: Bool = false, requireGroundedMark: Bool = false
+  ) -> LogicJSON? {
     guard schemas.isValid(answer, schema: "ai/f2_note_marks.schema.json"), let marks = answer["marks"]?.array else {
       return nil
     }
-    let checked: [LogicJSON] = marks.compactMap { mark in
+    let grounded = marks.filter { mark in
+      guard let quote = mark["text"]?.text else { return false }
+      return exactQuote(quote, in: note, limit: limits[.markTextMaxLength]!)
+    }
+    guard !requireGroundedMark || marks.isEmpty || !grounded.isEmpty else { return nil }
+    let noteWords = comparisonWords.contentWords(note)
+    let checked: [LogicJSON] = grounded.compactMap { mark in
       guard var fields = mark.object, let quote = fields["text"]?.text, let label = fields["part_label"]?.text,
-            exactQuote(quote, in: note, limit: limits[.markTextMaxLength]!) else { return nil }
-      fields["needs_pick"] = .bool(!labels.contains { $0.utf8.elementsEqual(label.utf8) })
+            !device || !comparisonWords.onlyNoDamageClauses(quote) else { return nil }
+      let known = labels.contains { $0.utf8.elementsEqual(label.utf8) }
+      fields["needs_pick"] = .bool(!known || !comparisonWords.namesPart(label, in: noteWords, allowTypo: device))
       return .object(fields)
     }
     return .object(["marks": .array(checked)])
@@ -59,13 +71,7 @@ public struct AIChecks: Sendable {
     let grounded = groundedChanges(answer, back: [back])
     // A device read can retry a bad quote. A grounded quote can still describe no new damage.
     guard !requireGroundedChange || !grounded.isEmpty || answer["changes"]?.array?.isEmpty == true else { return nil }
-    let unchanged = comparisonWords.saysNoDamage(back) || comparisonWords.restates(out, back)
-    let changes = unchanged ? [] : grounded.filter { change in
-      guard let quote = change["quote"]?.text else { return false }
-      return !comparisonWords.saysNoDamage(quote) && !comparisonWords.restates(out, quote)
-    }
-    let same = changes.isEmpty && (answer["same"] == .bool(true) || unchanged)
-    return .object(["same": .bool(same), "changes": .array(changes)])
+    return .object(checkedPart(answer, grounded: grounded, out: [out], back: [back]))
   }
 
   public func checkF4(_ answer: LogicJSON, kit: [PartNotes], fallback: LogicJSON) -> LogicJSON {
@@ -76,7 +82,8 @@ public struct AIChecks: Sendable {
     let checkedParts: [LogicJSON] = kit.compactMap { part in
       let id = Array(part.partId.utf8)
       if let modelPart = modelParts[id] {
-        var fields = checkedPart(modelPart, back: part.back)
+        let grounded = groundedChanges(modelPart, back: part.back)
+        var fields = checkedPart(modelPart, grounded: grounded, out: part.out, back: part.back)
         fields["part_id"] = .string(part.partId)
         return .object(fields)
       }
@@ -85,9 +92,21 @@ public struct AIChecks: Sendable {
     return .object(["parts": .array(checkedParts)])
   }
 
-  private func checkedPart(_ answer: LogicJSON, back: [String]) -> [String: LogicJSON] {
-    let changes = groundedChanges(answer, back: back)
-    return ["same": .bool(answer["same"] == .bool(true) && changes.isEmpty), "changes": .array(changes)]
+  private func checkedPart(
+    _ answer: LogicJSON, grounded: [LogicJSON], out: [String], back: [String]
+  ) -> [String: LogicJSON] {
+    func unchanged(_ note: String) -> Bool {
+      comparisonWords.saysNoDamage(note) || out.contains { comparisonWords.restates($0, note) }
+    }
+    let changedNotes = back.filter { !unchanged($0) }
+    let changes = grounded.filter { change in
+      guard let quote = change["quote"]?.text else { return false }
+      return !unchanged(quote) && changedNotes.contains {
+        exactQuote(quote, in: $0, limit: limits[.quoteMaxLength]!)
+      }
+    }
+    let same = changes.isEmpty && (answer["same"] == .bool(true) || (!back.isEmpty && changedNotes.isEmpty))
+    return ["same": .bool(same), "changes": .array(changes)]
   }
 
   private func groundedChanges(_ answer: LogicJSON, back: [String]) -> [LogicJSON] {

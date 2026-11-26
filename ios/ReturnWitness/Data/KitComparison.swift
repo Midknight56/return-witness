@@ -49,6 +49,10 @@ extension AppModel {
     return rentalSend(.compareKit, text: comparison.text)
   }
 
+  func pairReadUnavailable(_ id: String) -> Bool {
+    gateState != .ready && (!online || (!kitCompareWaiting(id) && kitCompareRequest(id) == nil))
+  }
+
   func kitCompareWaiting(_ id: String) -> Bool {
     pendingKitComparison(id) != nil
   }
@@ -100,13 +104,8 @@ extension AppModel {
     let answer: RentalAnswer
     do {
       answer = try await readInCloud(spec, text: comparison.text, sendId: payload.sendId) { raw in
-        guard self.rentalAI.schemas.isValid(raw, schema: RentalFeature.compareKit.schema),
-              let parts = raw["parts"]?.array else { return nil }
-        let checked = self.rentalAI.checks.checkF4(raw, kit: comparison.parts, fallback: none)
-        guard let accepted = checked["parts"]?.array, accepted.count == parts.count,
-              accepted.flatMap({ $0["changes"]?.array ?? [] }).count ==
-              parts.flatMap({ $0["changes"]?.array ?? [] }).count else { return nil }
-        return checked
+        guard self.rentalAI.schemas.isValid(raw, schema: RentalFeature.compareKit.schema) else { return nil }
+        return self.rentalAI.checks.checkF4(raw, kit: comparison.parts, fallback: none)
       }
     } catch let error as HybridError where error.kind == .badOutput {
       throw HybridError(.badRequest)

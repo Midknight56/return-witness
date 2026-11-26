@@ -48,10 +48,10 @@ nonisolated private final class PacketPageRenderer: UIPrintPageRenderer {
 }
 
 extension AppModel {
-  func packetShareText(_ view: RentalView, draft: String?) -> String {
+  func packetShareText(_ view: RentalView, draft: String?, closing: String = "") -> String {
     let rental = view.rental
     let reason = closeGuard(rental.signed, closeReason: rental.closeReason, rules: returnRules).reason
-    var sections = [view.kit.name, packetSummary(view, draft: draft), S.t("reason.\(reason.rawValue)")]
+    var sections = [view.kit.name, packetSummary(view, draft: draft, closing: closing), S.t("reason.\(reason.rawValue)")]
     if let reason = rental.closeReason { sections.append(S.t("packet.close_reason") + ": " + reason) }
     return sections.joined(separator: "\n\n")
   }
@@ -60,10 +60,10 @@ extension AppModel {
     RentalPrint.document(RentalPrint.element("h1", S.t("pair.title")) + pairHTML(view, pairs: pairs))
   }
 
-  func packetPDF(_ view: RentalView, draft: String?) -> URL? {
+  func packetPDF(_ view: RentalView, draft: String?, closing: String = "") -> URL? {
     let title = S.t("packet.title")
     let rental = view.rental
-    var body = RentalPrint.element("h1", title) + RentalPrint.element("p", packetShareText(view, draft: draft))
+    var body = RentalPrint.element("h1", title) + RentalPrint.element("p", packetShareText(view, draft: draft, closing: closing))
     for phase in Phase.allCases {
       body += RentalPrint.element("h2", S.t("sign.\(phase.rawValue)"))
       for party in SigningParty.allCases {

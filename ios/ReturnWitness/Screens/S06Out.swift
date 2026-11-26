@@ -9,6 +9,9 @@ struct CaptureScreen: SwiftUI.View {
   @Environment(Nav.self) private var nav
   let view: RentalView
   let phase: Phase
+  var typing = false
+  var typedPart: String?
+  var typedAngle: ReturnWitnessLogic.View?
   @State private var index: Int?
   @State private var failed = false
 
@@ -24,13 +27,15 @@ struct CaptureScreen: SwiftUI.View {
         return (part: part, angle: angle, old: phase == .out ? pair?.out : pair?.back, out: pair?.out)
       }
     }
-    let position = index ?? slots.firstIndex(where: { $0.old == nil }) ?? slots.count
+    let typedPosition = typing ? slots.firstIndex { $0.part.partId == typedPart && $0.angle == typedAngle } : nil
+    let position = index ?? typedPosition ?? slots.firstIndex(where: { $0.old == nil }) ?? slots.count
     ScreenFrame(title: S.t(title), titleID: title, lead: HeaderLead(key: "home.title") { nav.rental = .desk }) {
       if inPhase {
         if failed { ErrorLine(text: S.t("err.save")) }
         if slots.indices.contains(position) {
           let slot = slots[position]
-          CaptureSlot(rental: view, phase: phase, part: slot.part, angle: slot.angle, old: slot.old, out: slot.out) {
+          CaptureSlot(rental: view, phase: phase, part: slot.part, angle: slot.angle, old: slot.old, out: slot.out,
+                      typing: typing && index == nil) {
             if position + 1 < slots.count { index = position + 1 }
             else { nav.rental = phase == .out ? .sign(id) : .pair(id) }
           }
@@ -105,7 +110,7 @@ private struct CaptureSlot: SwiftUI.View {
   @State private var work: Task<Void, Never>?
 
   init(rental: RentalView, phase: Phase, part: Part, angle: ReturnWitnessLogic.View, old: PartObservation?, out: PartObservation?,
-       advance: @escaping () -> Void) {
+       typing: Bool, advance: @escaping () -> Void) {
     self.rental = rental
     self.phase = phase
     self.part = part
@@ -116,7 +121,7 @@ private struct CaptureSlot: SwiftUI.View {
     let skipped = old.map(rental.skips.isNotCounted) == true
     let saved = skipped ? nil : old
     let initial = saved?.confirmed.count ?? rental.count(for: part.partId, phase: phase) ?? part.qty
-    _mode = State(initialValue: skipped ? .skip : (old == nil ? nil : .type))
+    _mode = State(initialValue: typing ? .type : (skipped ? .skip : (old == nil ? nil : .type)))
     _skip = State(initialValue: old.flatMap(rental.skips.revision(for:))?.new ?? "")
     _label = State(initialValue: saved?.confirmed.labelText ?? "")
     _note = State(initialValue: saved?.confirmed.note ?? "")
@@ -159,12 +164,15 @@ private struct CaptureSlot: SwiftUI.View {
             if UIImagePickerController.isSourceTypeAvailable(.camera) { camera = true }
             else { picking = true }
           }
-          RentalButton(key: "capture.type", icon: T.icon.type) { mode = .type; message = nil }
+          RentalButton(key: "capture.type", icon: T.icon.type, action: typeNote)
             .accessibilityAddTraits(mode == .type ? .isSelected : [])
           LinkWordButton(key: "capture.skip") { mode = .skip; message = nil }
             .accessibilityAddTraits(mode == .skip ? .isSelected : [])
         }
         .disabled(busy)
+        if app.pictureReadUnavailable(label: part.label) {
+          ReadModelCard(busy: busy, onType: typeNote)
+        }
         if busy { ReadingMark(word: app.readingStatus(sendId: sendId)) }
         if let message { ErrorLine(text: S.t(message)) }
         if let mode {
@@ -188,7 +196,7 @@ private struct CaptureSlot: SwiftUI.View {
         if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data), !Task.isCancelled {
           await read(image)
         } else if !Task.isCancelled {
-          message = "reason.picture_refused"
+          typeNote()
         }
         photoItem = nil
       }
@@ -212,7 +220,6 @@ private struct CaptureSlot: SwiftUI.View {
         }
       }, onNotNow: {
         send = nil
-        message = "reason.picture_refused"
       })
     }
     .onDisappear { work?.cancel() }
@@ -235,6 +242,9 @@ private struct CaptureSlot: SwiftUI.View {
       }
     RentalButton(key: "up.feature_f2_note_marks") { work = Task { await readMarks() } }
       .disabled(busy || clean(note).isEmpty)
+    if app.gateState != .ready, !clean(note).isEmpty, !app.pictureReadUnavailable(label: part.label) {
+      ReadModelCard(busy: busy, onType: typeNote)
+    }
     ForEach(marks.indices, id: \.self) { i in
       Toggle(isOn: $marks[i].picked) {
         Text("\(S.t("mark.kind.\(marks[i].kind.rawValue)")) \(marks[i].text)").font(T.body)
@@ -287,8 +297,13 @@ private struct CaptureSlot: SwiftUI.View {
     else { message = "err.save" }
   }
 
+  private func typeNote() {
+    mode = .type
+    message = nil
+  }
+
   private func read(_ image: UIImage) async {
-    guard let file = RentalCamera.photo(image) else { message = "reason.picture_refused"; return }
+    guard let file = RentalCamera.photo(image) else { typeNote(); return }
     photo = file
     mode = .picture
     message = nil
@@ -298,11 +313,11 @@ private struct CaptureSlot: SwiftUI.View {
     source = nil
     busy = true
     defer { busy = false }
-    let answer = await app.readPicture(file, label: part.label)
+    let (answer, attempted) = await app.readPicture(file, label: part.label)
     guard !Task.isCancelled else { return }
     if let answer { acceptPicture(answer) }
     else if app.online, let request = app.pictureRequest(file, label: part.label) { send = request }
-    else { message = "reason.picture_refused" }
+    else if attempted { message = "reason.picture_refused" }
   }
 
   private func acceptPicture(_ answer: RentalAnswer?) {
@@ -325,8 +340,12 @@ private struct CaptureSlot: SwiftUI.View {
     let original = note
     let answer = await app.readNoteMarks(original, labels: rental.kit.parts.map(\.label))
     guard !Task.isCancelled, note == original else { return }
-    guard let answer, let found = answer.value["marks"]?.array, !found.isEmpty else {
-      message = "reason.note_refused"
+    guard let answer, let found = answer.value["marks"]?.array else {
+      if app.gateState == .ready { message = "reason.note_refused" }
+      return
+    }
+    if found.isEmpty {
+      marks.removeAll { !$0.fromPicture }
       return
     }
     marks = found.compactMap { item in

@@ -1,4 +1,5 @@
 import ReturnWitnessLogic
+import HybridKit
 import SwiftUI
 
 struct RentalButton: SwiftUI.View {
@@ -366,5 +367,22 @@ struct QuantityStepper: SwiftUI.View {
     .buttonStyle(.plain)
     .disabled(!enabled)
     .accessibilityLabel("\(label) \(value), \(name)")
+  }
+}
+
+struct ReadModelCard: SwiftUI.View {
+  @Environment(AppModel.self) private var app
+  let busy: Bool
+  let onType: () -> Void
+
+  var body: some SwiftUI.View {
+    CardBox {
+      VStack(alignment: .leading, spacing: T.space.snug) {
+        Text(S.t("gate.not_ready")).font(T.bodyBold)
+        Text(ModelGate.defaultSentence(app.gateState)).font(T.small)
+        RentalButton(key: "gate.type_it", action: onType).disabled(busy)
+      }
+    }
+    .accessibilityIdentifier("model-missing")
   }
 }

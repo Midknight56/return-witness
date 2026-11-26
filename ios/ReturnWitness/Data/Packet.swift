@@ -22,12 +22,18 @@ extension AppModel {
     return PacketInputs(facts: facts, slots: slots, skippedLines: view.skippedLines)
   }
 
-  func packetSummary(_ view: RentalView, draft: String? = nil) -> String {
+  func packetSummary(_ view: RentalView, draft: String? = nil, closing: String = "") -> String {
     guard let input = packetInputs(view) else { return "" }
-    let answer = draft.map { LogicJSON.object(["body": .string($0)]) } ?? .null
-    return (try? rentalAI.checks.checkF5(
+    let typed = closing.trimmingCharacters(in: .whitespacesAndNewlines)
+    let answer = typed.isEmpty ? draft.map { LogicJSON.object(["body": .string($0)]) } ?? .null : .null
+    guard let summary = try? rentalAI.checks.checkF5(
       answer, facts: input.facts, slots: input.slots, words: S.table.table, skippedLines: input.skippedLines
-    ))?.body ?? ""
+    ).body else { return "" }
+    return typed.isEmpty ? summary : summary + "\n" + typed
+  }
+
+  var packetReadUnavailable: Bool {
+    gateState != .ready && (!online || packetRequest() == nil)
   }
 
   func packetRequest() -> SendRequest? {
@@ -61,6 +67,7 @@ extension AppModel {
     } else {
       let spec = featureSpec(.packet, mode: .onlyOnDevice)
       answer = await readOnDevice(spec, text: text, generating: PacketAnswer.self, check: check)
+      if answer == nil && gateState != .ready { return (nil, nil) }
     }
     guard rentalView(view.rental.id).flatMap(packetInputs) == inputs else { return (nil, .schema) }
     return (answer, answer == nil ? refusal.withLock { $0 } : nil)

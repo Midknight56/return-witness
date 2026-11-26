@@ -1,4 +1,5 @@
 import Observation
+import ReturnWitnessLogic
 import SwiftUI
 
 @MainActor @Observable
@@ -10,6 +11,7 @@ final class Nav {
 
   enum RentalRoute: Hashable {
     case desk, kits, kit(String?), out(String), back(String), pair(String), missing(String), marks(String), sign(String), packet(String), history
+    case typeBack(String, part: String?, angle: ReturnWitnessLogic.View?)
   }
 
   var rental: RentalRoute = .desk
@@ -24,7 +26,7 @@ extension Nav.RentalRoute {
   var isTask: Bool {
     switch self {
     case .desk, .kits, .history: false
-    case .kit, .out, .back, .pair, .missing, .marks, .sign, .packet: true
+    case .kit, .out, .back, .typeBack, .pair, .missing, .marks, .sign, .packet: true
     }
   }
 }

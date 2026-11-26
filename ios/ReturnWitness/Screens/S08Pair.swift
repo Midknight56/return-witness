@@ -46,9 +46,14 @@ struct PairScreen: SwiftUI.View {
           RentalButton(key: "compare.kit") {
             message = nil
             if let request = app.kitCompareRequest(id) { send = request }
-            else { message = "reason.kit_compare_refused" }
+            else if !app.pairReadUnavailable(id) { message = "reason.kit_compare_refused" }
           }
           .disabled(busy || app.kitCompareWaiting(id))
+        }
+        if app.pairReadUnavailable(id) {
+          ReadModelCard(busy: busy) {
+            nav.rental = .typeBack(id, part: selected?.partId, angle: selected?.view)
+          }
         }
         if app.kitCompareWaiting(id) {
           WaitCard(title: app.kitCompareCredentialWait(forRental: id) ?? S.t("ledger.waiting"),
@@ -91,7 +96,8 @@ struct PairScreen: SwiftUI.View {
     defer { busy = false }
     let answer = await app.comparePart(view.rental.id, pair: selected)
     guard !Task.isCancelled else { return }
-    if let answer { source = answer.chip } else { message = "reason.part_compare_refused" }
+    if let answer { source = answer.chip }
+    else if app.gateState == .ready { message = "reason.part_compare_refused" }
   }
 }
 

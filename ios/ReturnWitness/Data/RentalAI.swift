@@ -161,20 +161,31 @@ extension AppModel {
                                   check: @escaping @Sendable (LogicJSON) -> LogicJSON?) async -> RentalAnswer? {
     let owner = rentalOwner
     let shop = workspace?.createdAt
+    guard await deviceReadReady(), owner == rentalOwner, shop == workspace?.createdAt else { return nil }
     let json: @Sendable (T) -> LogicJSON? = { Self.answerJSON($0.generatedContent.jsonString, arrayKey: arrayKey) }
     let outcome = await ai.router.run(feature.onlyOnDevice, prompt: text, generating: type) { value in
       if let value = json(value), check(value) != nil { return .pass }
       return .reject(reason: "schema", rule: "Use the requested fields and copy evidence exactly.")  // words-ok: model instruction or log reason, never on screen
     }
+    gateState = ai.gate.state
     await refreshLedger()
     guard !Task.isCancelled, owner == rentalOwner, shop == workspace?.createdAt, let answer = outcome.answer,
           let value = json(answer.value).flatMap(check) else { return nil }
     return RentalAnswer(value: value, answer: answer)
   }
 
+  private func deviceReadReady() async -> Bool {
+    if gateState != .ready { await refreshGate() }
+    return gateState == .ready && !Task.isCancelled
+  }
+
+  private func rentalCloudModel(_ feature: RentalFeature, text: String) -> String? {
+    guard flags.isCloudOn, cloudBlock(text: text, personalFields: renterValues) == nil else { return nil }
+    return config.modelList(feature.modelKey).first
+  }
+
   func rentalSend(_ feature: RentalFeature, text: String, files: [FilePart] = []) -> SendRequest? {
-    guard flags.isCloudOn, cloudBlock(text: text, personalFields: renterValues) == nil,
-          let model = config.modelList(feature.modelKey).first else { return nil }
+    guard let model = rentalCloudModel(feature, text: text) else { return nil }
     return SendRequest(feature: feature.rawValue, title: S.t("up.feature_\(feature.rawValue)"), modelName: model,
                        text: text, files: files,
                        owner: rentalOwner, shop: workspace?.createdAt)
@@ -231,6 +242,10 @@ extension AppModel {
     return rentalAI.prompt(.picture, suffix: "\n\n" + fields, cloud: true)
   }
 
+  func pictureReadUnavailable(label: String) -> Bool {
+    gateState != .ready && (!online || rentalCloudModel(.picture, text: cloudPictureText(label)) == nil)
+  }
+
   func pictureRequest(_ photo: FilePart, label: String) -> SendRequest? {
     guard Evidence(photo) != nil else { return nil }
     var photo = photo
@@ -238,14 +253,17 @@ extension AppModel {
     return rentalSend(.picture, text: cloudPictureText(label), files: [photo])
   }
 
-  func readPicture(_ photo: FilePart, label: String) async -> RentalAnswer? {
-    guard Evidence(photo) != nil, !personalHit(label, denyList: renterValues) else { return nil }
+  func readPicture(_ photo: FilePart, label: String) async -> (answer: RentalAnswer?, attempted: Bool) {
     let owner = rentalOwner
     let shop = workspace?.createdAt
+    guard Evidence(photo) != nil, !personalHit(label, denyList: renterValues),
+          await deviceReadReady(), owner == rentalOwner, shop == workspace?.createdAt else { return (nil, false) }
     // The local model takes text. Vision reads the label and recognizes image subjects on the phone.
-    guard let hints = await Task.detached(operation: { Self.pictureHints(photo.data) }).value,
-          !Task.isCancelled, owner == rentalOwner, shop == workspace?.createdAt else { return nil }
-    return await readPictureHints(hints)
+    let hints = await Task.detached(operation: { Self.pictureHints(photo.data) }).value
+    guard !Task.isCancelled, owner == rentalOwner, shop == workspace?.createdAt else { return (nil, false) }
+    guard let hints else { return (nil, true) }
+    let answer = await readPictureHints(hints)
+    return (answer, gateState == .ready)
   }
 
   func readPictureHints(_ hints: String) async -> RentalAnswer? {
@@ -289,10 +307,9 @@ extension AppModel {
   }
 
   nonisolated private static func checkedPicture(_ answer: LogicJSON, checks: AIChecks) -> LogicJSON? {
-    guard let value = checks.checkF1(answer),
-          let object = value["proposal"]?["object"]?.text,
-          !object.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-    return value
+    guard let value = checks.checkF1(answer), let proposal = value["proposal"] else { return nil }
+    let fields = [proposal["object"], proposal["label_text"]] + (proposal["marks"]?.array ?? []).map { $0["text"] }
+    return fields.contains { $0?.text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false } ? value : nil
   }
 
   nonisolated private static func pictureHints(_ data: Data) -> String? {
@@ -327,10 +344,7 @@ extension AppModel {
     let checks = rentalAI.checks
     let spec = featureSpec(.noteMarks, mode: .onlyOnDevice)
     return await readOnDevice(spec, text: text, generating: NoteMarksAnswer.self, arrayKey: "marks") { answer in
-      guard let checked = checks.checkF2(answer, note: note, labels: labels),
-            let kept = checked["marks"]?.array,
-            !kept.isEmpty || answer["marks"]?.array?.isEmpty == true else { return nil }
-      return checked
+      checks.checkF2(answer, note: note, labels: labels, device: true, requireGroundedMark: true)
     }
   }
 

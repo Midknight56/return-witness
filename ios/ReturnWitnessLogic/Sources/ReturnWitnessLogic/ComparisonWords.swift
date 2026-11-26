@@ -7,11 +7,14 @@ struct ComparisonWords: Decodable, Sendable {
   let orderWords: Set<String>
   let distinctWords: Set<String>
   let noDamageQuotes: [String]
+  let emptyLabels: [String]
+  let emptyDescriptions: [String]
 
   private static let word = try! NSRegularExpression(
     pattern: #"[+\u2212-]?\p{N}+(?:[.,/\u2013-]\p{N}+)*|[\p{L}\p{M}\p{N}]+"#
   )
   private static let letters = try! NSRegularExpression(pattern: #"\A\p{L}+\z"#)
+  private static let placeholderWord = try! NSRegularExpression(pattern: #"[\p{L}\p{M}\p{N}]+"#)
   private static let number = try! NSRegularExpression(pattern: #"\p{N}"#)
   private static let clauseBreak = try! NSRegularExpression(pattern: #"[,;.!?\n]"#)
   private static let trailingPunctuation = try! NSRegularExpression(pattern: #"[.!?]+$"#)
@@ -20,6 +23,29 @@ struct ComparisonWords: Decodable, Sendable {
   func saysNoDamage(_ quote: String) -> Bool {
     let words = contentWords(quote)
     return noDamageQuotes.contains { contentWords($0) == words }
+  }
+
+  func onlyNoDamageClauses(_ quote: String) -> Bool {
+    let source = quote as NSString
+    let range = NSRange(location: 0, length: source.length)
+    let separated = Self.clauseBreak.stringByReplacingMatches(in: quote, range: range, withTemplate: "\n")
+    let clauses = separated.split(separator: "\n").map { LogicText.trim(String($0)) }.filter { !$0.isEmpty }
+    return !clauses.isEmpty && clauses.allSatisfy(saysNoDamage)
+  }
+
+  func pictureText(_ text: String, label: Bool) -> String {
+    func normalized(_ value: String) -> [String] {
+      Self.words(in: value, matching: Self.placeholderWord)
+    }
+    let words = normalized(text)
+    let placeholders = label ? emptyLabels : emptyDescriptions
+    return words.isEmpty || placeholders.contains { normalized($0) == words } ? "" : text
+  }
+
+  func namesPart(_ label: String, in noteWords: [String], allowTypo: Bool) -> Bool {
+    contentWords(label).contains { part in
+      noteWords.contains { part == $0 || (allowTypo && oneLetterApart(part, $0)) }
+    }
   }
 
   func restates(_ before: String, _ quote: String) -> Bool {
@@ -33,10 +59,14 @@ struct ComparisonWords: Decodable, Sendable {
     return matches(asLocation(before), right) || matches(left, asLocation(quote))
   }
 
-  private func contentWords(_ text: String) -> [String] {
+  func contentWords(_ text: String) -> [String] {
+    Self.words(in: text, matching: Self.word).filter { !filler.contains($0) }
+  }
+
+  private static func words(in text: String, matching pattern: NSRegularExpression) -> [String] {
     let lower = text.lowercased() as NSString
-    return Self.word.matches(in: lower as String, range: NSRange(location: 0, length: lower.length))
-      .map { lower.substring(with: $0.range) }.filter { !filler.contains($0) }
+    return pattern.matches(in: lower as String, range: NSRange(location: 0, length: lower.length))
+      .map { lower.substring(with: $0.range) }
   }
 
   private func hasMultipleClauses(_ text: String) -> Bool {
@@ -66,8 +96,12 @@ struct ComparisonWords: Decodable, Sendable {
 
   private func isTypo(_ first: String, _ second: String) -> Bool {
     guard !(distinctWords.contains(first) && distinctWords.contains(second)),
-          first != second + "s", second != first + "s",
-          Self.letters.hasMatch(in: first), Self.letters.hasMatch(in: second) else { return false }
+          first != second + "s", second != first + "s" else { return false }
+    return oneLetterApart(first, second)
+  }
+
+  private func oneLetterApart(_ first: String, _ second: String) -> Bool {
+    guard Self.letters.hasMatch(in: first), Self.letters.hasMatch(in: second) else { return false }
     let left = Array(first.unicodeScalars)
     let right = Array(second.unicodeScalars)
     let (short, long) = left.count <= right.count ? (left, right) : (right, left)

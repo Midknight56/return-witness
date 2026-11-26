@@ -46,6 +46,8 @@ struct HomeScreen: SwiftUI.View {
       }
     case let .out(id): rental(id) { CaptureScreen(view: $0, phase: .out) }
     case let .back(id): rental(id) { CaptureScreen(view: $0, phase: .back) }
+    case let .typeBack(id, part, angle):
+      rental(id) { CaptureScreen(view: $0, phase: .back, typing: true, typedPart: part, typedAngle: angle) }
     case let .pair(id): rental(id) { PairScreen(view: $0) }
     case let .missing(id): rental(id) { MissingScreen(view: $0) }
     case let .marks(id): rental(id) { MarksScreen(view: $0) }

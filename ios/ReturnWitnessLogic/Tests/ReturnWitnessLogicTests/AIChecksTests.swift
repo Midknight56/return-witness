@@ -38,6 +38,51 @@ struct AIChecksTests {
     }
   }
 
+  @Test func sweepPicturePlaceholdersLeaveTheFieldsBlank() throws {
+    let sweep = try Fixtures.fixture("ai/sweep_checks")
+    for item in try #require(sweep["pictures"]?.array) {
+      let proposal = checks.checkF1(try #require(item["answer"]))?["proposal"]
+      #expect(proposal?["object"] == item["object"])
+      #expect(proposal?["label_text"] == item["label"])
+    }
+  }
+
+  @Test func unmentionedOrMisspelledPartNeedsAPickOutsideTheDevicePath() throws {
+    let sweep = try Fixtures.fixture("ai/sweep_checks")
+    let notes = try #require(sweep["notes"]?.array)
+    for item in [notes[0], notes[1], notes[5]] {
+      let note = try #require(item["note"]?.text)
+      let marks = try #require(item["marks"])
+      let checked = checks.checkF2(.object(["marks": marks]), note: note, labels: ["Camera body"])
+      #expect(checked?["marks"]?.array?.first?["needs_pick"] == .bool(true), "\(note)")
+    }
+  }
+
+  @Test func kitCompareDropsRestatementsAndNoDamageButKeepsNewNumbers() throws {
+    let sweep = try Fixtures.fixture("ai/sweep_checks")
+    for item in try #require(sweep["comparisons"]?.array) where item["keep"] != .null {
+      let out = try #require(item["out"]?.text)
+      let back = try #require(item["back"]?.text)
+      var answer = try #require(item["answer"]?.object)
+      answer["part_id"] = .string("camera")
+      let kit = [PartNotes(partId: "camera", out: [out], back: [back])]
+      let checked = checks.checkF4(.object(["parts": .array([.object(answer)])]), kit: kit, fallback: .null)
+      let part = try #require(checked["parts"]?.array?.first)
+      let indices = try #require(item["keep"]?.array).compactMap(\.integer)
+      let quotes = indices.compactMap { answer["changes"]?.array?[$0]["quote"]?.text }
+      #expect(part["changes"]?.array?.compactMap { $0["quote"]?.text } == quotes, "\(out) → \(back)")
+      #expect(part["same"] == .bool(quotes.isEmpty), "\(out) → \(back)")
+    }
+  }
+
+  @Test func kitCompareBadQuoteAloneDoesNotMakeTheNotesSame() throws {
+    let answer = try LogicJSON(json: #"{"parts":[{"part_id":"camera","same":false,"changes":[{"quote":"Invented","kind":"dent"}]}]}"#)
+    let kit = [PartNotes(partId: "camera", out: ["Clean"], back: ["Dent on rim"])]
+    let part = checks.checkF4(answer, kit: kit, fallback: .null)["parts"]?.array?.first
+    #expect(part?["same"] == .bool(false))
+    #expect(part?["changes"] == .array([]))
+  }
+
   @Test func noDamageNoteCannotGroundAMarkEvenWithAPartialQuote() throws {
     let answer = try LogicJSON(json: #"{"same":false,"changes":[{"quote":"damage","kind":"scratch"}]}"#)
     let checked = try #require(checks.checkF3(answer, back: "no damage"))

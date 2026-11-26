@@ -6,6 +6,8 @@ struct PacketScreen: SwiftUI.View {
   @Environment(Nav.self) private var nav
   let view: RentalView
   @State private var writing = false
+  @State private var typing = false
+  @State private var closing = ""
   @State private var busy = false
   @State private var draft: String?
   @State private var source: SourceChip.Side?
@@ -24,10 +26,10 @@ struct PacketScreen: SwiftUI.View {
       // Pair board, Save a copy and Open a copy are list rows in the screen; PDF and Share are pinned.
       RentalButtonRow {
         RentalButton(key: "packet.pdf", icon: T.icon.pdf) {
-          pdf = app.packetPDF(view, draft: draft)
+          pdf = app.packetPDF(view, draft: draft, closing: closing)
           message = pdf == nil ? "err.save" : nil
         }
-        ShareLink(item: app.packetShareText(view, draft: draft)) { IconWords(key: "packet.share", icon: T.icon.share) }
+        ShareLink(item: app.packetShareText(view, draft: draft, closing: closing)) { IconWords(key: "packet.share", icon: T.icon.share) }
           .buttonStyle(.sandbag)
           .accessibilityLabel(S.t("packet.share"))
       }
@@ -66,7 +68,7 @@ struct PacketScreen: SwiftUI.View {
       CardBox {
         VStack(alignment: .leading, spacing: T.space.snug) {
           SectionTitle(S.t("packet.preview"))
-          Text(app.packetSummary(view, draft: draft)).font(T.body).textSelection(.enabled)
+          Text(app.packetSummary(view, draft: draft, closing: closing)).font(T.body).textSelection(.enabled)
           if let source { SourceChip(side: source) }
           Button { writing.toggle() } label: { IconWords(key: "packet.write_summary", icon: T.icon.writeSummary) }
             .buttonStyle(SandbagButtonStyle(kind: .second))
@@ -83,6 +85,16 @@ struct PacketScreen: SwiftUI.View {
               }
             }
             .disabled(busy)
+          }
+          if app.packetReadUnavailable {
+            ReadModelCard(busy: busy) {
+              typing = true
+              clearDraft()
+              message = nil
+            }
+          }
+          if typing {
+            RentalField(key: "packet.closing_note", text: $closing, limit: app.returnRules[.confirmedNoteMax], multiline: true)
           }
           if busy { ReadingMark(word: app.readingStatus(sendId: sendId)) }
         }
@@ -163,7 +175,11 @@ struct PacketScreen: SwiftUI.View {
       busy = false
     }
     let (answer, reason) = await app.writePacket(view, approved: request)
-    guard !Task.isCancelled else { return }
+    guard !Task.isCancelled, answer != nil || reason != nil else { return }
+    if answer != nil {
+      typing = false
+      closing = ""
+    }
     draft = answer?.value["body"]?.text
     source = answer?.chip
     message = reason.map { "reason.\($0.rawValue)" }
