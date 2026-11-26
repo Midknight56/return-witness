@@ -15,6 +15,17 @@ struct PacketReadsTests {
     #expect(rig.app.packetShareText(view, draft: draft).contains(clean))
   }
 
+  @Test func packetAndPrintRemoveBoldMarksBeforeMakingPlainAnswer() throws {
+    let rig = Rig(steps: [])
+    defer { rig.fixture.cleanUp() }
+    let (_, id) = try rentalSample(rig.app)
+    let view = try #require(rig.app.rentalView(id))
+    let draft = "The return included **8** items expected. **7** items were returned. **1** Battery charger was missing. A **small scratch by the grip** was noted, status uncertain. The return was processed on {{DATE}} at {{SHOP}}."
+    let clean = "The return included 8 items expected. 7 items were returned. 1 Battery charger was missing. A small scratch by the grip was noted, status uncertain. The return was processed on {{DATE}} at {{SHOP}}."
+    #expect(rig.app.packetSummary(view, draft: draft).contains(clean))
+    #expect(rig.app.packetShareText(view, draft: draft).contains(clean))
+  }
+
   @Test(arguments: [false, true])
   func packetUsesOnlyGroundedFactsAndFillsSlotsLocally(retry: Bool) async throws {
     let good = #"{"body":"Return summary for {{SHOP}} on {{DATE}}. Expected: 2."}"#

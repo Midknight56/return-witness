@@ -16,7 +16,7 @@ extension AppModel {
 
   func packetSummary(_ view: RentalView, draft: String? = nil) -> String {
     guard let input = packetInputs(view) else { return "" }
-    let body = draft.map { plainAnswer($0).replacingOccurrences(of: "**", with: "") } ?? (try? rentalAI.checks.checkF5(.null, facts: input.facts, slots: input.slots, words: S.table.table))?.body ?? ""
+    let body = draft.map { plainAnswer($0.replacingOccurrences(of: "**", with: "")) } ?? (try? rentalAI.checks.checkF5(.null, facts: input.facts, slots: input.slots, words: S.table.table))?.body ?? ""
     return ([body] + view.skippedLines).joined(separator: "\n")
   }
 
