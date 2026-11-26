@@ -111,6 +111,7 @@ private fun CaptureView(
     var picked by remember { mutableStateOf(emptyMap<Int, String>()) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var notices by remember { mutableStateOf(emptyList<String>()) }
     val gate by core.gate.state.collectAsState()
     val online by core.env.signal.online.collectAsState()
     val deviceReady = gate is GateState.Ready
@@ -121,10 +122,12 @@ private fun CaptureView(
         typed = true
         skip = false
         message = S("capture.typed_path")
+        notices = emptyList()
     }
     val scope = rememberCoroutineScope()
     val camera = rememberRentalCamera { result ->
         typed = true
+        notices = emptyList()
         if (result == null) {
             message = pictureRefused
         } else {
@@ -135,7 +138,10 @@ private fun CaptureView(
             answerSide = null
             scope.launch {
                 try {
-                    proposal = core.pictureProposal(part.label, result.bitmap, result.jpeg.size)
+                    val read = core.pictureProposal(part.label, result.bitmap, result.jpeg.size)
+                    if (read?.blankLabel == true && label == proposal?.value?.label_text) label = ""
+                    notices = read?.notices.orEmpty()
+                    proposal = read?.takeIf { it.hasProposal }
                     answerSide = proposal?.side
                     accepted = proposal?.value?.marks.orEmpty().filter { mark ->
                         mark.text.isNotBlank() && mark.text.none(Char::isDigit)
@@ -143,7 +149,11 @@ private fun CaptureView(
                     proposal?.value?.label_text?.takeIf {
                         it.isNotBlank() && (answerSide == Side.DEVICE || it.none(Char::isDigit))
                     }?.let { label = it }
-                    message = if (proposal == null) pictureRefused else S("capture.proposal_waiting")
+                    message = when {
+                        proposal != null -> S("capture.proposal_waiting")
+                        notices.isEmpty() -> pictureRefused
+                        else -> null
+                    }
                 } finally {
                     busy = false
                 }
@@ -182,6 +192,7 @@ private fun CaptureView(
     message?.takeUnless {
         (it == pictureRefused && pictureUnavailable) || (it == noteRefused && !deviceReady)
     }?.let { RwText(it) }
+    ReadNotices(notices)
     if (previous?.confirmed != null) RwText(S(if (savedSkipReason.isEmpty()) "capture.confirmed" else "capture.skipped"))
     if (!typed) {
         // Confirm is there from the start, off until a part is typed (the board's pinned bar).
@@ -210,6 +221,7 @@ private fun CaptureView(
             note = it.take(ReturnRules.returnLimit("confirmed_note_max"))
             noteMarks = emptyList()
             picked = emptyMap()
+            notices = emptyList()
         }
         val proposals = proposal?.value?.marks.orEmpty().filter { it.text.isNotBlank() && it.text.none(Char::isDigit) }
         if (proposals.isNotEmpty()) {
@@ -222,15 +234,16 @@ private fun CaptureView(
         }
         RwButton(S("up.feature_f2_note_marks"), enabled = !busy && note.isNotBlank()) {
             busy = true
+            notices = emptyList()
             scope.launch {
                 try {
-                    val found = core.noteMarks(note, parts.map(Part::label))
+                    val found = core.noteMarks(note, parts.map(Part::label)) { notices = it }
                     noteMarks = found
                     found.firstOrNull()?.let { answerSide = it.side }
                     picked = found.mapIndexedNotNull { i, mark ->
                         if (mark.needsPick) null else parts.singleOrNull { it.label == mark.partLabel }?.let { i to it.part_id }
                     }.toMap()
-                    message = noteRefused.takeIf { found.isEmpty() }
+                    message = noteRefused.takeIf { found.isEmpty() && notices.isEmpty() }
                 } finally {
                     busy = false
                 }

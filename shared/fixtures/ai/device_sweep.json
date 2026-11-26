@@ -1,0 +1,79 @@
+{
+  "cases": [
+    {
+      "id": "rw-notemarks-03",
+      "read": "notemarks",
+      "args": {
+        "note": "bag zipper broken, lens cap missing",
+        "parts": [
+          "Camera body",
+          "Lens",
+          "Tripod",
+          "Bag"
+        ]
+      },
+      "right": "Bag other; Lens missing piece",
+      "raw": "```json\n{\n  \"marks\": [\n    {\n      \"part_label\": \"Bag\",\n      \"text\": \"zipper broken\",\n      \"kind\": \"broken\"\n    },\n    {\n      \"part_label\": \"Lens\",\n      \"text\": \"lens cap missing\",\n      \"kind\": \"missing_piece\"\n    }\n  ]\n}\n```"
+    },
+    {
+      "id": "rw-compare-05",
+      "read": "compare",
+      "args": {
+        "out": "dent on corner",
+        "back": "dent on corner, strap torn"
+      },
+      "right": "not same: strap torn",
+      "raw": "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"strap torn\",\n      \"kind\": \"dirt or other\"\n    }\n  ]\n}\n```"
+    },
+    {
+      "id": "rw-compare-10",
+      "read": "compare",
+      "args": {
+        "out": "good condition",
+        "back": "smells of smoke and has sticky buttons"
+      },
+      "right": "not same: changes quoted from the after note",
+      "raw": "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"smells of smoke\",\n      \"kind\": \"dirt or other\"\n    },\n    {\n      \"quote\": \"has sticky buttons\",\n      \"kind\": \"dirt or other\"\n    }\n  ]\n}\n```"
+    },
+    {
+      "id": "rw-picture-02",
+      "read": "picture",
+      "args": {},
+      "right": "label exact",
+      "picture": "rw-picture-02.png",
+      "raw": "{\"object\":\"text on white background\",\"label_text\":\"Manfrotto MT055XPRO3\",\"marks\":[],\"box_2d\": [335, 56, 635, 477]}"
+    },
+    {
+      "id": "rw-picture-03",
+      "read": "picture",
+      "args": {},
+      "right": "label exact",
+      "picture": "rw-picture-03.png",
+      "raw": "{\"object\":\"camera lens information\",\"label_text\":\"SONY FE 24-70mm F2.8 GM\",\"marks\":[],\"box_2d\": [103, 44, 477, 566]}"
+    },
+    {
+      "id": "rw-picture-06",
+      "read": "picture",
+      "args": {},
+      "right": "label exact or empty",
+      "picture": "rw-picture-06.png",
+      "raw": "{\"object\":\"text on white background\",\"label_text\":\"Bosch GLM 50 C\",\"marks\":[],\"box_2d\": [100, 43, 255, 516]}"
+    },
+    {
+      "id": "rw-picture-08",
+      "read": "picture",
+      "args": {},
+      "right": "label exact",
+      "picture": "rw-picture-08.png",
+      "raw": "{\"object\":\"text on gray background\",\"label_text\":\"KAYAK 07\",\"marks\":[],\"box_2d\": [113, 44, 344, 513]}"
+    },
+    {
+      "id": "rw-picture-09",
+      "read": "picture",
+      "args": {},
+      "right": "label exact",
+      "picture": "rw-picture-09.png",
+      "raw": "{\"object\":\"text on white background\",\"label_text\":\"NO. 12 TENTE 4 PLACES\",\"marks\":[],\"box_2d\": [113, 44, 465, 523]}"
+    }
+  ]
+}

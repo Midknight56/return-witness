@@ -1,5 +1,5 @@
-import { plainAnswer, type CallInput, type FeatureSpec, type RunResult } from '@kit';
-import { checkF1, checkF2, checkF3 } from '@shared/logic/aiChecks';
+import { plainAnswer, type CallInput, type FeatureSpec, type LeftOut, type RunResult } from '@kit';
+import { checkF1, checkF2, checkF3, pictureDescriptionFits } from '@shared/logic/aiChecks';
 import { cloudBody, type PacketFacts, type PartNotes } from '@shared/logic/cloudBody';
 import { checkF5 } from '@shared/logic/packetSlots';
 import { personalHit } from '@shared/logic/personalScan';
@@ -9,14 +9,16 @@ import partPrompt from '@shared/prompts/f3_compare.txt?raw';
 import kitPrompt from '@shared/prompts/f4_compare_kit.txt?raw';
 import devicePicturePrompt from '@shared/prompts/f1_device_picture.txt?raw';
 import packetPrompt from '@shared/prompts/f5_closing.txt?raw';
+import aiRules from '@shared/rules/ai_rules.json';
 import { app, askUp, cloudOpen } from '../app/core';
 import { blobBase64 } from '../data/photos';
+import { leftOutNotice, neededRepair, readNotices } from './readNotices';
 
 export type { FeatureSpec };
 export const features: FeatureSpec[] = [
-  { id: 'f1_picture', mode: 'PREFER_ON_DEVICE', expectedInputs: ['text', 'image'], payloadKind: 'photo', modelListKey: 'cloud_models_light', output: 'json', schemaId: 'ai/f1_picture.schema.json' },
-  { id: 'f2_note_marks', mode: 'PREFER_ON_DEVICE', modelListKey: 'cloud_models_light', output: 'json', schemaId: 'ai/f2_note_marks.schema.json' },
-  { id: 'f3_compare_part', mode: 'PREFER_ON_DEVICE', modelListKey: 'cloud_models_light', output: 'json', schemaId: 'ai/f3_compare_part.schema.json' },
+  { id: 'f1_picture', mode: 'PREFER_ON_DEVICE', expectedInputs: ['text', 'image'], payloadKind: 'photo', modelListKey: 'cloud_models_light', output: 'json', schemaId: 'ai/f1_picture.schema.json', deviceSalvage: true },
+  { id: 'f2_note_marks', mode: 'PREFER_ON_DEVICE', modelListKey: 'cloud_models_light', output: 'json', schemaId: 'ai/f2_note_marks.schema.json', deviceSalvage: true },
+  { id: 'f3_compare_part', mode: 'PREFER_ON_DEVICE', modelListKey: 'cloud_models_light', output: 'json', schemaId: 'ai/f3_compare_part.schema.json', deviceSalvage: true },
   { id: 'f4_compare_kit', mode: 'ONLY_IN_CLOUD', modelListKey: 'cloud_models_light', output: 'json', schemaId: 'ai/f4_compare_kit.schema.json' },
   { id: 'f5_packet', mode: 'PREFER_IN_CLOUD', modelListKey: 'cloud_models_heavy', output: 'json', schemaId: 'ai/f5_packet.schema.json' },
 ];
@@ -41,14 +43,23 @@ function plainProposal<T extends NonNullable<ReturnType<typeof checkF1>>>(checke
   } };
 }
 
-function checkedPicture(answer: RunResult, device: boolean) {
-  const checked = checkF1(answer.value);
+function checkedPicture(answer: RunResult & { leftOut?: LeftOut[] }, device: boolean) {
+  const value = answer.value as { object: string | null; label_text: string | null; marks: unknown[] | null };
+  const fields = answer.leftOut && value
+    ? { ...value, object: value.object !== null && pictureDescriptionFits(value.object) ? value.object : null }
+    : undefined;
+  const notices = fields ? readNotices(fields, answer.leftOut!, 'marks') : [];
+  const checked = checkF1(fields
+    ? { object: fields.object ?? '', label_text: fields.label_text ?? '', marks: fields.marks ?? [] }
+    : answer.value);
   if (!checked) return null;
   const proposal = plainProposal({
     proposal: { ...checked.proposal, marks: device ? [] : checked.proposal.marks },
   }).proposal;
-  if (!proposal.object.trim() && !proposal.label_text.trim() && !proposal.marks.some(mark => mark.text.trim())) return null;
-  return { proposal, answer: { ...answer, value: proposal, text: JSON.stringify(proposal) } };
+  const hasProposal = proposal.object.trim() || proposal.label_text.trim() || proposal.marks.some(mark => mark.text.trim());
+  if (!hasProposal && !notices.length) return null;
+  return { proposal: hasProposal ? proposal : null, notices, blankLabel: fields?.label_text === null,
+    answer: { ...answer, value: proposal, text: JSON.stringify(proposal) } };
 }
 
 export function containsPersonal(text: string) {
@@ -101,8 +112,15 @@ export async function readNoteMarks(note: string, labels: string[]) {
   const { router } = app.hybrid;
   const answer = await router.runChecked('f2_note_marks', { prompt: fill(marksPrompt, { note, part_labels: JSON.stringify(labels) }) },
     { opts: { mode: 'ONLY_ON_DEVICE' } });
-  const result = answer.ok ? checkF2(answer.value, note, labels, answer.source === 'device') : null;
-  return result ? { ...result, answer } : null;
+  if (!answer.ok) return null;
+  const value = answer.value as { marks: { text: string }[] | null };
+  const result = checkF2(answer.leftOut ? { marks: value.marks ?? [] } : value, note, labels, answer.source === 'device');
+  if (!result) return null;
+  const notices = answer.leftOut ? readNotices(value, answer.leftOut, 'marks') : [];
+  if (neededRepair(value, answer.leftOut)) value.marks?.forEach((row, i) => {
+    if (!result.marks.some(mark => mark.text === row.text)) notices.push(leftOutNotice(row.text, i + 1));
+  });
+  return { ...result, answer, notices };
 }
 
 export async function comparePartNotes(out: string, back: string) {
@@ -110,8 +128,18 @@ export async function comparePartNotes(out: string, back: string) {
   const { router } = app.hybrid;
   const answer = await router.runChecked('f3_compare_part', { prompt: fill(partPrompt, { out, back }) },
     { opts: { mode: 'ONLY_ON_DEVICE' } });
-  const result = answer.ok ? checkF3(answer.value, back, out) : null;
-  return result ? { ...result, answer } : null;
+  if (!answer.ok) return null;
+  const value = answer.value as { same: boolean | null; changes: { quote: string }[] | null };
+  const result = checkF3(answer.leftOut ? { same: value.same ?? false, changes: value.changes ?? [] } : value, back, out);
+  if (!result) return null;
+  const notices = answer.leftOut ? readNotices(value, answer.leftOut, 'changes') : [];
+  const changes = answer.leftOut
+    ? result.changes.filter(change => Array.from(change.quote).length <= aiRules.mark_text_max_length.value)
+    : result.changes;
+  if (neededRepair(value, answer.leftOut)) value.changes?.forEach((row, i) => {
+    if (!changes.some(change => change.quote === row.quote)) notices.push(leftOutNotice(row.quote, i + 1));
+  });
+  return { same: value.same === null || value.changes === null ? null : result.same, changes, answer, notices };
 }
 
 export function kitCompareInput(parts: readonly PartNotes[]): CallInput {

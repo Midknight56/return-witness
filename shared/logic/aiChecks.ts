@@ -51,12 +51,15 @@ function exactQuote(note: string, quote: string, limit: number): boolean {
 
 export function checkF1(answer: unknown): { proposal: PictureAnswer } | null {
   if (!validPicture(answer)) return null;
-  const words = answer.object.match(/\S+/gu) ?? [];
-  if (words.length > rules.object_max_words.value) return null;
+  if (!pictureDescriptionFits(answer.object)) return null;
   return { proposal: { ...answer,
     object: pictureText(answer.object, 'description'),
     label_text: pictureText(answer.label_text, 'label'),
   } };
+}
+
+export function pictureDescriptionFits(text: string): boolean {
+  return (text.match(/\S+/gu) ?? []).length <= rules.object_max_words.value;
 }
 
 export function checkF2(answer: unknown, note: string, labels: readonly string[], device = false) {

@@ -21,8 +21,9 @@ test('a judge can send a part picture to the cloud without a browser model', asy
   await button('New rental').click();
   await button('Open rental').click();
   await page.waitForFunction(() => {
-    const { state } = (window as Window & { __shell: typeof app }).__shell;
-    return state.freshFetch && state.consent.cloud_help_on && state.gate.kind === 'unavailable';
+    // The app may not be up yet: wait for it.
+    const state = (window as Window & { __shell?: typeof app }).__shell?.state;
+    return state?.freshFetch && state.consent.cloud_help_on && state.gate.kind === 'unavailable';
   });
 
   const capture = page.locator('[data-screen="S6"]');

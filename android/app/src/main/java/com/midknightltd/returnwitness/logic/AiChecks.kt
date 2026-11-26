@@ -14,7 +14,7 @@ fun checkF1(answer: JsonElement?): JsonObject? {
     val marks = proposal["marks"] as? JsonArray ?: return null
     val rules = ReturnRules
     if (description.codePointLength() > rules.aiLimit("object_max_length") ||
-        returnWord.findAll(description).count() > rules.aiLimit("object_max_words") ||
+        !pictureDescriptionFits(description) ||
         label.codePointLength() > rules.aiLimit("label_text_max_length") ||
         marks.size > rules.aiLimit("marks_max")
     ) return null
@@ -33,6 +33,9 @@ fun checkF1(answer: JsonElement?): JsonObject? {
         )))
     }
 }
+
+internal fun pictureDescriptionFits(text: String): Boolean =
+    returnWord.findAll(text).count() <= ReturnRules.aiLimit("object_max_words")
 
 fun checkF2(answer: JsonElement?, note: String, labels: List<String>, device: Boolean = false): JsonObject? {
     val result = answer.objectWithKeys("marks") ?: return null

@@ -33,9 +33,9 @@ val AppFeatures: List<Feature> = emptyList()
 internal fun Core.registerReturnFeatures() {
     val light = { config.models("cloud_models_light") }
     val heavy = { config.models("cloud_models_heavy") }
-    router.register(Feature(F1, Mode.PREFER_ON_DEVICE, light, answerSchema = answerSchema(F1), temperature = 0f, deviceAnswerTokens = 200))
-    router.register(Feature(F2, Mode.PREFER_ON_DEVICE, light, answerSchema = answerSchema(F2), temperature = 0f, deviceAnswerTokens = 200))
-    router.register(Feature(F3, Mode.PREFER_ON_DEVICE, light, answerSchema = answerSchema(F3), temperature = 0f, deviceAnswerTokens = 200))
+    router.register(Feature(F1, Mode.PREFER_ON_DEVICE, light, answerSchema = answerSchema(F1), temperature = 0f, deviceAnswerTokens = 200, deviceSalvage = true))
+    router.register(Feature(F2, Mode.PREFER_ON_DEVICE, light, answerSchema = answerSchema(F2), temperature = 0f, deviceAnswerTokens = 200, deviceSalvage = true))
+    router.register(Feature(F3, Mode.PREFER_ON_DEVICE, light, answerSchema = answerSchema(F3), temperature = 0f, deviceAnswerTokens = 200, deviceSalvage = true))
     router.register(Feature(F4, Mode.ONLY_IN_CLOUD, light, answerSchema = answerSchema(F4)))
     router.register(Feature(F5, Mode.PREFER_IN_CLOUD, heavy, cloudTimeoutMs = 120_000,
         answerSchema = answerSchema(F5), deviceAnswerTokens = 256))
@@ -57,14 +57,16 @@ private fun domainPrompt(feature: String, values: Map<String, String>, image: Bi
     return KitPrompt(text, image, size)
 }
 
-private data class FeatureAnswer(val data: JsonObject, val side: Side, val model: String?)
+private data class FeatureAnswer(val shape: ReturnAnswerShape, val side: Side, val model: String?, val repaired: Boolean) {
+    val data: JsonObject get() = shape.value
+}
 
 private fun Core.decodeAnswer(id: String, result: RunResult<String>): FeatureAnswer? {
     val reply = (result as? RunResult.Ok)?.reply ?: return null
     // The kit reads an answer in a code fence anywhere, and a bare list for a schema with one list field (F2 marks).
-    val answer = guard.shape("ai/$id.schema.json", reply.text) as? JsonObject ?: return null
-    if (!guard.check("ai/$id.schema.json", answer).ok) return null
-    return FeatureAnswer(answer, reply.side, reply.cloudModel ?: reply.deviceModelName)
+    val repair = reply.side == Side.DEVICE && router.feature(id).deviceSalvage
+    val answer = readReturnAnswerShape(guard, "ai/$id.schema.json", reply.text, repair, returnReadGuard) ?: return null
+    return FeatureAnswer(answer, reply.side, reply.cloudModel ?: reply.deviceModelName, repair)
 }
 
 private fun Core.safeCloudWords(text: String): Boolean {
@@ -88,17 +90,17 @@ private suspend fun Core.askBeforeCloud(id: String, prompt: KitPrompt, alwaysAsk
 }
 
 // A phone model given the raw schema text echoes the schema back instead of answering (Pixel, 25 Nov 2026). The phone
-// gets one example answer instead; the schema check in decodeAnswer still refuses anything that breaks the schema.
+// gets one example answer instead, followed by the same schema and content checks when reading the reply.
 private val deviceExamples = mapOf(
     // The example shows one list item so the phone's model sees the shape; it names no damage, and a device
     // answer's marks are dropped.
     F1 to """Example answer: {"object":"black camera body","label_text":"EOS 90D","marks":[{"text":"none","kind":"other"}]}""",
-    F2 to """Answer with one JSON object and nothing else. Each mark has part_label, text copied from the note, and kind (scratch, dent, crack, missing_piece, dirt or other). If the note names no marks, answer {"marks":[]}.
+    F2 to """Answer with one JSON object and nothing else. Each mark has part_label, text copied from the note, and kind chosen from "scratch", "dent", "crack", "missing_piece", "dirt", "other". If the note names no marks, answer {"marks":[]}.
 Example note: The tripod has a dent on the left leg.
 Example part labels: ["Tripod"]
 Example answer: {"marks":[{"part_label":"Tripod","text":"a dent on the left leg","kind":"dent"}]}
 Now answer for the note above.""",
-    F3 to """Answer with one JSON object and nothing else. Each change has quote, copied from the AFTER note, and kind (scratch, dent, crack, missing_piece, dirt or other). If nothing is new, answer {"same":true,"changes":[]}.
+    F3 to """Answer with one JSON object and nothing else. Each change has a quote copied from the AFTER note and one kind from the list.
 Example BEFORE: clean, no marks. Example AFTER: a new dent on the lid.
 Example answer: {"same":false,"changes":[{"quote":"a new dent on the lid","kind":"dent"}]}
 Now answer for the notes above.""",
@@ -122,7 +124,12 @@ internal data class PictureProposal(
     val value: ProposedObservation,
     val side: com.midknightltd.returnwitness.logic.Side,
     val model: String?,
-)
+    val notices: List<String> = emptyList(),
+    val blankLabel: Boolean = false,
+) {
+    val hasProposal: Boolean get() = value.`object`.isNotBlank() || value.label_text.isNotBlank() ||
+        value.marks.any { it.text.isNotBlank() }
+}
 
 internal suspend fun Core.pictureProposal(label: String, image: Bitmap?, size: Int): PictureProposal? {
     if (image == null || size <= 0) return null
@@ -130,16 +137,22 @@ internal suspend fun Core.pictureProposal(label: String, image: Bitmap?, size: I
     val prompt = domainPrompt(id, emptyMap(), image, size).plus(JsonPrimitive(label).toString())
     fun checked(answer: FeatureAnswer?): PictureProposal? {
         if (answer == null) return null
-        val data = checkF1(answer.data)?.get("proposal") ?: return null
+        val fields = if (answer.repaired && answer.data["object"].strictText()?.let(::pictureDescriptionFits) == false)
+            JsonObject(answer.data + ("object" to JsonNull)) else answer.data
+        val checked = if (answer.repaired) {
+            val defaults = mapOf("object" to JsonPrimitive(""), "label_text" to JsonPrimitive(""), "marks" to JsonArray(emptyList()))
+            JsonObject(fields.mapValues { (key, value) -> if (value == JsonNull) defaults.getValue(key) else value })
+        } else fields
+        val data = checkF1(checked)?.get("proposal") ?: return null
         // The model's words as plain text: no markdown marks reach the form.
         val proposal = StoreJson.decodeFromJsonElement<ProposedObservation>(data).let { read ->
             read.copy(`object` = plainAnswer(read.`object`), label_text = plainAnswer(read.label_text),
                 marks = if (answer.side == Side.CLOUD) read.marks.map { it.copy(text = plainAnswer(it.text)) }
                     else emptyList())
         }
-        if (proposal.`object`.isBlank() && proposal.label_text.isBlank() && proposal.marks.none { it.text.isNotBlank() })
-            return null
-        return PictureProposal(proposal, answer.source(), answer.model)
+        val notices = answer.shape.copy(value = fields).notices("marks")
+        return PictureProposal(proposal, answer.source(), answer.model, notices, fields["label_text"] == JsonNull)
+            .takeIf { it.hasProposal || notices.isNotEmpty() }
     }
     val device = domainPrompt("f1_device_picture", emptyMap(), image, size)
     checked(deviceAnswer(id, device))?.let { return it }
@@ -150,17 +163,31 @@ internal suspend fun Core.pictureProposal(label: String, image: Bitmap?, size: I
 internal data class NoteMark(val partLabel: String, val mark: ProposedMark, val needsPick: Boolean,
     val side: com.midknightltd.returnwitness.logic.Side = com.midknightltd.returnwitness.logic.Side.TYPED)
 
-internal suspend fun Core.noteMarks(note: String, labels: List<String>): List<NoteMark> {
+internal suspend fun Core.noteMarks(note: String, labels: List<String>, report: (List<String>) -> Unit = {}): List<NoteMark> {
     if (note.isBlank()) return emptyList()
     val prompt = domainPrompt(F2, mapOf("note" to note, "part_labels" to JsonArray(labels.map(::JsonPrimitive)).toString()))
-    fun checked(answer: FeatureAnswer?): List<NoteMark>? =
-        checkF2(answer?.data, note, labels, device = answer?.side == Side.DEVICE)?.getValue("marks")?.jsonArray?.map { row ->
-            val entry = row.jsonObject
-            NoteMark(entry.getValue("part_label").jsonPrimitive.content,
-                ProposedMark(entry.getValue("text").jsonPrimitive.content, entry.readKind()),
-                entry.getValue("needs_pick").jsonPrimitive.boolean, answer!!.source())
-        }
-    return checked(deviceAnswer(F2, prompt)).orEmpty()
+    val answer = deviceAnswer(F2, prompt) ?: return emptyList()
+    val input = if (answer.repaired && answer.data["marks"] == JsonNull)
+        buildJsonObject { put("marks", JsonArray(emptyList())) } else answer.data
+    val marks = checkF2(input, note, labels, device = answer.side == Side.DEVICE)?.getValue("marks")?.jsonArray
+        ?: return emptyList()
+    if (answer.repaired) report(answer.noticesFor("marks", "text", marks.map { it.jsonObject.getValue("text") }.toSet()))
+    return marks.map { row ->
+        val entry = row.jsonObject
+        NoteMark(entry.getValue("part_label").jsonPrimitive.content,
+            ProposedMark(entry.getValue("text").jsonPrimitive.content, entry.readKind()),
+            entry.getValue("needs_pick").jsonPrimitive.boolean, answer.source())
+    }
+}
+
+private fun FeatureAnswer.noticesFor(list: String, key: String, kept: Set<JsonElement>): List<String> = buildList {
+    addAll(shape.notices(list))
+    // A row the app's own check drops is named only when the answer also needed repair.
+    if (shape.leftOut.isEmpty() && data.values.none { it == JsonNull }) return@buildList
+    (data[list] as? JsonArray)?.forEachIndexed { index, row ->
+        val name = row.jsonObject[key]
+        if (name !in kept) add(leftOutNotice(name, index))
+    }
 }
 
 internal data class ComparedMark(val observation: Observation, val mark: ProposedMark)
@@ -177,6 +204,7 @@ private fun JsonObject.compared(observations: List<Observation>): List<ComparedM
     }
 
 internal suspend fun Core.comparePart(id: String, pair: ObservationPair,
+    report: (List<String>) -> Unit = {},
     answered: (com.midknightltd.returnwitness.logic.Side) -> Unit = {}): Boolean {
     val back = pair.back ?: return false
     // A skipped view's note is why it was skipped, not a note about the part.
@@ -186,10 +214,19 @@ internal suspend fun Core.comparePart(id: String, pair: ObservationPair,
     val out = pair.out?.takeIf { it in counted }?.confirmed?.note.orEmpty()
     val prompt = domainPrompt(F3, mapOf("out" to out, "back" to note))
     val answer = deviceAnswer(F3, prompt)
-    val checked = checkF3(answer?.data, note, out)
+    val data = answer?.data
+    val input = if (answer?.repaired == true && data != null) buildJsonObject {
+        put("same", data["same"]?.takeUnless { it == JsonNull } ?: JsonPrimitive(false))
+        put("changes", data["changes"] as? JsonArray ?: JsonArray(emptyList()))
+    } else data
+    val checked = checkF3(input, note, out)
+    val suggestions = checked?.compared(listOf(back)).orEmpty()
+    if (answer?.repaired == true && checked != null) {
+        report(answer.noticesFor("changes", "quote", suggestions.map { JsonPrimitive(it.mark.text) }.toSet()))
+    }
     if (checked != null) answer?.let { answered(it.source()) }
     telemetry.log("compare", mapOf("kind" to "part", "side" to if (checked != null) "device" else "typed"))
-    return checked != null && addComparisonMarks(id, checked.compared(listOf(back)))
+    return checked != null && addComparisonMarks(id, suggestions)
 }
 
 private val noComparisons = buildJsonObject { put("parts", JsonArray(emptyList())) }

@@ -17,7 +17,29 @@ export function schemas(appFiles: Record<string, JsonSchema> = {}): Record<strin
   return files;
 }
 
-export const schemaGuard = createSchemaGuard(schemas());
+const files = schemas();
+const strictGuard = createSchemaGuard(files);
+const deviceReads = ['ai/f1_picture.schema.json', 'ai/f2_note_marks.schema.json', 'ai/f3_compare_part.schema.json'];
+const deviceFiles = Object.fromEntries(deviceReads.map((id) => {
+  const schema = files[id]!;
+  const properties = schema.properties as Record<string, JsonSchema>;
+  return [id, { ...schema, properties: Object.fromEntries(Object.entries(properties).map(([key, field]) =>
+    [key, { ...field, type: [field.type, 'null'] }])) }];
+}));
+const deviceGuard = createSchemaGuard({ ...files, ...deviceFiles });
+
+export const schemaGuard = {
+  ...strictGuard,
+  salvageDeviceAnswer(id: string, value: unknown, retype?: Parameters<typeof strictGuard.salvageDeviceAnswer>[2]) {
+    if (!deviceReads.includes(id) || !value || typeof value !== 'object' || Array.isArray(value)) {
+      return strictGuard.salvageDeviceAnswer(id, value, retype);
+    }
+    const keys = Object.keys(deviceFiles[id]!.properties);
+    if (!keys.some(key => Object.hasOwn(value, key))) return strictGuard.salvageDeviceAnswer(id, value, retype);
+    const blanks = Object.fromEntries(keys.map(key => [key, null]));
+    return deviceGuard.salvageDeviceAnswer(id, { ...blanks, ...value }, retype);
+  },
+};
 
 export function isWorkspaceRecord(value: unknown): boolean {
   return schemaGuard.check('workspace.schema.json', value).ok;

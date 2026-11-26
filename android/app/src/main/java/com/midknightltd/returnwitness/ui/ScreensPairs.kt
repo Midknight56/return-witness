@@ -33,6 +33,7 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
     var zoom by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var notices by remember { mutableStateOf(emptyList<String>()) }
     val scope = rememberCoroutineScope()
     var answerSide by remember { mutableStateOf<com.midknightltd.returnwitness.logic.Side?>(null) }
     val kitJob = ObserveKitComparison(core, id)
@@ -55,8 +56,16 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
                     Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalArrangement = Arrangement.spacedBy(Tokens.gap),
                 ) {
-                    StepLink(S("pair.previous"), before = "chevron_left", enabled = index > 0 && !busy) { index--; message = null }
-                    StepLink(S("pair.next"), after = "chevron_right", enabled = index < sorted.lastIndex && !busy) { index++; message = null }
+                    StepLink(S("pair.previous"), before = "chevron_left", enabled = index > 0 && !busy) {
+                        index--
+                        message = null
+                        notices = emptyList()
+                    }
+                    StepLink(S("pair.next"), after = "chevron_right", enabled = index < sorted.lastIndex && !busy) {
+                        index++
+                        message = null
+                        notices = emptyList()
+                    }
                 }
             }
             if (zoom) ThemedDialog(
@@ -70,10 +79,12 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap), maxItemsInEachRow = 2) {
                     ActionButton(S("compare.part"), false, Modifier.weight(1f), enabled = !busy && pair.back?.let { it.id !in notCountedIds(listOf(it), ws.revisions(id)) } == true) {
                         busy = true
+                        notices = emptyList()
                         scope.launch {
                             try {
                                 answerSide = null
-                                message = if (core.comparePart(id, pair) { answerSide = it }) null else S("reason.part_compare_refused")
+                                message = if (core.comparePart(id, pair, report = { notices = it }) { answerSide = it })
+                                    null else S("reason.part_compare_refused")
                             } finally {
                                 busy = false
                             }
@@ -81,6 +92,7 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
                     }
                     ActionButton(S("compare.kit"), false, Modifier.weight(1f), enabled = !busy) {
                         busy = true
+                        notices = emptyList()
                         scope.launch {
                             try {
                                 message = if (core.compareKit(id) == null) S("reason.kit_compare_refused") else null
@@ -113,8 +125,14 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
             else -> Unit
         }
         message?.takeIf { deviceReady || it != partRefused }?.let { RwText(it) }
+        ReadNotices(notices)
         AnswerChip(answerSide)
     }
+}
+
+@Composable
+internal fun ReadNotices(notices: List<String>) {
+    notices.forEach { RwText(it) }
 }
 
 @Composable

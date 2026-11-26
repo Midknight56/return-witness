@@ -7,6 +7,7 @@ import { pairObservations } from '@shared/logic/pair';
 import rules from '@shared/rules/return_rules.json';
 import aiRules from '@shared/rules/ai_rules.json';
 import { readNoteMarks, readPartPicture } from '../ai/features';
+import { ReadNotices } from '../ui/ReadNotices';
 import { sourceSide } from '../ai/jobNote';
 import { app, cloudOpen, guarded, useApp } from '../app/core';
 import { go, rentalRoute } from '../app/route';
@@ -140,6 +141,7 @@ function CaptureSlot({ rental, kit, observations, revisions, phase, part, view, 
   const [marks, setMarks] = useState<DraftMark[]>([]);
   const [source, setSource] = useState<ChipSource>();
   const [message, setMessage] = useState('');
+  const [notices, setNotices] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const camera = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController>(null);
@@ -151,12 +153,14 @@ function CaptureSlot({ rental, kit, observations, revisions, phase, part, view, 
   function typeNote() {
     setMode('type');
     setMessage('');
+    setNotices([]);
   }
 
   async function picture(file?: File) {
     if (!file || busy) return;
     setMode('picture');
     setMessage('');
+    setNotices([]);
     setBusy(true);
     const controller = new AbortController();
     request.current = controller;
@@ -174,9 +178,11 @@ function CaptureSlot({ rental, kit, observations, revisions, phase, part, view, 
         return;
       }
       setProposal(result.proposal);
-      if (result.proposal.label_text) setLabel(result.proposal.label_text);
-      setMarks(result.proposal.marks.map((item) => ({ ...item, part_id: part.part_id, picked: true })));
-      setSource(sourceSide(result.answer));
+      setNotices(result.notices);
+      if (result.proposal?.label_text) setLabel(result.proposal.label_text);
+      else if (result.blankLabel && label === proposal?.label_text) setLabel('');
+      setMarks(result.proposal?.marks.map((item) => ({ ...item, part_id: part.part_id, picked: true })) ?? []);
+      if (result.proposal) setSource(sourceSide(result.answer));
     } catch {
       if (!controller.signal.aborted) setMessage('reason.picture_refused');
     } finally {
@@ -188,12 +194,14 @@ function CaptureSlot({ rental, kit, observations, revisions, phase, part, view, 
     if (busy || !note.trim()) return;
     setBusy(true);
     setMessage('');
+    setNotices([]);
     try {
       const result = await readNoteMarks(note, kit.parts.map((item) => item.label));
-      if (!result?.marks.length) {
+      if (!result || !result.marks.length && !result.notices.length) {
         setMessage('reason.note_refused');
         return;
       }
+      setNotices(result.notices);
       setSource(sourceSide(result.answer));
       setMarks(result.marks.map(({ part_label, text, kind, needs_pick }) => {
         const matches = kit.parts.filter((item) => item.label === part_label);
@@ -258,6 +266,7 @@ function CaptureSlot({ rental, kit, observations, revisions, phase, part, view, 
     {pictureUnavailable && <ReadModelCard busy={busy} onType={typeNote} />}
     {message && !(message === 'reason.picture_refused' ? pictureUnavailable : !deviceReady) &&
       <p class="flush" role="status">{t(message)}</p>}
+    <ReadNotices notices={notices} />
     {mode && <form class="stack" onSubmit={(event) => { event.preventDefault(); void save(); }}>
       {mode === 'skip' ? <Field id="capture-skip" label={t('capture.skip_reason')}>
         <textarea class="input" id="capture-skip" required value={skip}
@@ -278,7 +287,7 @@ function CaptureSlot({ rental, kit, observations, revisions, phase, part, view, 
         </Field>
         <Field id="capture-note" label={t('capture.note')}>
           <textarea class="input" id="capture-note" maxLength={rules.confirmed_note_max.value} value={note}
-            onInput={(event) => { setNote(event.currentTarget.value); if (!proposal) setMarks([]); }} />
+            onInput={(event) => { setNote(event.currentTarget.value); setNotices([]); if (!proposal) setMarks([]); }} />
         </Field>
         <Button disabled={busy || !note.trim()} onClick={() => void getMarks()}>{t('up.feature_f2_note_marks')}</Button>
         {!pictureUnavailable && !deviceReady && note.trim() && <ReadModelCard busy={busy} onType={typeNote} />}

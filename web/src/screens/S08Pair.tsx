@@ -14,6 +14,7 @@ import { Icon, ScreenHead } from '../ui/frame';
 import { EvidencePicture } from './S06Out';
 import { hasCloudUser, waitMessageKey } from '../ui/waitMessage';
 import { ReadModelCard } from '../ui/modelCard';
+import { ReadNotices } from '../ui/ReadNotices';
 
 // Board 02: Out and Back are two slots cut into the foam, side by side; they stack when there is no room.
 function side(row: Observation | null, phase: 'out' | 'back', revisions: readonly Revision[]) {
@@ -55,6 +56,7 @@ export function PairBoard(view: RentalView) {
   const [zoom, setZoom] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [notices, setNotices] = useState<string[]>([]);
   const [source, setSource] = useState<ChipSource>();
   const pairs = pairObservations(rental.id, observations);
   const selected = pairs[Math.min(index, pairs.length - 1)];
@@ -66,6 +68,7 @@ export function PairBoard(view: RentalView) {
     if (busy) return;
     setBusy(true);
     setMessage('');
+    setNotices([]);
     setSource(null);
     try {
       await guarded(async () => {
@@ -85,6 +88,7 @@ export function PairBoard(view: RentalView) {
           return;
         }
         if (repo !== app.repo) return;
+        setNotices(result.notices);
         await repo.recordComparedMarks(rental.id, result.changes.map(({ quote, kind }) => ({ observationId: back.id, text: quote, kind })));
         const reported = sourceSide(result.answer);
         setSource(reported);
@@ -107,8 +111,8 @@ export function PairBoard(view: RentalView) {
     </div>
     <PairRows {...pairProps}>
       <div class="rw-steps rw-noprint">
-        <button type="button" class="rw-link" disabled={index === 0} onClick={() => setIndex(index - 1)}><Icon name="chevron_left" />{t('pair.previous')}</button>
-        <button type="button" class="rw-link" disabled={index >= pairs.length - 1} onClick={() => setIndex(index + 1)}>{t('pair.next')}<Icon name="chevron_right" /></button>
+        <button type="button" class="rw-link" disabled={index === 0} onClick={() => { setIndex(index - 1); setNotices([]); }}><Icon name="chevron_left" />{t('pair.previous')}</button>
+        <button type="button" class="rw-link" disabled={index >= pairs.length - 1} onClick={() => { setIndex(index + 1); setNotices([]); }}>{t('pair.next')}<Icon name="chevron_right" /></button>
       </div>
     </PairRows>
     {rental.state === 'back' && <div class="stack rw-noprint">
@@ -122,6 +126,7 @@ export function PairBoard(view: RentalView) {
       }} />
       {pending && <p class="flush" role="status">{t(wait ?? 'ledger.waiting')}</p>}
       {message && <CompareMessage message={message} />}
+      <ReadNotices notices={notices} />
       <SourceChip source={source} />
     </div>}
     <BottomAction>

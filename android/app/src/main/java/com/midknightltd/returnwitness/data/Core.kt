@@ -137,6 +137,7 @@ class Core(val env: Env) {
 
     /** Checks a model answer against its shared schema file (bounds included). */
     val guard = com.midknightltd.hybridkit.guard.SchemaGuard { path -> Shared.text("schemas/$path") }
+    internal val returnReadGuard by lazy { deviceReadGuard { path -> Shared.text("schemas/$path") } }
 
     val gate = ModelGate(env.deviceControl, env.prefs) { config.deviceOption() }
     val ledger = HybridLedger(env.ledgerStore, env.clock)
