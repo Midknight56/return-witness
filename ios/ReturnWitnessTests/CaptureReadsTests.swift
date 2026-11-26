@@ -9,7 +9,7 @@ struct CaptureReadsTests {
   @Test(arguments: [false, true])
   func pictureUsesACheckedProposal(retry: Bool) async throws {
     let good = #"{"object":"Plate","label_text":"RIM","marks":[]}"#
-    // A guided answer always has the fields, so the wrong first answer is well formed: a label the picture did not show.
+    // A well-formed answer can still give a label the picture did not show.
     let wrong = #"{"object":"Plate","label_text":"XYZ","marks":[]}"#
     let rig = readingRig(good, retry: retry, wrong: wrong)
     defer { rig.fixture.cleanUp() }
@@ -25,11 +25,13 @@ struct CaptureReadsTests {
 
   @Test(arguments: [false, true])
   func noteMarksKeepTheExactQuote(retry: Bool) async throws {
-    let good = #"{"marks":[{"part_label":"Plate","text":"Rim dent","kind":"dent"}]}"#
+    let good = #"{"marks":[{"part_label":"Plate","text":"Bent rim","kind":"dent"},{"part_label":"Plate","text":"Rim dent","kind":"dent"}]}"#
     let wrong = #"{"marks":[{"part_label":"Plate","text":"Bent rim","kind":"dent"}]}"#
     let rig = readingRig(good, retry: retry, wrong: wrong)
     defer { rig.fixture.cleanUp() }
-    #expect(await rig.app.readNoteMarks("Rim dent", labels: ["Plate"])?.value["marks"]?.array?.first?["text"]?.text == "Rim dent")
+    let answer = await rig.app.readNoteMarks("Rim dent", labels: ["Plate"])
+    #expect(answer?.value["marks"]?.array?.map { $0["text"]?.text } == ["Rim dent"])
+    #expect(answer?.notices == [])
     checkDeviceCalls(rig, retry: retry)
   }
 

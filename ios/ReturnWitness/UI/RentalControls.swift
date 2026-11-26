@@ -386,3 +386,18 @@ struct ReadModelCard: SwiftUI.View {
     .accessibilityIdentifier("model-missing")
   }
 }
+
+struct ReadNotices: SwiftUI.View {
+  let notices: [String]
+
+  var body: some SwiftUI.View {
+    if !notices.isEmpty {
+      VStack(alignment: .leading, spacing: T.space.snug) {
+        ForEach(notices.indices, id: \.self) { index in
+          Text(verbatim: notices[index]).font(T.body).fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      .accessibilityElement(children: .combine)
+    }
+  }
+}

@@ -101,6 +101,7 @@ private struct CaptureSlot: SwiftUI.View {
   @State private var typedMark = ""
   @State private var skip = ""
   @State private var message: String?
+  @State private var notices: [String] = []
   @State private var busy = false
   @State private var picking = false
   @State private var camera = false
@@ -166,7 +167,11 @@ private struct CaptureSlot: SwiftUI.View {
           }
           RentalButton(key: "capture.type", icon: T.icon.type, action: typeNote)
             .accessibilityAddTraits(mode == .type ? .isSelected : [])
-          LinkWordButton(key: "capture.skip") { mode = .skip; message = nil }
+          LinkWordButton(key: "capture.skip") {
+            mode = .skip
+            message = nil
+            notices = []
+          }
             .accessibilityAddTraits(mode == .skip ? .isSelected : [])
         }
         .disabled(busy)
@@ -175,6 +180,7 @@ private struct CaptureSlot: SwiftUI.View {
         }
         if busy { ReadingMark(word: app.readingStatus(sendId: sendId)) }
         if let message { ErrorLine(text: S.t(message)) }
+        ReadNotices(notices: notices)
         if let mode {
           if mode == .skip {
             RentalField(key: "capture.skip_reason", text: $skip, limit: app.returnRules[.confirmedNoteMax] -
@@ -238,6 +244,7 @@ private struct CaptureSlot: SwiftUI.View {
     RentalField(key: "capture.label_text", text: $label, limit: app.returnRules[.confirmedLabelMax])
     RentalField(key: "capture.note", text: $note, limit: app.returnRules[.confirmedNoteMax], multiline: true)
       .onChange(of: note) { _, _ in
+        notices = []
         marks = marks.filter { $0.fromPicture || note.range(of: $0.text, options: .literal) != nil }
       }
     RentalButton(key: "up.feature_f2_note_marks") { work = Task { await readMarks() } }
@@ -300,6 +307,7 @@ private struct CaptureSlot: SwiftUI.View {
   private func typeNote() {
     mode = .type
     message = nil
+    notices = []
   }
 
   private func read(_ image: UIImage) async {
@@ -307,6 +315,8 @@ private struct CaptureSlot: SwiftUI.View {
     photo = file
     mode = .picture
     message = nil
+    notices = []
+    let replacingLabel = label == proposal?.labelText
     proposal = nil
     proposalSide = .typed
     marks = []
@@ -315,27 +325,33 @@ private struct CaptureSlot: SwiftUI.View {
     defer { busy = false }
     let (answer, attempted) = await app.readPicture(file, label: part.label)
     guard !Task.isCancelled else { return }
-    if let answer { acceptPicture(answer) }
+    if let answer { acceptPicture(answer, replacingLabel: replacingLabel) }
     else if app.online, let request = app.pictureRequest(file, label: part.label) { send = request }
     else if attempted { message = "reason.picture_refused" }
   }
 
-  private func acceptPicture(_ answer: RentalAnswer?) {
+  private func acceptPicture(_ answer: RentalAnswer?, replacingLabel: Bool = false) {
     guard !Task.isCancelled else { return }
-    guard let answer, let value = try? answer.value["proposal"]?.decode(PictureProposal.self) else {
+    guard let answer else {
       message = "reason.picture_refused"
       return
     }
+    notices = answer.notices
+    let value = try? answer.value["proposal"]?.decode(PictureProposal.self)
     proposal = value
-    proposalSide = answer.side
-    label = value.labelText
-    marks = value.marks.map { Suggested(partId: part.partId, text: $0.text, kind: $0.kind, fromPicture: true) }
-    source = answer.chip
+    proposalSide = value == nil ? .typed : answer.side
+    if let text = value?.labelText, !answer.blankLabel { label = text }
+    else if answer.blankLabel && replacingLabel { label = "" }
+    marks = (value?.marks ?? []).map {
+      Suggested(partId: part.partId, text: $0.text, kind: $0.kind, fromPicture: true)
+    }
+    source = value == nil ? nil : answer.chip
   }
 
   private func readMarks() async {
     busy = true
     message = nil
+    notices = []
     defer { busy = false }
     let original = note
     let answer = await app.readNoteMarks(original, labels: rental.kit.parts.map(\.label), onScreenLabel: part.label)
@@ -344,6 +360,8 @@ private struct CaptureSlot: SwiftUI.View {
       if app.gateState == .ready { message = "reason.note_refused" }
       return
     }
+    notices = answer.notices
+    if !notices.isEmpty { source = answer.chip }
     if found.isEmpty {
       marks.removeAll { !$0.fromPicture }
       return

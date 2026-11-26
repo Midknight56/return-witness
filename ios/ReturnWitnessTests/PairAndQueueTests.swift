@@ -8,11 +8,14 @@ import Testing
 struct PairAndQueueTests {
   @Test(arguments: [false, true])
   func partCompareOnlyKeepsQuotedChanges(retry: Bool) async {
-    let good = #"{"same":false,"changes":[{"quote":"Rim dent","kind":"dent"}]}"#
+    let good = #"{"same":false,"changes":[{"quote":"Bent rim","kind":"dent"},{"quote":"Rim dent","kind":"dent"}]}"#
     let wrong = #"{"same":false,"changes":[{"quote":"Bent rim","kind":"dent"}]}"#
     let rig = readingRig(good, retry: retry, wrong: wrong)
     defer { rig.fixture.cleanUp() }
-    #expect(await rig.app.comparePartNotes(out: "Clean", back: "Rim dent")?.value["changes"]?.array?.first?["status"]?.text == "unsure")
+    let answer = await rig.app.comparePartNotes(out: "Clean", back: "Rim dent")
+    #expect(answer?.value["changes"]?.array?.map { $0["quote"]?.text } == ["Rim dent"])
+    #expect(answer?.value["changes"]?.array?.first?["status"]?.text == "unsure")
+    #expect(answer?.notices == [])
     checkDeviceCalls(rig, retry: retry)
   }
 

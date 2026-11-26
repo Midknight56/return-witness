@@ -4,8 +4,7 @@ import Testing
 @testable import ReturnWitness
 
 /// A device prompt that carries the raw answer schema can make a small on device model echo the schema back (Pixel
-/// probe, 25 Nov). The device reads here are guided, so the answer shape already reaches the model; the instructions
-/// carry no schema text. The cloud keeps the schema in its prompt.
+/// probe, 25 Nov). The device gets an example for text reads and a guide for packets. The cloud keeps its schema.
 @MainActor
 struct DeviceInstructionsTests {
   @Test func deviceInstructionsCarryNoSchemaText() {
@@ -19,6 +18,14 @@ struct DeviceInstructionsTests {
       }
       #expect(!text.isEmpty, "\(feature) has device instructions")
     }
+  }
+
+  @Test func comparePromptListsEachKindSeparately() {
+    let rig = Rig()
+    defer { rig.fixture.cleanUp() }
+    let prompt = rig.app.rentalAI.prompt(.comparePart, values: ["out": "Clean", "back": "New dent"])
+    #expect(prompt.contains(#""scratch", "dent", "crack", "missing_piece", "dirt", "other""#))
+    #expect(!prompt.contains("dirt or other"))
   }
 
   @Test func cloudPromptsKeepTheSchema() {
