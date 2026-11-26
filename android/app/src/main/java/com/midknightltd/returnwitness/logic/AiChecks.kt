@@ -26,14 +26,20 @@ fun checkF1(answer: JsonElement?): JsonObject? {
         val text = mark["text"].strictText() ?: return null
         if (text.codePointLength() > textLimit || mark["kind"].strictText() !in kinds) return null
     }
-    return buildJsonObject { put("proposal", proposal) }
+    return buildJsonObject {
+        put("proposal", JsonObject(proposal + mapOf(
+            "object" to JsonPrimitive(pictureText(description, label = false)),
+            "label_text" to JsonPrimitive(pictureText(label, label = true)),
+        )))
+    }
 }
 
-fun checkF2(answer: JsonElement?, note: String, labels: List<String>): JsonObject? {
+fun checkF2(answer: JsonElement?, note: String, labels: List<String>, device: Boolean = false): JsonObject? {
     val result = answer.objectWithKeys("marks") ?: return null
     val marks = result["marks"] as? JsonArray ?: return null
     val limit = ReturnRules.aiLimit("mark_text_max_length")
     val kinds = markKinds
+    val words = contentWords(note)
     val checked = buildList {
         for (row in marks) {
             val mark = row.objectWithKeys("part_label", "text", "kind") ?: return null
@@ -41,16 +47,19 @@ fun checkF2(answer: JsonElement?, note: String, labels: List<String>): JsonObjec
             val text = mark["text"].strictText() ?: return null
             if (mark["kind"].strictText() !in kinds) return null
             if (exactQuote(note, text, limit)) {
-                add(JsonObject(mark + ("needs_pick" to JsonPrimitive(label !in labels))))
+                val named = contentWords(label).any { part ->
+                    words.any { part == it || device && oneLetterApart(part, it) }
+                }
+                add(JsonObject(mark + ("needs_pick" to JsonPrimitive(label !in labels || !named))))
             }
         }
     }
     return buildJsonObject { put("marks", JsonArray(checked)) }
 }
 
-fun checkF3(answer: JsonElement?, back: String): JsonObject? {
+fun checkF3(answer: JsonElement?, back: String, out: String = ""): JsonObject? {
     val part = answer.objectWithKeys("same", "changes") ?: return null
-    return readPart(part, markKinds)?.checked(listOf(back))
+    return readPart(part, markKinds)?.checked(listOf(out), listOf(back))
 }
 
 fun checkF4(answer: JsonElement?, kit: List<PartNotes>, fallback: JsonObject): JsonObject {
@@ -69,20 +78,24 @@ fun checkF4(answer: JsonElement?, kit: List<PartNotes>, fallback: JsonObject): J
         .associateBy { it.getValue("part_id").jsonPrimitive.content }
     val checked = kit.mapNotNull { part ->
         val answerPart = modelByPart[part.part_id] ?: return@mapNotNull fallbackByPart[part.part_id]
-        JsonObject(answerPart.checked(part.back) + ("part_id" to JsonPrimitive(part.part_id)))
+        JsonObject(answerPart.checked(part.out, part.back) + ("part_id" to JsonPrimitive(part.part_id)))
     }
     return buildJsonObject { put("parts", JsonArray(checked)) }
 }
 
 private data class PartAnswer(val same: Boolean, val changes: List<JsonObject>) {
-    fun checked(back: List<String>): JsonObject {
+    fun checked(out: List<String>, back: List<String>): JsonObject {
         val limit = ReturnRules.aiLimit("quote_max_length")
         val checked = changes.filter { change ->
             val quote = change.getValue("quote").jsonPrimitive.content
-            back.any { exactQuote(it, quote, limit) }
+            !saysNoDamage(quote) && out.none { restates(it, quote) } &&
+                back.any { note -> exactQuote(note, quote, limit) && out.none { restates(it, note) } }
         }.map { change -> JsonObject(change + ("status" to JsonPrimitive(MarkStatus.unsure.name))) }
+        // "Same" only when the model said so, or every after note says nothing new. A change dropped for a bad quote
+        // does not make the notes the same.
+        val unchanged = back.isNotEmpty() && back.all { note -> saysNoDamage(note) || out.any { restates(it, note) } }
         return buildJsonObject {
-            put("same", same && checked.isEmpty())
+            put("same", checked.isEmpty() && (same || unchanged))
             put("changes", JsonArray(checked))
         }
     }

@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.midknightltd.hybridkit.base.SignInState
+import com.midknightltd.hybridkit.gate.GateState
 import com.midknightltd.hybridkit.queue.JobStatus
 import com.midknightltd.hybridkit.queue.CloudJob
 import com.midknightltd.returnwitness.data.*
@@ -20,6 +21,9 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
     val ws by core.workspace.collectAsState()
     val online by core.env.signal.online.collectAsState()
     val account by core.env.account.state.collectAsState()
+    val gate by core.gate.state.collectAsState()
+    val deviceReady = gate is GateState.Ready
+    val partRefused = S("reason.part_compare_refused")
     val rental = ws.rentals().find { it.id == id }
     val kit = rental?.let { kitForRental(ws.allKits(), it) }
     val pairs = pairObservations(id, ws.observations(id))
@@ -64,18 +68,21 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
             )
             if (rental?.state == RentalState.BACK) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap), maxItemsInEachRow = 2) {
-                    ActionButton(S("compare.part"), false, Modifier.weight(1f), enabled = !busy && pair.back?.let { it.id !in notCountedIds(listOf(it), ws.revisions(id)) } == true) {
+                    ActionButton(S("compare.part"), false, Modifier.weight(1f), enabled = deviceReady && !busy &&
+                        pair.back?.let { it.id !in skipped && !it.confirmed?.note.isNullOrBlank() } == true) {
+                        if (!core.gate.isReady) return@ActionButton
                         busy = true
                         scope.launch {
                             try {
                                 answerSide = null
-                                message = if (core.comparePart(id, pair) { answerSide = it }) null else S("reason.part_compare_refused")
+                                val compared = core.comparePart(id, pair) { answerSide = it }
+                                message = partRefused.takeIf { !compared && core.gate.isReady }
                             } finally {
                                 busy = false
                             }
                         }
                     }
-                    ActionButton(S("compare.kit"), false, Modifier.weight(1f), enabled = !busy) {
+                    if (core.cloudOpen()) ActionButton(S("compare.kit"), false, Modifier.weight(1f), enabled = !busy) {
                         busy = true
                         scope.launch {
                             try {
@@ -88,7 +95,10 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
                 }
             }
         }
-        if (pair == null && rental?.state == RentalState.BACK) RwButton(S("compare.kit"), enabled = !busy) {
+        if (rental?.state == RentalState.BACK) ReadModelCard(core, gate, busy, onType = {
+            nav.to(Screen.Capture(id, Phase.BACK, pair?.let { it.part_id to it.view }))
+        })
+        if (pair == null && rental?.state == RentalState.BACK && core.cloudOpen()) RwButton(S("compare.kit"), enabled = !busy) {
             busy = true
             scope.launch {
                 try {
@@ -105,7 +115,7 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
             JobStatus.FAILED, JobStatus.BLOCKED, JobStatus.SUPERSEDED -> RwText(S("reason.kit_compare_refused"))
             else -> Unit
         }
-        message?.let { RwText(it) }
+        message?.takeIf { deviceReady || it != partRefused }?.let { RwText(it) }
         AnswerChip(answerSide)
     }
 }

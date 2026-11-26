@@ -41,11 +41,13 @@ function plainProposal<T extends NonNullable<ReturnType<typeof checkF1>>>(checke
   } };
 }
 
-function devicePicture(answer: RunResult) {
+function checkedPicture(answer: RunResult, device: boolean) {
   const checked = checkF1(answer.value);
   if (!checked) return null;
-  const proposal = plainProposal({ proposal: { ...checked.proposal, marks: [] } }).proposal;
-  if (!proposal.object.trim() && !proposal.label_text.trim()) return null;
+  const proposal = plainProposal({
+    proposal: { ...checked.proposal, marks: device ? [] : checked.proposal.marks },
+  }).proposal;
+  if (!proposal.object.trim() && !proposal.label_text.trim() && !proposal.marks.some(mark => mark.text.trim())) return null;
   return { proposal, answer: { ...answer, value: proposal, text: JSON.stringify(proposal) } };
 }
 
@@ -54,19 +56,21 @@ export function containsPersonal(text: string) {
   return personalHit(text, values);
 }
 
-export async function readPartPicture(photo: Blob, label: string, allowCloud: boolean, signal?: AbortSignal) {
+export async function readPartPicture(photo: Blob, label: string, allowCloud: boolean, signal?: AbortSignal, cloudOnly = false) {
   const { router, preview } = app.hybrid;
   const owner = app.store;
-  if (containsPersonal(label)) return null;
+  if (containsPersonal(label) || cloudOnly && !cloudOpen()) return null;
   const base64 = await blobBase64(photo);
   const input: CallInput = {
     prompt: picturePrompt.trim() + '\n\n' + JSON.stringify({ part_label: label }),
     attachments: [{ mimeType: photo.type, base64, bytes: photo.size, label }],
   };
-  const deviceInput = { ...input, prompt: devicePicturePrompt.trim() };
-  const local = await router.runChecked('f1_picture', deviceInput, { opts: { mode: 'ONLY_ON_DEVICE', signal } });
-  const checked = local.ok ? devicePicture(local) : null;
-  if (checked) return checked;
+  if (!cloudOnly) {
+    const deviceInput = { ...input, prompt: devicePicturePrompt.trim() };
+    const local = await router.runChecked('f1_picture', deviceInput, { opts: { mode: 'ONLY_ON_DEVICE', signal } });
+    const checked = local.ok ? checkedPicture(local, true) : null;
+    if (checked) return checked;
+  }
   if (!allowCloud || !app.signal.online() || owner !== app.store || signal?.aborted) return null;
   if (!app.hybrid.config.cloudEnabled()) return null;
 
@@ -86,9 +90,7 @@ export async function readPartPicture(photo: Blob, label: string, allowCloud: bo
       ...input,
       attachments: [{ mimeType: photo.type, base64: body.image, bytes: photo.size, label: body.part_label }],
     }, { mode: 'ONLY_IN_CLOUD', consentGiven: true, signal });
-    if (answer.source === 'device') return devicePicture(answer);
-    const result = checkF1(answer.value);
-    return result?.proposal.object.trim() ? { ...plainProposal(result), answer } : null;
+    return checkedPicture(answer, answer.source === 'device');
   } catch {
     return null;
   } finally {
@@ -101,7 +103,7 @@ export async function readNoteMarks(note: string, labels: string[]) {
   const { router } = app.hybrid;
   const answer = await router.runChecked('f2_note_marks', { prompt: fill(marksPrompt, { note, part_labels: JSON.stringify(labels) }) },
     { opts: { mode: 'ONLY_ON_DEVICE' } });
-  const result = answer.ok ? checkF2(answer.value, note, labels) : null;
+  const result = answer.ok ? checkF2(answer.value, note, labels, answer.source === 'device') : null;
   return result ? { ...result, answer } : null;
 }
 
@@ -110,7 +112,7 @@ export async function comparePartNotes(out: string, back: string) {
   const { router } = app.hybrid;
   const answer = await router.runChecked('f3_compare_part', { prompt: fill(partPrompt, { out, back }) },
     { opts: { mode: 'ONLY_ON_DEVICE' } });
-  const result = answer.ok ? checkF3(answer.value, back) : null;
+  const result = answer.ok ? checkF3(answer.value, back, out) : null;
   return result ? { ...result, answer } : null;
 }
 
@@ -118,7 +120,7 @@ export function kitCompareInput(parts: readonly PartNotes[]): CallInput {
   return { prompt: fill(kitPrompt, { parts: JSON.stringify(cloudBody('F4', { parts }).parts) }) };
 }
 
-export async function writePacket(facts: PacketFacts, slots: { SHOP: string; DATE: string }, cloud: boolean) {
+export async function writePacket(facts: PacketFacts, slots: { SHOP: string; DATE: string }, cloud: boolean, cloudOnly = false) {
   const { router, preview } = app.hybrid;
   const owner = app.store;
   const input = { prompt: packetPrompt.trim() };
@@ -137,6 +139,7 @@ export async function writePacket(facts: PacketFacts, slots: { SHOP: string; DAT
       return checked(answer);
     }
   }
+  if (cloudOnly) return { answer: null, reason: null } as const;
   const answer = await router.runChecked('f5_packet', input, { opts: { mode: 'ONLY_ON_DEVICE' } });
   return checked(answer);
 }

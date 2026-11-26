@@ -6,7 +6,7 @@ import { ScreenHead } from '../ui/frame';
 import { app, useApp, askUp, cloudOpen, runModelCheck } from '../app/core';
 import { go } from '../app/route';
 import { sourceSide } from '../ai/jobNote';
-import { ModelMissing } from '../ui/modelCard';
+import { getDeviceModel, ModelMissing } from '../ui/modelCard';
 import { plainAnswer } from '@kit';
 
 const WORDS: Record<string, string> = { no_api: 'gate.no_api', unavailable: 'gate.unavailable', downloadable: 'gate.downloadable', downloading: 'gate.downloading', available: 'gate.available', error: 'gate.error' };
@@ -26,11 +26,6 @@ export function ModelScreen() {
   };
   useEffect(() => { app.telemetry.log('model_state', { platform: 'web', state: g.kind }); }, [g.kind]);
   const pct = g.kind === 'downloading' ? Math.round(g.progress * 100) : 0;
-  const get = async () => {
-    app.telemetry.log('model_get_start', { platform: 'web' });
-    const r = await app.hybrid.gate.get();
-    app.telemetry.log('model_get_end', { platform: 'web', ok: r.kind === 'available' ? '1' : '0' });
-  };
   const tryIt = async (cloud = false) => {
     setBusy(true);
     try {
@@ -52,7 +47,7 @@ export function ModelScreen() {
         {g.kind === 'downloading' && <div class="bar" role="progressbar" aria-labelledby="gate-words" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ '--fill': `${pct}%` }} /></div>}
         {g.kind === 'no_api' && <Button onClick={() => setHelp(true)}>{t('gate.how')}</Button>}
         {g.kind === 'unavailable' && <ModelMissing />}
-        {g.kind === 'downloadable' && <Button kind="main" onClick={get}>{t('gate.get')}</Button>}
+        {g.kind === 'downloadable' && <Button kind="main" onClick={getDeviceModel}>{t('gate.get')}</Button>}
         {(g.kind === 'no_api' || g.kind === 'unavailable' || g.kind === 'error') && <Button onClick={checkAgain}>{t('gate.check')}</Button>}
         {/* Read out by screen readers: the region is always there, so a new line in it is announced. */}
         <p class="sr-only" role="status" data-live="gate-check">{stillNone && (g.kind === 'no_api' || g.kind === 'unavailable' || g.kind === 'error') ? t('model_still_none') : ''}</p>

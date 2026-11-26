@@ -23,7 +23,7 @@ describe('Return Witness answer checks', () => {
       { ...mark, part_label: 'Plate' },
       { ...mark, part_label: 'Plate', text: 'small dent' },
     ] };
-    expect(checkF2(answer, pair.back, ['Plate'])).toEqual({
+    expect(checkF2(answer, 'Plate: ' + pair.back, ['Plate'])).toEqual({
       marks: [{ ...answer.marks[0], needs_pick: false }],
     });
   });
@@ -92,8 +92,8 @@ describe('invented AI examples', () => {
     expect(checkF2(answer, note, labels)).toEqual(expected);
   });
 
-  it.each(pairs.cases)('checks part comparison: $back', ({ answer, back, expected }) => {
-    expect(checkF3(answer, back)).toEqual(expected);
+  it.each(pairs.cases)('checks part comparison: $back', ({ answer, out, back, expected }) => {
+    expect(checkF3(answer, back, out)).toEqual(expected);
   });
 
   it.each(kits.cases)('checks kit comparison: $name', ({ answer, kit, fallback, expected }) => {

@@ -8,11 +8,11 @@ import { WaitCard } from '../../src/ui/modelCard';
 import { matches } from '../../src/ui/theme';
 
 const { app, state } = vi.hoisted(() => {
-  const state = { online: true, account: 'none', jobs: [] as Job[], prefs: { device_id: 'test' }, conflicts: [] };
+  const state = { online: true, account: 'none', gate: { kind: 'unavailable' }, jobs: [] as Job[], prefs: { device_id: 'test' }, conflicts: [] };
   const app = { state, fb: null as { kit: { currentUser: () => object | null } } | null };
   return { app, state };
 });
-vi.mock('../../src/app/core', () => ({ app, useApp: () => state }));
+vi.mock('../../src/app/core', () => ({ app, useApp: () => state, cloudOpen: () => true }));
 vi.mock('../../src/ui/theme', { spy: true });
 vi.mock('preact/hooks', { spy: true });
 

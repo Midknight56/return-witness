@@ -5,6 +5,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.midknightltd.returnwitness.logic.Phase
+import com.midknightltd.returnwitness.logic.View
 
 enum class MainTab(val key: String, val icon: String) {
     Home("tab.home", "home"),
@@ -25,7 +26,7 @@ sealed interface Screen {
     data class KitEditor(val id: String? = null) : Screen
     data object NewRental : Screen
     data class RentalDesk(val id: String) : Screen
-    data class Capture(val id: String, val phase: Phase) : Screen
+    data class Capture(val id: String, val phase: Phase, val manualSlot: Pair<String, View>? = null) : Screen
     data class Pairs(val id: String) : Screen
     data class Missing(val id: String) : Screen
     data class Marks(val id: String) : Screen
@@ -63,7 +64,7 @@ class NavState(initial: Screen) {
                 is Screen.KitEditor -> KitEditorScreen(core, this, screen.id)
                 Screen.NewRental -> NewRentalScreen(core, this)
                 is Screen.RentalDesk -> RentalDeskScreen(core, this, screen.id)
-                is Screen.Capture -> CaptureScreen(core, this, screen.id, screen.phase)
+                is Screen.Capture -> CaptureScreen(core, this, screen.id, screen.phase, screen.manualSlot)
                 is Screen.Pairs -> PairsScreen(core, this, screen.id)
                 is Screen.Missing -> MissingScreen(core, this, screen.id)
                 is Screen.Marks -> MarksScreen(core, this, screen.id)

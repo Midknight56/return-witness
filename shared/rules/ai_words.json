@@ -1,0 +1,38 @@
+{
+  "filler": ["a", "an", "the", "is", "are", "was", "were", "has", "have", "had", "there"],
+  "min_typo_letters": 3,
+  "empty_labels": [
+    "none", "n/a", "na", "null", "not applicable", "not available", "not visible", "not readable",
+    "unreadable", "illegible", "unknown", "no label", "no visible label", "no text", "no visible text",
+    "no readable text", "blank"
+  ],
+  "empty_descriptions": [
+    "none", "no object", "no visible object", "nothing", "nothing visible", "blank", "blank image",
+    "blank picture", "empty background", "plain background", "white background", "black background"
+  ],
+  "number_words": [
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+    "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+    "hundred", "thousand", "million", "billion", "trillion", "dozen", "half", "halves", "quarter",
+    "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
+    "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth",
+    "twentieth", "thirtieth", "fortieth", "fiftieth", "sixtieth", "seventieth", "eightieth", "ninetieth",
+    "hundredth", "thousandth", "millionth", "billionth", "trillionth", "once", "twice"
+  ],
+  "order_words": ["no", "not", "never", "without", "except", "but", "and", "or", "nor", "from", "to", "over", "under", "before", "after"],
+  "distinct_words": [
+    "back", "base", "bottom", "cap", "car", "card", "case", "clip", "cord", "cup", "deep",
+    "dent", "dirt", "door", "dust", "edge", "far", "fine", "floor", "front", "grip", "handle",
+    "hard", "hinge", "inner", "large", "latch", "left", "lens", "lid", "lift", "lip", "long",
+    "loop", "loose", "lower", "mark", "mount", "near", "outer", "pad", "pin", "pole", "rack",
+    "rail", "rear", "right", "rim", "ring", "roof", "scratch", "seal", "seat", "seam", "side",
+    "small", "soft", "spot", "strap", "tab", "tape", "tear", "tight", "top", "trim", "upper"
+  ],
+  "no_damage_quotes": [
+    "clean", "undamaged", "no damage", "no damage noted", "no damage at all", "no visible damage",
+    "no signs of damage", "no new damage", "no marks", "no visible marks", "no damage found",
+    "no scratches", "no dents", "no cracks", "no scratches or dents", "damage free", "no damage whatsoever",
+    "none", "nothing damaged", "looks good", "looks great", "good condition", "in good condition"
+  ]
+}

@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
+import com.midknightltd.hybridkit.gate.GateState
 import com.midknightltd.returnwitness.data.*
 import com.midknightltd.returnwitness.logic.*
 import kotlinx.coroutines.Dispatchers
@@ -19,12 +20,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun CaptureScreen(core: Core, nav: NavState, id: String, phase: Phase) {
+internal fun CaptureScreen(core: Core, nav: NavState, id: String, phase: Phase, manualSlot: Pair<String, View>? = null) {
     val ws by core.workspace.collectAsState()
     val rental = ws.rentals().find { it.id == id }
     val kit = rental?.let { kitForRental(ws.allKits(), it) }
     val slots = kit?.parts.orEmpty().flatMap { part -> part.views.map { part to it } }
-    var index by rememberSaveable(id, phase) { mutableIntStateOf(0) }
+    var index by rememberSaveable(id, phase, manualSlot) {
+        mutableIntStateOf(slots.indexOfFirst { (part, view) -> (part.part_id to view) == manualSlot }.coerceAtLeast(0))
+    }
     val current = slots.getOrNull(index)
     val title = S(if (phase == Phase.OUT) "capture.out_title" else "capture.back_title")
     // Confirm is the one filled button: the part card below hands it up, and it sits pinned under the screen.
@@ -51,7 +54,8 @@ internal fun CaptureScreen(core: Core, nav: NavState, id: String, phase: Phase) 
             RwHead(part.label, viewWords(view))
             Text("${index + 1} / ${slots.size}", style = Type.small, color = Tokens.p.secondText)
             key(part.part_id, view) {
-                CaptureView(core, id, phase, kit.parts, part, view, pair, previousCount, prior?.let(ws::skipReason).orEmpty(), prior?.id in skipped, { pinned = it }) {
+                CaptureView(core, id, phase, kit.parts, part, view, pair, previousCount, prior?.let(ws::skipReason).orEmpty(),
+                    prior?.id in skipped, (part.part_id to view) == manualSlot, { pinned = it }) {
                     if (index < slots.lastIndex) index++
                     else if (phase == Phase.OUT) nav.advance(Screen.SignOff(id, phase))
                     else nav.advance(Screen.Pairs(id))
@@ -84,6 +88,7 @@ private fun CaptureView(
     previousCount: Int?,
     savedSkipReason: String,
     notCounted: Boolean,
+    startTyping: Boolean,
     pin: ((@Composable () -> Unit)?) -> Unit,
     advance: () -> Unit,
 ) {
@@ -93,10 +98,10 @@ private fun CaptureView(
     var label by rememberSaveable { mutableStateOf(saved?.label_text.orEmpty()) }
     var note by rememberSaveable { mutableStateOf(saved?.note.orEmpty()) }
     var count by rememberSaveable { mutableStateOf((saved?.count ?: previousCount ?: part.qty).toString()) }
-    var skip by rememberSaveable { mutableStateOf(savedSkipReason.isNotEmpty()) }
+    var skip by rememberSaveable { mutableStateOf(!startTyping && savedSkipReason.isNotEmpty()) }
     var why by rememberSaveable { mutableStateOf(savedSkipReason) }
     var typedMark by rememberSaveable { mutableStateOf("") }
-    var typed by rememberSaveable { mutableStateOf(saved != null) }
+    var typed by rememberSaveable { mutableStateOf(startTyping || saved != null) }
     var photo by remember { mutableStateOf<RentalPhoto?>(null) }
     var proposal by remember { mutableStateOf<PictureProposal?>(null) }
     var accepted by remember { mutableStateOf(emptyList<ProposedMark>()) }
@@ -106,32 +111,49 @@ private fun CaptureView(
     var picked by remember { mutableStateOf(emptyMap<Int, String>()) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    val gate by core.gate.state.collectAsState()
+    val deviceReady = gate is GateState.Ready
+    val pictureRefused = S("reason.picture_refused")
+    val noteRefused = S("reason.note_refused")
+    var cloudPicture by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val camera = rememberRentalCamera { result ->
+    fun readPhoto(result: RentalPhoto, cloudOnly: Boolean) {
         typed = true
-        if (result == null) {
-            message = S("reason.picture_refused")
-        } else {
-            busy = true
-            photo = result
-            skip = false
-            message = null
-            answerSide = null
-            scope.launch {
-                try {
-                    proposal = core.pictureProposal(part.label, result.bitmap, result.jpeg.size)
-                    answerSide = proposal?.side
-                    accepted = proposal?.value?.marks.orEmpty().filter { mark ->
-                        mark.text.isNotBlank() && mark.text.none(Char::isDigit)
-                    }
-                    proposal?.value?.label_text?.takeIf {
-                        it.isNotBlank() && (answerSide == Side.DEVICE || it.none(Char::isDigit))
-                    }?.let { label = it }
-                    message = S(if (proposal == null) "reason.picture_refused" else "capture.proposal_waiting")
-                } finally {
-                    busy = false
+        photo = result
+        skip = false
+        message = null
+        answerSide = null
+        proposal = null
+        accepted = emptyList()
+        if (!cloudOnly && !core.gate.isReady) return
+        busy = true
+        scope.launch {
+            try {
+                proposal = core.pictureProposal(part.label, result.bitmap, result.jpeg.size, cloudOnly = cloudOnly)
+                answerSide = proposal?.side
+                accepted = proposal?.value?.marks.orEmpty().filter { mark ->
+                    mark.text.isNotBlank() && mark.text.none(Char::isDigit)
                 }
+                proposal?.value?.label_text?.takeIf {
+                    it.isNotBlank() && (answerSide == Side.DEVICE || it.none(Char::isDigit))
+                }?.let { label = it }
+                message = when {
+                    proposal != null -> S("capture.proposal_waiting")
+                    !cloudOnly && core.gate.isReady -> pictureRefused
+                    else -> null
+                }
+            } finally {
+                busy = false
             }
+        }
+    }
+    val camera = rememberRentalCamera { result ->
+        val cloudOnly = cloudPicture
+        cloudPicture = false
+        if (result != null) readPhoto(result, cloudOnly)
+        else if (core.gate.isReady) {
+            typed = true
+            message = pictureRefused
         }
     }
     val fontScale = LocalDensity.current.fontScale
@@ -157,12 +179,20 @@ private fun CaptureView(
     } else if (photo == null && phase == Phase.OUT) PhotoSlot()
     // Camera and Type are outlined (the filled button is Confirm, pinned); Skip is a link.
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap), itemVerticalAlignment = Alignment.CenterVertically) {
-        ActionButton(S("capture.camera"), false, Modifier.weight(1f).widthIn(min = (90 * fontScale).dp), enabled = !busy, icon = "photo_camera", onClick = camera)
+        ActionButton(S("capture.camera"), false, Modifier.weight(1f).widthIn(min = (90 * fontScale).dp),
+            enabled = !busy, icon = "photo_camera") { cloudPicture = false; camera() }
         ActionButton(S("capture.type"), false, Modifier.weight(1f).widthIn(min = (90 * fontScale).dp), enabled = !busy, icon = "keyboard") { typed = true; skip = false; message = S("capture.typed_path") }
         StepLink(S("capture.skip"), underline = true, enabled = !busy) { skip = !skip; typed = true; message = null }
     }
+    if (!skip) ReadModelCard(core, gate, busy,
+        onType = { typed = true; message = S("capture.typed_path") },
+        onCloud = {
+            val captured = photo
+            if (captured != null) readPhoto(captured, cloudOnly = true)
+            else { cloudPicture = true; camera() }
+        })
     if (busy) RwText(S("common.reading"))
-    if (message != null) RwText(checkNotNull(message))
+    message?.takeIf { deviceReady || it != pictureRefused && it != noteRefused }?.let { RwText(it) }
     if (previous?.confirmed != null) RwText(S(if (savedSkipReason.isEmpty()) "capture.confirmed" else "capture.skipped"))
     if (!typed) {
         // Confirm is there from the start, off until a part is typed (the board's pinned bar).
@@ -201,7 +231,8 @@ private fun CaptureView(
                 }
             }
         }
-        RwButton(S("up.feature_f2_note_marks"), enabled = !busy && note.isNotBlank()) {
+        RwButton(S("up.feature_f2_note_marks"), enabled = !busy && note.isNotBlank() && deviceReady) {
+            if (!core.gate.isReady) return@RwButton
             busy = true
             scope.launch {
                 try {
@@ -211,7 +242,7 @@ private fun CaptureView(
                     picked = found.mapIndexedNotNull { i, mark ->
                         if (mark.needsPick) null else parts.singleOrNull { it.label == mark.partLabel }?.let { i to it.part_id }
                     }.toMap()
-                    message = if (found.isEmpty()) S("reason.note_refused") else null
+                    message = noteRefused.takeIf { found.isEmpty() && core.gate.isReady }
                 } finally {
                     busy = false
                 }
@@ -225,7 +256,7 @@ private fun CaptureView(
             }
             TickLine(mark.mark.text, selected != null, "rw-typed-mark-$i") { keep ->
                 if (!keep) picked = picked - i
-                else parts.singleOrNull { it.label == mark.partLabel }?.let { picked = picked + (i to it.part_id) }
+                else if (!mark.needsPick) parts.singleOrNull { it.label == mark.partLabel }?.let { picked = picked + (i to it.part_id) }
             }
         }
         // A mark typed by hand, as on web: it needs no model.

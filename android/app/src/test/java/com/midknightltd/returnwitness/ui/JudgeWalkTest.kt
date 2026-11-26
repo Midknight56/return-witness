@@ -61,19 +61,20 @@ class JudgeWalkTest {
         see(S("sign.both_signed"))
         press("common.done")
         press("capture.back_title")
+        val backNote = "${parts.first()}: $scratch"
         for (part in parts) {
             see(part)
             press("capture.type")
             if (part == charger) press("capture.absent")
             if (part == parts.first()) {
-                fill("capture.note", scratch)
+                fill("capture.note", backNote)
                 press("up.feature_f2_note_marks")
                 rule.onNodeWithTag("rw-typed-mark-0").assertExists()
             }
             press("capture.confirm")
         }
         see(S("pair.title"))
-        see(scratch)
+        see(backNote)
         press("missing.title")
         see(charger)
         see(missing)

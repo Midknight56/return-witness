@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { CallInput } from '@kit';
 import fixture from '@shared/fixtures/returns/r02.json';
+import sweep from '@shared/fixtures/ai/sweep_checks.json';
 import type { Part } from '@shared/logic/records';
 import { comparePartNotes, readNoteMarks, readPartPicture, writePacket } from '../../src/ai/features';
 import { queueKitCompare } from '../../src/ai/jobs';
@@ -40,7 +41,7 @@ it('sends exactly one picture only after a yes for that picture', async () => {
   vi.spyOn(app.demo!, 'model').mockImplementation(() => ({
     async generate(input) {
       bodies.push(input);
-      return { source: 'cloud', text: '{"object":"Clamp","label_text":"","marks":[{"text":"Small dent","kind":"dent"}]}' };
+      return { source: 'cloud', text: '{"object":"Clamp","label_text":"n/a","marks":[{"text":"Small dent","kind":"dent"}]}' };
     },
     async stream() { throw new Error('Unexpected stream'); },
   }));
@@ -52,7 +53,8 @@ it('sends exactly one picture only after a yes for that picture', async () => {
   expect(bodies).toEqual([]);
   const yes = answerAsks(core, 'send');
   expect(await readPartPicture(image, 'Clamp', true)).toMatchObject({
-    proposal: { marks: [{ text: 'Small dent', kind: 'dent' }] }, answer: { source: 'cloud' },
+    proposal: { label_text: '', marks: [{ text: 'Small dent', kind: 'dent' }] },
+    answer: { source: 'cloud', value: { label_text: '' } },
   });
   yes.stop();
   expect(yes.seen).toEqual(['f1_picture']);
@@ -142,7 +144,9 @@ it('drops recorded device picture marks before returning the proposal or answer'
   const recorded = await import('@shared/fixtures/ai/recorded_device_answers.json');
   let index = 0;
   vi.spyOn(core.app.demo!, 'model').mockImplementation(() => ({
-    async generate() { return { source: 'device', text: JSON.stringify(recorded.pictures[index]) }; },
+    async generate() {
+      return { source: 'device', text: JSON.stringify(recorded.pictures[index] ?? sweep.pictures[0]!.answer) };
+    },
     // A device JSON read is streamed: the same reply, as one chunk.
     async stream(input: unknown, onChunk: (chunk: string, source?: 'device' | 'cloud') => void) {
       const reply = await this.generate(input as never);
@@ -160,6 +164,7 @@ it('drops recorded device picture marks before returning the proposal or answer'
   }
   const expected = recorded.pictures.map(picture => ({ ...picture, marks: [] }));
   expect({ proposals, answers }).toEqual({ proposals: expected, answers: expected });
+  expect(await readPartPicture(image, 'Clamp', false)).toBeNull();
 });
 
 it('reports a failed write when the device times out or sends a recorded count claim', async () => {

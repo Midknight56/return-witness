@@ -15,11 +15,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
+import com.midknightltd.hybridkit.gate.GateState
 import com.midknightltd.returnwitness.data.*
 import com.midknightltd.returnwitness.logic.*
 import java.io.File
@@ -31,6 +33,10 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun PacketScreen(core: Core, nav: NavState, id: String) {
     val ws by core.workspace.collectAsState()
+    val gate by core.gate.state.collectAsState()
+    val online by core.env.signal.online.collectAsState()
+    val deviceReady = gate is GateState.Ready
+    val cloudReady = online && core.cloudOpen()
     val rental = ws.rentals().find { it.id == id }
     val kit = rental?.let { kitForRental(ws.allKits(), it) }
     val report = core.builtinPacket(id)
@@ -40,6 +46,8 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
     val pairs = pairObservations(id, ws.observations(id))
     ObserveKitComparison(core, id)
     var draft by remember(id, report) { mutableStateOf<PacketSummary?>(null) }
+    var typing by rememberSaveable(id) { mutableStateOf(false) }
+    var closing by rememberSaveable(id) { mutableStateOf("") }
     var reason by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -47,7 +55,10 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val ink = Tokens.p.shade.toArgb()
-    val summary = draft?.body ?: report?.body
+    val summary = (draft?.body ?: report?.body)?.let {
+        val note = closing.trim()
+        if (note.isEmpty()) it else "$it\n$note"
+    }
 
     fun export(out: OutputStream) {
         requireNotNull(summary)
@@ -70,6 +81,16 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
             } finally {
                 busy = false
             }
+        }
+    }
+
+    fun writeSummary(cloud: Boolean) {
+        if (busy || (if (cloud) !core.online || !core.cloudOpen() else !core.gate.isReady)) return
+        val cloudOnly = !core.gate.isReady
+        runFile {
+            val read = core.writePacket(id, deviceOnly = !cloud, cloudOnly = cloudOnly)
+            draft = read?.takeIf { it.source == "model" || !cloudOnly && core.gate.isReady }
+            if (draft?.source == "model") { closing = ""; typing = false }
         }
     }
 
@@ -149,13 +170,18 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
             val written = draft?.takeIf { it.source == "model" }
             RwText(requireNotNull(summary))
             AnswerChip(written?.side)
-            if (draft?.reason != null) RwText(S("reason.${draft?.reason}"))
+            if (deviceReady && draft?.reason != null) RwText(S("reason.${draft?.reason}"))
             if (busy) RwText(S("common.reading"))
             RwLabel(S("packet.write_summary"))
             Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                RwButton(S("packet.on_device"), enabled = !busy, icon = "edit_note") { runFile { draft = core.writePacket(id, deviceOnly = true) } }
-                RwButton(S("packet.in_cloud"), enabled = !busy && core.online && core.cloudOpen()) {
-                    runFile { draft = core.writePacket(id) }
+                ReadModelCard(core, gate, busy, onType = { draft = null; typing = true },
+                    onCloud = { writeSummary(cloud = true) })
+                if (deviceReady) {
+                    RwButton(S("packet.on_device"), enabled = !busy, icon = "edit_note") { writeSummary(cloud = false) }
+                    if (cloudReady) RwButton(S("packet.in_cloud"), enabled = !busy) { writeSummary(cloud = true) }
+                }
+                if (typing) RwField(S("packet.closing_note"), closing) {
+                    closing = it.take(ReturnRules.returnLimit("confirmed_note_max"))
                 }
             }
         }

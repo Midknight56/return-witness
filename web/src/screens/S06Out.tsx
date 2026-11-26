@@ -8,13 +8,14 @@ import rules from '@shared/rules/return_rules.json';
 import aiRules from '@shared/rules/ai_rules.json';
 import { readNoteMarks, readPartPicture } from '../ai/features';
 import { sourceSide } from '../ai/jobNote';
-import { app, guarded } from '../app/core';
+import { app, guarded, useApp } from '../app/core';
 import { go, rentalRoute } from '../app/route';
 import { photoFor, preparePhoto } from '../data/photos';
 import type { MarkDraft } from '../data/rentals';
 import type { RentalView } from '../logic/rentalView';
 import { BottomAction, Button, Field, Reading, Seg, Select, SourceChip, t, type ChipSource } from '../ui/parts';
 import { Icon, ScreenHead } from '../ui/frame';
+import { ModelMissing } from '../ui/modelCard';
 
 export function keepFormFieldFocus(event: TargetedPointerEvent<HTMLButtonElement>) {
   const form = event.currentTarget.form;
@@ -53,11 +54,13 @@ export function OutCapture(props: RentalView) {
   return <Capture {...props} phase="out" />;
 }
 
-export function Capture(props: RentalView & { phase: Phase }) {
+export function Capture(props: RentalView & { phase: Phase; manualSlot?: string }) {
   const { kit, rental, observations, phase } = props;
   const pairs = pairObservations(rental.id, observations);
   const slots = kit.parts.flatMap((part) => part.views.map((view) => ({ part, view, pair: pairs.find((row) => row.part_id === part.part_id && row.view === view) })));
   const [index, setIndex] = useState(() => {
+    const manual = slots.findIndex(({ part, view }) => part.part_id + ':' + view === props.manualSlot);
+    if (manual >= 0) return manual;
     const first = slots.findIndex((slot) => !slot.pair?.[phase]);
     return first < 0 ? slots.length : first;
   });
@@ -90,7 +93,7 @@ export function Capture(props: RentalView & { phase: Phase }) {
     <ScreenHead title={phaseTitle} back={() => go('home')} backWord="home" />
     {slot && <CaptureSlot key={slot.part.part_id + ':' + slot.view}
       {...props} part={slot.part} view={slot.view} old={slot.pair?.[phase] ?? null} out={slot.pair?.out ?? null}
-      advance={advance}>
+      advance={advance} startTyping={props.manualSlot === slot.part.part_id + ':' + slot.view}>
       {inPhase && <div class="rw-steps">
         <button type="button" class="rw-link" disabled={index === 0} onClick={() => setIndex(Math.min(index - 1, slots.length - 1))}><Icon name="chevron_left" />{t('pair.previous')}</button>
         <button type="button" class="rw-link" disabled={index >= slots.length - 1} onClick={() => setIndex(index + 1)}>{t('pair.next')}<Icon name="chevron_right" /></button>
@@ -114,13 +117,14 @@ export function Capture(props: RentalView & { phase: Phase }) {
 
 type DraftMark = { text: string; kind: MarkKind; part_id: string; picked: boolean };
 
-function CaptureSlot({ rental, kit, observations, revisions, phase, part, view, old, out, advance, children }: RentalView & {
-  phase: Phase; part: Part; view: View; old: Observation | null; out: Observation | null; advance: () => void; children?: ComponentChildren;
+function CaptureSlot({ rental, kit, observations, revisions, phase, part, view, old, out, advance, startTyping, children }: RentalView & {
+  phase: Phase; part: Part; view: View; old: Observation | null; out: Observation | null; advance: () => void;
+  startTyping: boolean; children?: ComponentChildren;
 }) {
   // A view that was skipped and not counted opens on its reason, and gives no count to this view or the next.
   const skippedOld = !!old && notCountedRow(old, revisions);
   const counted = skippedOld ? null : old;
-  const [mode, setMode] = useState<'type' | 'skip' | 'picture' | null>(skippedOld ? 'skip' : old ? 'type' : null);
+  const [mode, setMode] = useState<'type' | 'skip' | 'picture' | null>(startTyping ? 'type' : skippedOld ? 'skip' : old ? 'type' : null);
   const [label, setLabel] = useState(counted?.confirmed.label_text ?? '');
   const [note, setNote] = useState(counted?.confirmed.note ?? '');
   const [mark, setMark] = useState('');
@@ -139,47 +143,56 @@ function CaptureSlot({ rental, kit, observations, revisions, phase, part, view, 
   const [busy, setBusy] = useState(false);
   const camera = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController>(null);
+  const cloudPicture = useRef(false);
+  const { gate } = useApp();
+  const deviceReady = gate.kind === 'available';
   useEffect(() => () => request.current?.abort(), []);
 
-  async function picture(file?: File) {
-    if (!file || busy) return;
+  function openCamera(cloud = false) {
+    cloudPicture.current = cloud;
+    camera.current?.click();
+  }
+
+  async function picture(file?: File, cloudOnly = false) {
+    if ((!file && !photo) || busy) return;
     setMode('picture');
     setMessage('');
     setBusy(true);
     const controller = new AbortController();
     request.current = controller;
     try {
-      const image = await preparePhoto(file);
+      const image = file ? await preparePhoto(file) : photo!;
       if (controller.signal.aborted) return;
       setPhoto(image);
       setProposal(null);
       setMarks([]);
       setSource(null);
-      const result = await readPartPicture(image, part.label, true, controller.signal);
+      if (!cloudOnly && app.state.gate.kind !== 'available') return;
+      const result = await readPartPicture(image, part.label, true, controller.signal, cloudOnly);
       if (controller.signal.aborted) return;
       if (!result) {
-        setMessage('reason.picture_refused');
+        if (!cloudOnly && app.state.gate.kind === 'available') setMessage('reason.picture_refused');
         return;
       }
       setProposal(result.proposal);
-      setLabel(result.proposal.label_text);
+      if (result.proposal.label_text) setLabel(result.proposal.label_text);
       setMarks(result.proposal.marks.map((item) => ({ ...item, part_id: part.part_id, picked: true })));
       setSource(sourceSide(result.answer));
     } catch {
-      if (!controller.signal.aborted) setMessage('reason.picture_refused');
+      if (!controller.signal.aborted && !cloudOnly && app.state.gate.kind === 'available') setMessage('reason.picture_refused');
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }
   }
 
   async function getMarks() {
-    if (busy || !note.trim()) return;
+    if (busy || !note.trim() || app.state.gate.kind !== 'available') return;
     setBusy(true);
     setMessage('');
     try {
       const result = await readNoteMarks(note, kit.parts.map((item) => item.label));
       if (!result?.marks.length) {
-        setMessage('reason.note_refused');
+        if (app.state.gate.kind === 'available') setMessage('reason.note_refused');
         return;
       }
       setSource(sourceSide(result.answer));
@@ -234,16 +247,23 @@ function CaptureSlot({ rental, kit, observations, revisions, phase, part, view, 
       <div class="stack">
         <EvidencePicture id={old?.photo_local_id} draft={photo} label={t('capture.camera')} />
         <div class="row-btns">
-          <Button disabled={busy} onClick={() => camera.current?.click()}><Icon name="photo_camera" />{t('capture.camera')}</Button>
+          <Button disabled={busy} onClick={() => openCamera()}><Icon name="photo_camera" />{t('capture.camera')}</Button>
           <Button disabled={busy} aria-pressed={mode === 'type'} onClick={() => setMode('type')}><Icon name="keyboard" />{t('capture.type')}</Button>
           <button type="button" class="rw-link under" disabled={busy} aria-pressed={mode === 'skip'} onClick={() => setMode('skip')}>{t('capture.skip')}</button>
         </div>
         <input ref={camera} type="file" accept="image/*" capture="environment" hidden
-          onChange={(event) => { const input = event.currentTarget; void picture(input.files?.[0]); input.value = ''; }} />
+          onChange={(event) => {
+            const input = event.currentTarget;
+            const file = input.files?.[0];
+            if (file) void picture(file, cloudPicture.current);
+            input.value = '';
+          }} />
       </div>
     </div>
     {busy && <Reading />}
-    {message && <p class="flush" role="status">{t(message)}</p>}
+    {mode !== 'skip' && <ModelMissing busy={busy} onType={() => { setMode('type'); setMessage(''); }}
+      onCloud={() => photo ? void picture(undefined, true) : openCamera(true)} />}
+    {message && deviceReady && <p class="flush" role="status">{t(message)}</p>}
     {mode && <form class="stack" onSubmit={(event) => { event.preventDefault(); void save(); }}>
       {mode === 'skip' ? <Field id="capture-skip" label={t('capture.skip_reason')}>
         <textarea class="input" id="capture-skip" required value={skip}
@@ -266,7 +286,7 @@ function CaptureSlot({ rental, kit, observations, revisions, phase, part, view, 
           <textarea class="input" id="capture-note" maxLength={rules.confirmed_note_max.value} value={note}
             onInput={(event) => { setNote(event.currentTarget.value); if (!proposal) setMarks([]); }} />
         </Field>
-        <Button disabled={busy || !note.trim()} onClick={() => void getMarks()}>{t('up.feature_f2_note_marks')}</Button>
+        <Button disabled={busy || !note.trim() || !deviceReady} onClick={() => void getMarks()}>{t('up.feature_f2_note_marks')}</Button>
         {marks.map((item, i) => <div class="stack" key={i}>
           <label class="check rw-wrap">
             <input type="checkbox" checked={item.picked} onChange={(event) => updateMark(i, { picked: event.currentTarget.checked })} />

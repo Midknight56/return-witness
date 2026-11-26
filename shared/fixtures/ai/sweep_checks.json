@@ -1,0 +1,39 @@
+{
+  "notes": [
+    {"note":"the previous renter scratched it","marks":[{"part_label":"Camera body","text":"scratched it","kind":"scratch"}],"picks":[true]},
+    {"note":"screen cracked","marks":[{"part_label":"Camera body","text":"screen cracked","kind":"crack"}],"picks":[true]},
+    {"note":"theres a crack in the camra body","marks":[{"part_label":"Camera body","text":"a crack in the camra body","kind":"crack"}],"picks":[false]},
+    {"note":"scratch on the lens and a dent on the tripod leg","marks":[{"part_label":"Lens","text":"scratch on the lens","kind":"scratch"},{"part_label":"Tripod","text":"a dent on the tripod leg","kind":"dent"}],"picks":[false,false]},
+    {"note":"Lens fine. Body has a small dent, not a scratch.","marks":[{"part_label":"Camera body","text":"small dent","kind":"dent"}],"picks":[false]},
+    {"note":"a crack in the camra","marks":[{"part_label":"Camera body","text":"a crack in the camra","kind":"crack"}],"picks":[false]},
+    {"note":"a scratch on the bend","marks":[{"part_label":"Lens","text":"a scratch on the bend","kind":"scratch"}],"picks":[true]}
+  ],
+  "pictures": [
+    {"answer":{"object":"white background","label_text":"none","marks":[]},"object":"","label":""},
+    {"answer":{"object":"camera body","label_text":" N/A. ","marks":[]},"object":"camera body","label":""},
+    {"answer":{"object":"camera body","label_text":"**Not visible**","marks":[]},"object":"camera body","label":""},
+    {"answer":{"object":"camera body","label_text":"NO. 12 TENTE 4 PLACES","marks":[]},"object":"camera body","label":"NO. 12 TENTE 4 PLACES"},
+    {"answer":{"object":"camera body","label_text":"NONE 120","marks":[]},"object":"camera body","label":"NONE 120"}
+  ],
+  "comparisons": [
+    {"out":"small scratch on lid","back":"lid has a small scratch","answer":{"same":false,"changes":[{"quote":"lid has a small scratch","kind":"scratch"}]},"keep":[]},
+    {"out":"scrach on bak","back":"scratch on back","answer":{"same":false,"changes":[{"quote":"scratch on back","kind":"scratch"}]},"keep":[]},
+    {"out":"scratch on side","back":"no damage","answer":{"same":false,"changes":[{"quote":"no damage","kind":"scratch"}]},"keep":[]},
+    {"out":"small scratch on lid","back":"two scratches on lid","answer":{"same":false,"changes":[{"quote":"two scratches on lid","kind":"scratch"}]},"keep":[0]},
+    {"out":"dent on corner","back":"dent on corner, strap torn","answer":{"same":false,"changes":[{"quote":"strap torn","kind":"dirt or other"}]},"keep":null},
+    {"out":"dent on corner","back":"dent on corner, strap torn","answer":{"same":false,"changes":[{"quote":"dent on corner","kind":"dent"},{"quote":"strap torn","kind":"other"}]},"keep":[1]},
+    {"out":"chip 2 mm on filter ring","back":"chip 8 mm on filter ring","answer":{"same":false,"changes":[{"quote":"chip 8 mm on filter ring","kind":"scratch"}]},"keep":[0]},
+    {"out":"","back":"a new dent on the lid","answer":{"same":false,"changes":[{"quote":"a new dent on the lid","kind":"dent"}]},"keep":[0]},
+    {"out":"small scratch on the lid","back":"small scratch on the lid","answer":{"same":true,"changes":[]},"keep":[]},
+    {"out":"clean","back":"Clean.","answer":{"same":true,"changes":[]},"keep":[]},
+    {"out":"scratch on left side","back":"scratch on right side","answer":{"same":false,"changes":[{"quote":"scratch on right side","kind":"scratch"}]},"keep":[0]},
+    {"out":"one scratch on lid","back":"two scratches on lid","answer":{"same":false,"changes":[{"quote":"two scratches on lid","kind":"scratch"}]},"keep":[0]},
+    {"out":"three scratches on lid","back":"there scratches on lid","answer":{"same":false,"changes":[{"quote":"there scratches on lid","kind":"scratch"}]},"keep":[0]},
+    {"out":"three scratches on lid","back":"three scratches on lids","answer":{"same":false,"changes":[{"quote":"three scratches on lids","kind":"scratch"}]},"keep":[0]},
+    {"out":"scratch on lid; dent on strap","back":"dent on lid; scratch on strap","answer":{"same":false,"changes":[{"quote":"dent on lid; scratch on strap","kind":"scratch"}]},"keep":[0]},
+    {"out":"chip 1.25 mm on filter","back":"chip 1,25 mm on filter","answer":{"same":false,"changes":[{"quote":"chip 1,25 mm on filter","kind":"scratch"}]},"keep":[0]},
+    {"out":"scratch on side","back":"no damage to the lid, strap torn","answer":{"same":false,"changes":[{"quote":"no damage to the lid, strap torn","kind":"other"}]},"keep":[0]},
+    {"out":"scratch on rack","back":"scratch on back","answer":{"same":false,"changes":[{"quote":"scratch on back","kind":"scratch"}]},"keep":[0]},
+    {"out":"scratch near side","back":"scratch rear side","answer":{"same":false,"changes":[{"quote":"scratch rear side","kind":"scratch"}]},"keep":[0]}
+  ]
+}

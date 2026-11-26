@@ -118,6 +118,7 @@
   "packet.open_copy": "Open a copy",
   "packet.copy_contents": "The copy includes the records and pictures.",
   "packet.write_summary": "Write summary",
+  "packet.closing_note": "Closing note",
   "packet.on_device": "Write on this device",
   "packet.in_cloud": "Write in the cloud",
   "packet.export": "Export",

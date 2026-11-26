@@ -62,7 +62,10 @@ function RentalScreen() {
     };
     switch (route.name) {
       case 'out': return <OutCapture key={rental.id} {...view} />;
-      case 'back': return <BackCapture key={rental.id} {...view} />;
+      case 'back': {
+        const manualSlot = route.q.get('type') ?? undefined;
+        return <BackCapture key={rental.id + ':' + (manualSlot ?? '')} {...view} manualSlot={manualSlot} />;
+      }
       case 'pair': return <PairBoard key={rental.id} {...view} />;
       case 'missing': return <Missing key={rental.id} {...view} />;
       case 'marks': return <Marks key={rental.id} {...view} />;

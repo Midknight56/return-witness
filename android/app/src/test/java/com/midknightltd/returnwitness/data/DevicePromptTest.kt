@@ -53,6 +53,12 @@ class DevicePromptTest {
         assertFalse("scratch" in prompt)
     }
 
+    @Test fun aBlankPictureDoesNotYieldAProposal() = runTest {
+        val world = world(F1, """{"object":"white background","label_text":"none","marks":[]}""")
+        val picture = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+        assertNull(world.core.pictureProposal("Camera body", picture, picture.byteCount))
+    }
+
     @Test fun theCompareAndPacketPromptsOnThePhoneHaveAnExampleAndNoSchema() {
         for (id in listOf(F3, F5)) assertNoSchemaText(devicePrompt(id, KitPrompt("Facts: none")).text)
     }

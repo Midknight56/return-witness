@@ -124,7 +124,7 @@ internal data class PictureProposal(
     val model: String?,
 )
 
-internal suspend fun Core.pictureProposal(label: String, image: Bitmap?, size: Int): PictureProposal? {
+internal suspend fun Core.pictureProposal(label: String, image: Bitmap?, size: Int, cloudOnly: Boolean = false): PictureProposal? {
     if (image == null || size <= 0) return null
     val id = F1
     val prompt = domainPrompt(id, emptyMap(), image, size).plus(JsonPrimitive(label).toString())
@@ -141,8 +141,10 @@ internal suspend fun Core.pictureProposal(label: String, image: Bitmap?, size: I
             return null
         return PictureProposal(proposal, answer.source(), answer.model)
     }
-    val device = domainPrompt("f1_device_picture", emptyMap(), image, size)
-    checked(deviceAnswer(id, device))?.let { return it }
+    if (!cloudOnly) {
+        val device = domainPrompt("f1_device_picture", emptyMap(), image, size)
+        checked(deviceAnswer(id, device))?.let { return it }
+    }
     if (!online || !askBeforeCloud(id, prompt, alwaysAsk = true) || !online) return null
     return checked(decodeAnswer(id, router.text(F1, prompt, Side.CLOUD)))
 }
@@ -154,7 +156,7 @@ internal suspend fun Core.noteMarks(note: String, labels: List<String>): List<No
     if (note.isBlank()) return emptyList()
     val prompt = domainPrompt(F2, mapOf("note" to note, "part_labels" to JsonArray(labels.map(::JsonPrimitive)).toString()))
     fun checked(answer: FeatureAnswer?): List<NoteMark>? =
-        checkF2(answer?.data, note, labels)?.getValue("marks")?.jsonArray?.map { row ->
+        checkF2(answer?.data, note, labels, device = answer?.side == Side.DEVICE)?.getValue("marks")?.jsonArray?.map { row ->
             val entry = row.jsonObject
             NoteMark(entry.getValue("part_label").jsonPrimitive.content,
                 ProposedMark(entry.getValue("text").jsonPrimitive.content, entry.readKind()),
@@ -183,9 +185,10 @@ internal suspend fun Core.comparePart(id: String, pair: ObservationPair,
     val counted = countedRows(listOfNotNull(pair.out, back), workspace.value.revisions(id))
     val note = back.confirmed?.note.orEmpty()
     if (back !in counted || note.isBlank()) return false
-    val prompt = domainPrompt(F3, mapOf("out" to pair.out?.takeIf { it in counted }?.confirmed?.note.orEmpty(), "back" to note))
+    val out = pair.out?.takeIf { it in counted }?.confirmed?.note.orEmpty()
+    val prompt = domainPrompt(F3, mapOf("out" to out, "back" to note))
     val answer = deviceAnswer(F3, prompt)
-    val checked = checkF3(answer?.data, note)
+    val checked = checkF3(answer?.data, note, out)
     if (checked != null) answer?.let { answered(it.source()) }
     telemetry.log("compare", mapOf("kind" to "part", "side" to if (checked != null) "device" else "typed"))
     return checked != null && addComparisonMarks(id, checked.compared(listOf(back)))
@@ -314,10 +317,11 @@ private fun Core.packetInputs(id: String): DraftInputs? {
 internal fun Core.builtinPacket(id: String): PacketSummary? =
     packetInputs(id)?.let { checkF5(null, it.facts, it.slots) }
 
-internal suspend fun Core.writePacket(id: String, deviceOnly: Boolean = false): PacketSummary? {
+internal suspend fun Core.writePacket(id: String, deviceOnly: Boolean = false, cloudOnly: Boolean = false): PacketSummary? {
     val inputs = packetInputs(id) ?: return null
     val prompt = domainPrompt("f5_closing", emptyMap())
     val cloud = !deviceOnly && online && askBeforeCloud(F5, prompt)
+    if (!cloud && cloudOnly) return null
     val model = if (cloud) {
         if (online) decodeAnswer(F5, router.text(F5, prompt, Side.CLOUD)) else null
     } else deviceAnswer(F5, prompt)

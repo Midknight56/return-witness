@@ -472,13 +472,13 @@ internal class WitnessWalk(
                 photoAnswer.cancel()
             }
             try {
-                visit("packet-send", Screen.Packet(returned), hasTestTag("up-payload")) { press("packet.in_cloud") }
+                visit("packet-send", Screen.Packet(returned), hasTestTag("up-payload")) { press("gate.use_cloud") }
             } finally {
                 core.sheetFlow.value?.answer?.complete(Decision.NOT_NOW)
                 rule.waitForIdle()
             }
             visit("packet-summary-draft", Screen.Packet(returned), hasText("Thank you for renting with us.", substring = true)) {
-                press("packet.in_cloud")
+                press("gate.use_cloud")
                 waitFor(hasTestTag("up-send"))
                 tapTag("up-send")
             }

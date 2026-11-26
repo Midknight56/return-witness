@@ -31,7 +31,7 @@ class AiChecksFixtureTest(
         val actual = when (feature) {
             "F1" -> checkF1(answer)
             "F2" -> checkF2(answer, row.text("note"), row.record("labels"))
-            "F3" -> checkF3(answer, row.text("back"))
+            "F3" -> checkF3(answer, row.text("back"), row.text("out"))
             "F4" -> checkF4(answer, row.record("kit"), row.obj("fallback"))
             else -> error(feature)
         } ?: JsonNull

@@ -7,10 +7,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.midknightltd.hybridkit.gate.GateState
+import com.midknightltd.returnwitness.data.Core
+import com.midknightltd.returnwitness.data.cloudOpen
+import kotlinx.coroutines.launch
 
 /** The S20 sentence for a gate state (spec A 11); the card below gives it as the reason. */
 fun gateLine(g: GateState): String = when (g) {
@@ -36,20 +42,42 @@ fun ModelBar(gate: GateState) {
     )
 }
 
-/**
- * Spec A 3a, line 129: with no on device model, a card on the capture surface with the reason and the two ways on,
- * "Type it in" and, when online and allowed, "Use the cloud". Not while checking, downloading (the bar) or ready.
- */
 @Composable
-fun ModelMissingCard(gate: GateState, cloud: Boolean, onType: () -> Unit, onCloud: () -> Unit) {
-    if (gate is GateState.Ready || gate is GateState.Checking || gate is GateState.Downloading) return
+fun ModelMissingCard(
+    gate: GateState, cloud: Boolean, onType: () -> Unit, onCloud: () -> Unit,
+    onGet: (() -> Unit)? = null, busy: Boolean = false,
+) {
+    if (gate is GateState.Ready || gate is GateState.Checking) return
     CardBox(modifier = Modifier.fillMaxWidth().testTag("model-missing")) {
         Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            Text(text = S("gate.missing"), style = Type.bodyBold, color = Tokens.p.text)
+            Text(text = S("gate.not_ready"), style = Type.bodyBold, color = Tokens.p.text)
             Text(text = gateLine(gate), style = Type.small, color = Tokens.p.secondText)
             // Stacked: a button fills its row, so two on one row left Use the cloud with no width.
-            ActionButton(text = S("gate.type_it"), onClick = onType, modifier = Modifier.fillMaxWidth().testTag("model-type"))
-            if (cloud) ActionButton(text = S("gate.use_cloud"), kind = ActionKind.Second, onClick = onCloud, modifier = Modifier.fillMaxWidth().testTag("model-cloud"))
+            ActionButton(text = S("gate.type_it"), kind = ActionKind.Second, onClick = onType,
+                enabled = !busy, modifier = Modifier.testTag("model-type"))
+            if (cloud) ActionButton(text = S("gate.use_cloud"), kind = ActionKind.Second, onClick = onCloud,
+                enabled = !busy, modifier = Modifier.testTag("model-cloud"))
+            if (gate is GateState.CanDownload && onGet != null) {
+                ActionButton(text = S("gate.get"), kind = ActionKind.Second, onClick = onGet,
+                    modifier = Modifier.testTag("model-get"))
+            }
         }
     }
+}
+
+internal suspend fun Core.getDeviceModel() {
+    if (gate.state.value !is GateState.CanDownload) return
+    telemetry.log("model_get_start", mapOf("platform" to "android"))
+    val result = gate.download()
+    telemetry.log("model_get_end", mapOf("platform" to "android", "ok" to if (result is GateState.Ready) "1" else "0"))
+}
+
+@Composable
+internal fun ReadModelCard(
+    core: Core, gate: GateState, busy: Boolean, onType: () -> Unit, onCloud: (() -> Unit)? = null,
+) {
+    val online by core.env.signal.online.collectAsState()
+    val scope = rememberCoroutineScope()
+    ModelMissingCard(gate, onCloud != null && online && core.cloudOpen(), onType,
+        onCloud = { onCloud?.invoke() }, onGet = { scope.launch { core.getDeviceModel() } }, busy = busy)
 }

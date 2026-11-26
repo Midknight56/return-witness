@@ -6,6 +6,7 @@ import partSchema from '../schemas/ai/f3_compare_part.schema.json';
 import kitSchema from '../schemas/ai/f4_compare_kit.schema.json';
 import rules from '../rules/ai_rules.json';
 import type { PartNotes } from './cloudBody';
+import { contentWords, oneLetterApart, pictureText, restates, saysNoDamage } from './aiWords';
 
 type MarkKind = 'scratch' | 'dent' | 'crack' | 'missing_piece' | 'dirt' | 'other';
 type Mark = { text: string; kind: MarkKind };
@@ -52,27 +53,39 @@ export function checkF1(answer: unknown): { proposal: PictureAnswer } | null {
   if (!validPicture(answer)) return null;
   const words = answer.object.match(/\S+/gu) ?? [];
   if (words.length > rules.object_max_words.value) return null;
-  return { proposal: answer };
+  return { proposal: { ...answer,
+    object: pictureText(answer.object, 'description'),
+    label_text: pictureText(answer.label_text, 'label'),
+  } };
 }
 
-export function checkF2(answer: unknown, note: string, labels: readonly string[]) {
+export function checkF2(answer: unknown, note: string, labels: readonly string[], device = false) {
   if (!validTyped(answer)) return null;
+  const words = contentWords(note);
   return {
     marks: answer.marks
       .filter(mark => exactQuote(note, mark.text, rules.mark_text_max_length.value))
-      .map(mark => ({ ...mark, needs_pick: !labels.includes(mark.part_label) })),
+      .map(mark => ({ ...mark, needs_pick: !labels.includes(mark.part_label) ||
+        !contentWords(mark.part_label).some(part => words.some(word => part === word || device && oneLetterApart(part, word))) })),
   };
 }
 
-function checkedPart(answer: PartAnswer, back: readonly string[]): CheckedPart {
+function checkedPart(answer: PartAnswer, out: readonly string[], back: readonly string[]): CheckedPart {
   const changes = answer.changes
-    .filter(change => back.some(note => exactQuote(note, change.quote, rules.quote_max_length.value)))
+    .filter(({ quote }) => !saysNoDamage(quote) &&
+      !out.some(note => restates(note, quote)) &&
+      back.some(note => exactQuote(note, quote, rules.quote_max_length.value) &&
+        !out.some(before => restates(before, note))))
     .map(change => ({ ...change, status: 'unsure' as const }));
-  return { same: answer.same && changes.length === 0, changes };
+  // "Same" only when the model said so, or every after note says nothing new. A change dropped for a bad quote
+  // does not make the notes the same.
+  const unchanged = back.length > 0 &&
+    back.every(note => saysNoDamage(note) || out.some(before => restates(before, note)));
+  return { same: changes.length === 0 && (answer.same || unchanged), changes };
 }
 
-export function checkF3(answer: unknown, back: string): CheckedPart | null {
-  return validPart(answer) ? checkedPart(answer, [back]) : null;
+export function checkF3(answer: unknown, back: string, out = ''): CheckedPart | null {
+  return validPart(answer) ? checkedPart(answer, [out], [back]) : null;
 }
 
 export function checkF4(answer: unknown, kit: readonly PartNotes[], fallback: CheckedKit): CheckedKit {
@@ -80,9 +93,9 @@ export function checkF4(answer: unknown, kit: readonly PartNotes[], fallback: Ch
   const modelByPart = new Map(answer.parts.map(part => [part.part_id, part]));
   const fallbackByPart = new Map(fallback.parts.map(part => [part.part_id, part]));
   return {
-    parts: kit.flatMap(({ part_id, back }) => {
+    parts: kit.flatMap(({ part_id, out, back }) => {
       const modelPart = modelByPart.get(part_id);
-      if (modelPart) return [{ part_id, ...checkedPart(modelPart, back) }];
+      if (modelPart) return [{ part_id, ...checkedPart(modelPart, out, back) }];
       const fallbackPart = fallbackByPart.get(part_id);
       return fallbackPart ? [fallbackPart] : [];
     }),
