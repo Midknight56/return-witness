@@ -86,6 +86,8 @@ targets:
     platform: iOS
     sources:
       - path: ReturnWitnessTests
+      - path: ../android/kit/src/test/resources/device-salvage/phone-answers.json
+        buildPhase: resources
     dependencies:
       - package: ReturnWitnessLogic
         product: ReturnWitnessLogic

@@ -4,7 +4,7 @@ import HybridKit
 import ReturnWitnessLogic
 import Vision
 
-enum RentalFeature: String, CaseIterable {
+nonisolated enum RentalFeature: String, CaseIterable {
   case picture = "f1_picture"
   case noteMarks = "f2_note_marks"
   case comparePart = "f3_compare_part"
@@ -16,6 +16,14 @@ enum RentalFeature: String, CaseIterable {
     case .picture, .noteMarks, .comparePart: .preferOnDevice
     case .compareKit: .onlyInCloud
     case .packet: .preferInCloud
+    }
+  }
+
+  var deviceRepairList: String? {
+    switch self {
+    case .picture, .noteMarks: "marks"
+    case .comparePart: "changes"
+    case .compareKit, .packet: nil
     }
   }
 
@@ -95,15 +103,11 @@ struct RentalAI {
     return cloud ? text + "\n\n" + schemaText[feature]! : text
   }
 
-  /// Device instructions with no schema text: a small on device model given the raw schema can echo it back (Pixel
-  /// probe, 25 Nov). The device reads are guided, so the answer shape already reaches the model.
+  /// Give text reads one JSON example. Small device models can echo a raw schema in place of an answer.
   func instructions(_ feature: RentalFeature) -> String {
     let fields = "Fill only the answer fields. Copy words from the text exactly. Do not work anything out."  // words-ok: model instruction, never on screen
-    if feature == .picture {
-      let example = #"Example answer: {"object":"black camera body","label_text":"EOS 90D","marks":[{"text":"none","kind":"other"}]}"#  // words-ok: model example, never on screen
-      return fields + "\n\n" + example
-    }
-    return fields
+    guard let example = feature.deviceAnswerExample else { return fields }
+    return fields + "\n\nReturn JSON only. Example answer: " + example // words-ok: model instruction, never on screen
   }
 }
 
@@ -111,9 +115,13 @@ struct RentalAnswer {
   let value: LogicJSON
   let side: Side
   let chip: SourceChip.Side?
+  let notices: [String]
+  let blankLabel: Bool
 
-  init<T>(value: LogicJSON, answer: Answer<T>) {
+  init<T>(value: LogicJSON, answer: Answer<T>, notices: [String] = [], blankLabel: Bool = false) {
     self.value = value
+    self.notices = notices
+    self.blankLabel = blankLabel
     chip = AppModel.side(answer.source, reported: answer.sourceReported)
     side = answer.sourceReported ? (answer.source == .onDevice ? .device : .cloud) : .typed
   }
@@ -139,7 +147,8 @@ extension AppModel {
     return FeatureSpec(id: feature.rawValue, mode: mode, allowedModes: allowed, cloudModels: models,
                        instructions: mode == .onlyOnDevice ? rentalAI.instructions(feature) : nil,
                        cloudTimeout: feature == .packet ? .seconds(120) : .seconds(45),
-                       deviceAnswerTokens: 256, deviceAfterCloud: false)
+                       deviceAnswerTokens: 256, deviceAfterCloud: false,
+                       deviceSalvage: feature.deviceRepairList != nil)
   }
 
   /// A model answer as JSON: trimmed, a code fence taken off, and a bare array put under `arrayKey` when the schema has
@@ -174,7 +183,7 @@ extension AppModel {
     return RentalAnswer(value: value, answer: answer)
   }
 
-  private func deviceReadReady() async -> Bool {
+  func deviceReadReady() async -> Bool {
     if gateState != .ready { await refreshGate() }
     return gateState == .ready && !Task.isCancelled
   }
@@ -277,19 +286,23 @@ extension AppModel {
 
     let instruction = "\n\nUse only these observations from the picture: "  // words-ok: model instruction or log reason, never on screen
     let checks = rentalAI.checks
-    let spec = featureSpec(.picture, mode: .onlyOnDevice)
     let text = rentalAI.prompt(.picture) + instruction + hints
-    return await readOnDevice(spec, text: text, generating: PictureAnswer.self) { raw in
-      guard let proposal = checks.checkF1(raw)?["proposal"], let object = proposal["object"]?.text,
+    return await readCheckedOnDevice(.picture, text: text) { raw, _ in
+      let fields: LogicJSON = .object([
+        "object": .string(raw["object"]?.text ?? ""),
+        "label_text": .string(raw["label_text"]?.text ?? ""),
+        "marks": .array(raw["marks"]?.array ?? []),
+      ])
+      guard let proposal = checks.checkF1(fields)?["proposal"], let object = proposal["object"]?.text,
             let label = proposal["label_text"]?.text else { return nil }
       let description = plainAnswer(object)
       let objectText = Self.isBroadPictureLabel(description) ? "" : description
       let labelText = plainAnswer(label)
-      guard [objectText, labelText].contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
-            labelText.isEmpty || observed.range(of: labelText, options: .literal) != nil else { return nil }
-      return .object(["proposal": .object([
+      guard labelText.isEmpty || observed.range(of: labelText, options: .literal) != nil else { return nil }
+      let hasText = [objectText, labelText].contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+      return .object(["proposal": hasText ? .object([
         "object": .string(objectText), "label_text": .string(labelText), "marks": .array([]),
-      ])])
+      ]) : .null])
     }
   }
 
@@ -342,9 +355,11 @@ extension AppModel {
           let labelsJSON = try? LogicJSON.array(labels.map(LogicJSON.string)).jsonText() else { return nil }
     let text = rentalAI.prompt(.noteMarks, values: ["note": note, "part_labels": labelsJSON])
     let checks = rentalAI.checks
-    let spec = featureSpec(.noteMarks, mode: .onlyOnDevice)
-    return await readOnDevice(spec, text: text, generating: NoteMarksAnswer.self, arrayKey: "marks") { answer in
-      checks.checkF2(answer, note: note, labels: labels, device: true, requireGroundedMark: true)
+    return await readCheckedOnDevice(.noteMarks, text: text, ignoreOmitted: { quote in
+      checks.isNoDamageNoteQuote(note, quote: quote)
+    }) { raw, requireGrounded in
+      let input = LogicJSON.object(["marks": .array(raw["marks"]?.array ?? [])])
+      return checks.checkF2(input, note: note, labels: labels, device: true, requireGroundedMark: requireGrounded)
     }
   }
 
@@ -354,9 +369,19 @@ extension AppModel {
           ![out, back].contains(where: { personalHit($0, denyList: values) }) else { return nil }
     let text = rentalAI.prompt(.comparePart, values: ["out": out, "back": back])
     let checks = rentalAI.checks
-    let spec = featureSpec(.comparePart, mode: .onlyOnDevice)
-    return await readOnDevice(spec, text: text, generating: ComparePartAnswer.self) { answer in
-      checks.checkF3(answer, back: back, out: out, requireGroundedChange: true)
+    let markLimit = markTextLimit
+    return await readCheckedOnDevice(.comparePart, text: text) { raw, requireGrounded in
+      let same = raw["same"] == .null ? nil : raw["same"]
+      let input = LogicJSON.object([
+        "same": same ?? .bool(false),
+        "changes": .array(raw["changes"]?.array ?? []),
+      ])
+      guard var checked = checks.checkF3(input, back: back, out: out, requireGroundedChange: requireGrounded)?.object else { return nil }
+      checked["changes"] = .array((checked["changes"]?.array ?? []).filter {
+        ($0["quote"]?.text?.unicodeScalars.count ?? 0) <= markLimit
+      })
+      if same == nil || raw["changes"] == .null { checked["same"] = .null }
+      return .object(checked)
     }
   }
 }

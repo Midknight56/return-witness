@@ -11,6 +11,7 @@ struct PairScreen: SwiftUI.View {
   @State private var send: AppModel.SendRequest?
   @State private var source: SourceChip.Side?
   @State private var message: String?
+  @State private var notices: [String] = []
   @State private var work: Task<Void, Never>?
 
   var body: some SwiftUI.View {
@@ -45,6 +46,7 @@ struct PairScreen: SwiftUI.View {
           .disabled(busy || selected?.back.map { !view.skips.isNotCounted($0) && !$0.confirmed.note.isEmpty } != true)
           RentalButton(key: "compare.kit") {
             message = nil
+            notices = []
             if let request = app.kitCompareRequest(id) { send = request }
             else if !app.pairReadUnavailable(id) { message = "reason.kit_compare_refused" }
           }
@@ -61,6 +63,7 @@ struct PairScreen: SwiftUI.View {
         }
         if busy { ReadingMark() }
         if let message { ErrorLine(text: S.t(message)) }
+        ReadNotices(notices: notices)
         if let source { SourceChip(side: source) }
       }
     } bar: {
@@ -69,6 +72,7 @@ struct PairScreen: SwiftUI.View {
       }
     }
     .foregroundStyle(T.p.text)
+    .onChange(of: index) { _, _ in notices = [] }
     .onDisappear { work?.cancel() }
     .sheet(isPresented: $zoom) {
       ScreenFrame(title: S.t("pair.zoom"), close: { zoom = false }) {
@@ -92,12 +96,18 @@ struct PairScreen: SwiftUI.View {
   private func compare(_ selected: ObservationPair) async {
     busy = true
     message = nil
+    notices = []
     source = nil
     defer { busy = false }
+    let requestedIndex = index
     let answer = await app.comparePart(view.rental.id, pair: selected)
-    guard !Task.isCancelled else { return }
-    if let answer { source = answer.chip }
-    else if app.gateState == .ready { message = "reason.part_compare_refused" }
+    guard !Task.isCancelled, index == requestedIndex else { return }
+    if let answer {
+      source = answer.chip
+      notices = answer.notices
+    } else if app.gateState == .ready {
+      message = "reason.part_compare_refused"
+    }
   }
 }
 

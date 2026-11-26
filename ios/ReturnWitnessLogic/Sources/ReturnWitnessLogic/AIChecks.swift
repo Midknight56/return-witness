@@ -38,10 +38,18 @@ public struct AIChecks: Sendable {
   public func checkF1(_ answer: LogicJSON) -> LogicJSON? {
     guard schemas.isValid(answer, schema: Self.picture), var fields = answer.object,
           let object = fields["object"]?.text, let label = fields["label_text"]?.text,
-          LogicText.wordCount(object) <= limits[.objectMaxWords]! else { return nil }
+          pictureDescriptionFits(object) else { return nil }
     fields["object"] = .string(comparisonWords.pictureText(object, label: false))
     fields["label_text"] = .string(comparisonWords.pictureText(label, label: true))
     return .object(["proposal": .object(fields)])
+  }
+
+  public func pictureDescriptionFits(_ text: String) -> Bool {
+    LogicText.wordCount(text) <= limits[.objectMaxWords]!
+  }
+
+  public func isNoDamageNoteQuote(_ note: String, quote: String) -> Bool {
+    exactQuote(quote, in: note, limit: limits[.markTextMaxLength]!) && comparisonWords.onlyNoDamageClauses(quote)
   }
 
   public func checkF2(

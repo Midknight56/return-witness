@@ -1,5 +1,6 @@
 import Foundation
 import HybridKit
+import HybridKitTesting
 import Testing
 @testable import ReturnWitness
 
@@ -29,5 +30,15 @@ struct ParityTests {
       let unknown = SchemaGuard.unknownKeywords(in: guardFor.schema).filter { !$0.hasSuffix("/if") && !$0.hasSuffix("/then") }
       #expect(unknown.isEmpty, "\(kind) \(unknown)")
     }
+  }
+}
+
+@MainActor
+struct ParityCountTests {
+  @Test func guidedPacketHasZeroSchemaIssues() throws {
+    let guards = try Schemas.load(shared: Rig.sharedURL)
+    let packet = try #require(guards["f5_packet.schema.json"])
+    let issues = try SchemaParity.differences(PacketAnswer.self, shared: packet.schema, resolve: packet.resolve)
+    #expect(issues.isEmpty, "\(issues)")
   }
 }
