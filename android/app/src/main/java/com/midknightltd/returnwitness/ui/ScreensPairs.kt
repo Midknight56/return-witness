@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.midknightltd.hybridkit.base.SignInState
 import com.midknightltd.hybridkit.queue.JobStatus
 import com.midknightltd.hybridkit.queue.CloudJob
 import com.midknightltd.returnwitness.data.*
@@ -17,6 +18,8 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun PairsScreen(core: Core, nav: NavState, id: String) {
     val ws by core.workspace.collectAsState()
+    val online by core.env.signal.online.collectAsState()
+    val account by core.env.account.state.collectAsState()
     val rental = ws.rentals().find { it.id == id }
     val kit = rental?.let { kitForRental(ws.allKits(), it) }
     val pairs = pairObservations(id, ws.observations(id))
@@ -96,7 +99,7 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
             }
         }
         when (kitJob?.status) {
-            JobStatus.WAITING -> RwText(S("wait.signal"))
+            JobStatus.WAITING -> RwText(comparisonWaitingWords(online, account is SignInState.SignedIn, kitJob.lastError))
             JobStatus.RUNNING -> RwText(S("common.reading"))
             JobStatus.WAITING_QUOTA -> RwText(S("ledger.on_phone"))
             JobStatus.FAILED, JobStatus.BLOCKED, JobStatus.SUPERSEDED -> RwText(S("reason.kit_compare_refused"))

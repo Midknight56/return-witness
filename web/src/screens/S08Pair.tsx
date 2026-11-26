@@ -12,6 +12,7 @@ import type { RentalView } from '../logic/rentalView';
 import { BottomAction, Button, Sheet, SourceChip, t, type ChipSource } from '../ui/parts';
 import { Icon, ScreenHead } from '../ui/frame';
 import { EvidencePicture } from './S06Out';
+import { hasCloudUser, waitMessageKey } from '../ui/waitMessage';
 
 // Board 02: Out and Back are two slots cut into the foam, side by side; they stack when there is no room.
 function side(row: Observation | null, phase: 'out' | 'back', revisions: readonly Revision[]) {
@@ -48,7 +49,7 @@ export function PairRows({ rentalId, observations, revisions = [], kit, index, c
 
 export function PairBoard(view: RentalView) {
   const { rental, kit, observations } = view;
-  const { jobs } = useApp();
+  const { jobs, online } = useApp();
   const [index, setIndex] = useState(0);
   const [zoom, setZoom] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -56,8 +57,9 @@ export function PairBoard(view: RentalView) {
   const [source, setSource] = useState<ChipSource>();
   const pairs = pairObservations(rental.id, observations);
   const selected = pairs[Math.min(index, pairs.length - 1)];
-  const waiting = jobs.some((job) => job.kind === 'f4_compare_kit' && job.sourceVersion?.startsWith(rental.id + ':') &&
+  const pending = jobs.find((job) => job.kind === 'f4_compare_kit' && job.sourceVersion?.startsWith(rental.id + ':') &&
     ['waiting', 'running', 'waiting_quota'].includes(job.status));
+  const wait = pending?.status === 'waiting' ? waitMessageKey(online, hasCloudUser(), pending.lastError) : undefined;
 
   async function compare(kind: 'part' | 'kit') {
     if (busy) return;
@@ -113,7 +115,7 @@ export function PairBoard(view: RentalView) {
         <Button disabled={busy || !comparable} onClick={() => void compare('part')}>{t('compare.part')}</Button>
         <Button disabled={busy} onClick={() => void compare('kit')}>{t('compare.kit')}</Button>
       </div>
-      {waiting && <p class="flush" role="status">{t('ledger.waiting')}</p>}
+      {pending && <p class="flush" role="status">{t(wait ?? 'ledger.waiting')}</p>}
       {message && <p class="flush" role="status">{t(message)}</p>}
       <SourceChip source={source} />
     </div>}

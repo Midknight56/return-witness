@@ -1,7 +1,7 @@
 // The app core: start up, the owner store, the repository, sign in, sync, consent, the kit, and one state object
 // the screens read through useApp().
 import { useEffect, useState } from 'preact/hooks';
-import { createSignalWatcher, createManualSignal, createTelemetry, createIdbStore, createMemoryStore, type GateState, type PayloadDescription, type PreviewDecision, type Job, type KeyValueStore, type SignalWatcher, type RemoteSource, type AiBackend, type Kit } from '@kit';
+import { createSignalWatcher, createManualSignal, createTelemetry, createIdbStore, createMemoryStore, type GateState, type PayloadDescription, type PreviewDecision, type Job, type KeyValueStore, type SignalWatcher, type RemoteSource, type Kit } from '@kit';
 import { guardCounts, eventLog, eventTable } from './telemetry';
 import { createIdbOwnerStore, createMemoryOwnerStore, deleteOwnerDb, TABLES, type OwnerStore } from '../data/ownerStore';
 import { createRepo, workspacePath, type Repo, type Snapshot } from '../data/repo';
@@ -18,6 +18,7 @@ import { jobHandlers, mirrorJob } from '../ai/jobs';
 import { t } from './copy';
 import { logJobChanges, logReject } from './events';
 import { syncLoop } from './syncLoop';
+import { deviceReady, signedInFirst } from './signedInFirst';
 
 export interface Prefs {
   schema_version: 1; device_id: string; tour_done: boolean; private_device: 'yes' | 'no' | 'unknown';
@@ -304,7 +305,15 @@ async function pullWorkspace(uid: string) {
 // while the SDK keeps the second.
 let quiet: ReturnType<Kit['signInQuietly']> | null = null;
 function quietSignIn() {
-  if (!quiet) quiet = app.fb!.kit.signInQuietly().finally(() => { quiet = null; });
+  if (!quiet) {
+    const fb = app.fb!;
+    const hadUser = Boolean(fb.kit.currentUser());
+    quiet = fb.kit.signInQuietly().finally(() => {
+      quiet = null;
+      // Refresh cloud wait messages even when the local workspace stays with its current owner.
+      if (app.fb === fb && hadUser !== Boolean(fb.kit.currentUser())) set({});
+    });
+  }
   return quiet;
 }
 
@@ -332,25 +341,6 @@ async function signInOnce(): Promise<boolean> {
 async function cancelUnsent() {
   for (const j of await app.hybrid.jobs.list()) if (j.status === 'waiting' || j.status === 'waiting_quota') await app.hybrid.queue.remove(j.id);
   await refreshWaiting();
-}
-
-/** A model call waits for a Firebase user when there is signal: AI Logic refuses a call with no signed in user
- *  (HTTP 401 "missing required authentication credential"). Only the Firebase sign in, not signIn(): the call needs
- *  no account store, and a delete in progress must not get one back. Offline the call goes straight to the device. */
-function signedInFirst(b: AiBackend): AiBackend {
-  const ready = async () => { if (app.fb && !app.fb.kit.currentUser() && app.signal.online()) await quietSignIn(); };
-  return {
-    ...b,
-    initializeDeviceModel: (p) => b.initializeDeviceModel(p),
-    model(params) {
-      const m = b.model(params);
-      if (params.mode === 'ONLY_ON_DEVICE') return m;
-      return {
-        generate: async (input, signal) => { await ready(); return m.generate(input, signal); },
-        stream: async (input, onChunk, signal) => { await ready(); return m.stream(input, onChunk, signal); },
-      };
-    },
-  };
 }
 
 // ---------- start ----------
@@ -431,7 +421,13 @@ export async function start(): Promise<void> {
   app.hybrid = createHybrid({
     // Dev server, unit tests, e2e and proof builds keep the model trace; the release build (mode production) does not.
     trace: import.meta.env.MODE !== 'production' ? { backend: traceBackend, router: traceRouter } : undefined,
-    backend: signedInFirst(backend!), source, kv: kvOf(app), owner: () => app.store, signal: app.signal, deviceId: app.state.prefs.device_id,
+    backend: signedInFirst(backend!, {
+      hasUser: () => !app.fb || Boolean(app.fb.kit.currentUser()),
+      isOnline: () => app.signal.online(),
+      startSignIn: quietSignIn,
+      deviceReady,
+      waitingMessage: () => t('wait.sign_in'),
+    }), source, kv: kvOf(app), owner: () => app.store, signal: app.signal, deviceId: app.state.prefs.device_id,
     ask: (d) => askUp(d), isCloudOn: () => !switching && !deleting && cloudOpen() && app.state.online,
     personalValues: () => storedPersonalValues(app.store),
     hasStandingYes: (feature) => app.state.consent.text_features.includes(feature),

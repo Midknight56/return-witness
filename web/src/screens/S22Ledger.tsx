@@ -11,6 +11,7 @@ import { matches } from '../ui/theme';
 import { time } from '../app/format';
 import { features, modelTest } from '../ai/features';
 import { AdaptiveTable } from '../ui/AdaptiveTable';
+import { hasCloudUser, waitMessageKey } from '../ui/waitMessage';
 
 const FEATURES = [modelTest, ...features].map((feature) => feature.id);
 const STATE: Record<Job['status'], string> = { waiting: 'ledger.waiting', running: 'common.reading', waiting_quota: 'ledger.waiting', done: 'common.done', failed: 'ledger.failed', removed: 'ledger.cancelled', blocked: 'ledger.blocked', superseded: 'common.done' };
@@ -28,6 +29,7 @@ export function Ledger() {
   const [counts, setCounts] = useState<Record<string, LedgerCounts>>({});
   const [copied, setCopied] = useState(false);
   const jobs = [...s.jobs].sort((a, b) => b.createdAt - a.createdAt);
+  const hasUser = hasCloudUser();
   useEffect(() => { app.hybrid.ledger.counts(s.jobs).then(setCounts); }, [s.jobs, s.waiting]);
   const desk = matches('wide');
   const fixtureLabel = import.meta.env.MODE === 'e2e' && s.fake ? new URLSearchParams(location.search).get('ledgerLabel') : null;
@@ -55,11 +57,12 @@ export function Ledger() {
           {jobs.map((j) => {
             const here = j.deviceId === s.prefs.device_id;
             const early = j.nextTryAt != null && j.nextTryAt > Date.now();
+            const wait = j.lastError === 'offline' ? waitMessageKey(s.online, hasUser, j.lastError) : undefined;
             return (
               <div key={j.id} role="listitem" class="card" data-job={j.status}>
                 <div class="row-line"><strong class="grow">{t(`up.feature_${j.feature}`)}</strong><span class="chip plain">{t(STATE[j.status])}</span></div>
                 {j.nextTryAt && j.status !== 'done' && <span class="small">{t('ledger.next_try', { time: time(j.nextTryAt) })}</span>}
-                {j.lastError && <span class="small err">{j.lastError === 'rate_limited' ? t('wait.cloud', { time: time(j.nextTryAt ?? Date.now()) }) : j.lastError === 'offline' ? t('wait.signal') : t('err.cloud_refused')}</span>}
+                {j.lastError && <span class="small err">{j.lastError === 'rate_limited' ? t('wait.cloud', { time: time(j.nextTryAt ?? Date.now()) }) : t(wait ?? 'err.cloud_refused')}</span>}
                 {jobNote(j) && <span class="small" data-job-uncertain>{jobNote(j)}</span>}
                 {!here && j.status !== 'done' && <span class="small">{t('ledger.on_phone')}</span>}
                 {here && (

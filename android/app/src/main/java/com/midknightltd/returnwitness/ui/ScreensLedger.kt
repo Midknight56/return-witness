@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.midknightltd.returnwitness.data.Core
 import com.midknightltd.returnwitness.data.logged
 import com.midknightltd.returnwitness.data.Format
+import com.midknightltd.hybridkit.base.SignInState
 import com.midknightltd.hybridkit.queue.CloudJob
 import com.midknightltd.hybridkit.queue.JobStatus
 import kotlinx.coroutines.launch
@@ -40,6 +41,7 @@ fun ScreensLedger(
 ) {
     val qc by core.queue.counts.collectAsState()
     val online by core.env.signal.online.collectAsState()
+    val account by core.env.account.state.collectAsState()
     val jobs by core.env.jobStore.observe().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     // One row for every feature the model router holds, the model test included.
@@ -77,13 +79,13 @@ fun ScreensLedger(
             if (sorted.isEmpty()) {
                 Text(text = S("ledger.none"), style = AppType.body, color = AppTheme.pal.secondText)
             }
-            sorted.forEach { j -> JobCard(core, j, if (j.kind in featureIds) featureWords(j.kind) else S("ledger.task"), online, onTryNow = { scope.launch { core.logged("job_action", mapOf("action" to "retry", "kind" to "task"), { _: Unit -> "success" }) { core.queue.runNow(j.id); core.queue.runDue(online) } } }, onCancel = { scope.launch { core.logged("job_action", mapOf("action" to "cancel", "kind" to "task"), { _: Unit -> "success" }) { core.queue.remove(j.id) } } }) }
+            sorted.forEach { j -> JobCard(core, j, if (j.kind in featureIds) featureWords(j.kind) else S("ledger.task"), online, account is SignInState.SignedIn, onTryNow = { scope.launch { core.logged("job_action", mapOf("action" to "retry", "kind" to "task"), { _: Unit -> "success" }) { core.queue.runNow(j.id); core.queue.runDue(online) } } }, onCancel = { scope.launch { core.logged("job_action", mapOf("action" to "cancel", "kind" to "task"), { _: Unit -> "success" }) { core.queue.remove(j.id) } } }) }
         }
     }
 }
 
 @Composable
-private fun JobCard(core: Core, j: CloudJob, title: String, online: Boolean, onTryNow: () -> Unit, onCancel: () -> Unit) {
+private fun JobCard(core: Core, j: CloudJob, title: String, online: Boolean, hasUser: Boolean, onTryNow: () -> Unit, onCancel: () -> Unit) {
     val here = j.deviceId == null || j.deviceId == core.env.deviceId
     val now = core.env.clock.nowMs()
     val early = j.nextTryAt > now
@@ -98,11 +100,7 @@ private fun JobCard(core: Core, j: CloudJob, title: String, online: Boolean, onT
                 Text(text = S("ledger.next_try", "time" to Format.clock(j.nextTryAt)), style = AppType.small, color = AppTheme.pal.secondText)
             }
             j.lastError?.let { e ->
-                val words = when (e) {
-                    "rate_limited" -> S("wait.cloud", "time" to Format.clock(if (j.nextTryAt > 0) j.nextTryAt else now))
-                    "offline" -> S("wait.signal")
-                    else -> S("err.cloud_refused")
-                }
+                val words = ledgerJobErrorWords(e, online, hasUser, j.nextTryAt, now)
                 Text(text = words, style = AppType.small, color = AppTheme.pal.error)
             }
             // R10: the app closed mid send; it may have reached the cloud.
