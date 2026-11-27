@@ -10,10 +10,10 @@ struct RentalView {
   let skips: SkipHistory
   let counts: ReturnCounts
 
-  var pairs: [ObservationPair] { pairObservations(rental.id, observations: observations) }
+  var pairs: [ObservationPair] { pairObservations(rental.id, observations: observations, kit: kit) }
 
   var countedPairs: [ObservationPair] {
-    pairObservations(rental.id, observations: observations.filter { !skips.isNotCounted($0) })
+    pairObservations(rental.id, observations: observations.filter { !skips.isNotCounted($0) }, kit: kit)
   }
 
   var skippedParts: [SkippedPart] { skips.parts(in: kit, rental: rental, observations: observations) }

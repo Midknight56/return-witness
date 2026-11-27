@@ -10,7 +10,7 @@ private struct PairKey: Hashable {
   let view: View
 }
 
-public func pairObservations(_ rentalId: String, observations: [PartObservation]) -> [ObservationPair] {
+public func pairObservations(_ rentalId: String, observations: [PartObservation], kit: Kit? = nil) -> [ObservationPair] {
   var positions: [PairKey: Int] = [:]
   var pairs: [ObservationPair] = []
   for observation in observations where observation.rentalId == rentalId {
@@ -26,5 +26,13 @@ public func pairObservations(_ rentalId: String, observations: [PartObservation]
       pairs[index][keyPath: phase] = observation
     }
   }
-  return pairs
+  guard let kit else { return pairs }
+  let partOrder = Dictionary(kit.parts.enumerated().map { ($0.element.partId, $0.offset) },
+                             uniquingKeysWith: { _, last in last })
+  func order(_ pair: ObservationPair) -> (Int, Int) {
+    guard let part = partOrder[pair.partId] else { return (kit.parts.count, 0) }
+    let views = kit.parts[part].views
+    return (part, views.firstIndex(of: pair.view) ?? views.count)
+  }
+  return pairs.sorted { order($0) < order($1) }
 }

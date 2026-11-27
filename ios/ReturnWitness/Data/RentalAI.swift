@@ -203,11 +203,14 @@ extension AppModel {
 
   func loggedSend(_ request: SendRequest) -> Bool {
     guard request.owner == rentalOwner, request.shop == workspace?.createdAt else { return false }
-    return confirm(feature: request.feature, id: request.id.uuidString.lowercased(), text: request.text)
+    return confirm(feature: request.feature, id: request.id.uuidString.lowercased(), text: request.text,
+                   files: request.files)
   }
 
-  func confirm(feature: String, id: String, text: String) -> Bool {
-    payloads.contains { $0.attemptId == id && $0.feature == feature && $0.payloadSha256 == Self.sha(text) }
+  func confirm(feature: String, id: String, text: String, files: [FilePart] = []) -> Bool {
+    guard let record = payloads.first(where: { $0.attemptId == id && $0.feature == feature }),
+          record.contentBytes == text.utf8.count + files.reduce(0, { $0 + $1.data.count }) else { return false }
+    return record.payloadSha256 == Self.sendFingerprint(text: text, files: files)
   }
 
   /// The router's device retry adds a rule to its prompt. Cloud retries send the same approved text.
@@ -216,7 +219,7 @@ extension AppModel {
     let owner = rentalOwner
     let shop = workspace?.createdAt
     for _ in 0..<2 {
-      guard !Task.isCancelled, confirm(feature: spec.id, id: sendId, text: text),
+      guard !Task.isCancelled, confirm(feature: spec.id, id: sendId, text: text, files: files),
             flags.isCloudOn, owner == rentalOwner, shop == workspace?.createdAt,
             cloudBlock(text: text, personalFields: renterValues) == nil else { throw HybridError(.cloudOff) }
       // Multiple sends can share a feature, so each task carries its own status update.
@@ -288,7 +291,8 @@ extension AppModel {
     let instruction = "\n\nUse only these observations from the picture: "  // words-ok: model instruction or log reason, never on screen
     let checks = rentalAI.checks
     let text = rentalAI.prompt(.picture) + instruction + hints
-    return await readCheckedOnDevice(.picture, text: text, generating: PictureAnswer.self) { raw, _ in
+    return await readCheckedOnDevice(featureSpec(.picture, mode: .onlyOnDevice), text: text,
+                                     generating: PictureAnswer.self) { raw, _ in
       let fields: LogicJSON = .object([
         "object": .string(raw["object"]?.text ?? ""),
         "label_text": .string(raw["label_text"]?.text ?? ""),
@@ -356,7 +360,8 @@ extension AppModel {
           let labelsJSON = try? LogicJSON.array(labels.map(LogicJSON.string)).jsonText() else { return nil }
     let text = rentalAI.prompt(.noteMarks, values: ["note": note, "part_labels": labelsJSON])
     let checks = rentalAI.checks
-    return await readCheckedOnDevice(.noteMarks, text: text, generating: NoteMarksAnswer.self, ignoreOmitted: { quote in
+    return await readCheckedOnDevice(featureSpec(.noteMarks, mode: .onlyOnDevice), text: text,
+                                     generating: NoteMarksAnswer.self, ignoreOmitted: { quote in
       checks.isNoDamageNoteQuote(note, quote: quote)
     }) { raw, requireGrounded in
       let input = LogicJSON.object(["marks": .array(raw["marks"]?.array ?? [])])
@@ -372,7 +377,8 @@ extension AppModel {
     let text = rentalAI.prompt(.comparePart, values: ["out": out, "back": back])
     let checks = rentalAI.checks
     let markLimit = markTextLimit
-    return await readCheckedOnDevice(.comparePart, text: text, generating: ComparePartAnswer.self) { raw, requireGrounded in
+    return await readCheckedOnDevice(featureSpec(.comparePart, mode: .onlyOnDevice), text: text,
+                                     generating: ComparePartAnswer.self) { raw, requireGrounded in
       let same = raw["same"] == .null ? nil : raw["same"]
       let input = LogicJSON.object([
         "same": same ?? .bool(false),
@@ -397,10 +403,12 @@ extension LogicJSON {
   }
 }
 
-private extension FeatureSpec {
+extension FeatureSpec {
   var onlyOnDevice: Self {
     var local = self
     local.mode = .onlyOnDevice
+    // A missing source on a rejected reply can make the router pin its retry to cloud.
+    local.cloudModels = []
     return local
   }
 }

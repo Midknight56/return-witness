@@ -2,6 +2,7 @@ import Foundation
 import HybridKit
 import HybridKitTesting
 import Testing
+import UIKit
 @testable import ReturnWitness
 
 @MainActor
@@ -56,6 +57,46 @@ struct CaptureReadsTests {
     (rig.app.ai.backend as? FakeBackend)?.setAvailability(.deviceNotEligible)
     #expect(await rig.app.readNoteMarks("Rim dent", labels: ["Plate"]) == nil)
     #expect((rig.app.ai.backend as? FakeBackend)?.requests.isEmpty == true)
+  }
+
+  @Test func deviceReadWithUnreportedSourceNeverRetriesInCloud() async throws {
+    let raw = #"{"body":"Thank you for renting with us."}"#
+    let rig = Rig(steps: [.answer(raw, source: .byApp), .answer(raw, source: .inCloud)])
+    defer { rig.fixture.cleanUp() }
+    enableRentalCloud(rig.app)
+    let backend = try #require(rig.app.ai.backend as? FakeBackend)
+    let model = try #require(rig.app.config.modelList(ModelLists.heavyKey).first)
+    let spec = rig.app.featureSpec(.packet, mode: .onlyOnDevice, models: [model])
+
+    _ = await rig.app.readOnDevice(spec, text: "Write a closing", generating: PacketAnswer.self) { _ in nil }
+    #expect(backend.requests.map(\.route) == [.device])
+  }
+
+  @Test func aPhotoSendRequiresApprovalForTheExactAttachment() async throws {
+    let raw = #"{"object":"Camera body","label_text":"","marks":[]}"#
+    let rig = Rig(steps: [.answer(raw, source: .inCloud), .answer(raw, source: .inCloud)])
+    defer { rig.fixture.cleanUp() }
+    enableRentalCloud(rig.app)
+    let backend = try #require(rig.app.ai.backend as? FakeBackend)
+    func photo(_ color: UIColor) -> FilePart {
+      let data = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).pngData { context in
+        color.setFill()
+        context.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
+      }
+      return FilePart(mimeType: "image/png", data: data, label: "Camera body")
+    }
+
+    let approved = try #require(rig.app.pictureRequest(photo(.black), label: "Camera body"))
+    #expect(await rig.app.readPictureInCloud(approved) == nil)
+    #expect(backend.requests.isEmpty)
+    try #require(rig.app.recordSend(approved))
+    let spec = rig.app.featureSpec(.picture, mode: .onlyInCloud, models: [approved.modelName])
+    _ = try? await rig.app.readInCloud(spec, text: approved.text, files: [photo(.white)],
+                                     sendId: approved.id.uuidString.lowercased(), check: { $0 })
+    #expect(backend.requests.isEmpty)
+
+    #expect(await rig.app.readPictureInCloud(approved)?.side == .cloud)
+    #expect(backend.requests.map(\.files) == [approved.files])
   }
 }
 

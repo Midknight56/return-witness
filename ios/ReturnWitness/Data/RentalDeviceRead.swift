@@ -5,24 +5,24 @@ import ReturnWitnessLogic
 
 extension AppModel {
   func readCheckedOnDevice<T: Generable>(
-    _ feature: RentalFeature, text: String, generating type: T.Type,
+    _ spec: FeatureSpec, text: String, generating type: T.Type,
     ignoreOmitted: @escaping @Sendable (String) -> Bool = { _ in false },
     check: @escaping @Sendable (LogicJSON, Bool) -> LogicJSON?
   ) async -> RentalAnswer? {
     let owner = rentalOwner
     let shop = workspace?.createdAt
+    guard let feature = RentalFeature(rawValue: spec.id) else { return nil }
     let file = URL(fileURLWithPath: feature.schema).lastPathComponent
     guard let list = feature.deviceRepairList, let strict = guards[file],
           let shape = RentalDeviceRead(strict, allowMissingMarkKind: feature == .noteMarks),
           await deviceReadReady(), owner == rentalOwner, shop == workspace?.createdAt else { return nil }
     let checks = rentalAI.checks
-    let spec = featureSpec(feature, mode: .onlyOnDevice)
     let read: @Sendable (JSONValue) -> LogicJSON? = { value in
       shape.fields(value, pictureChecks: feature == .picture ? checks : nil)
     }
     let rule = "Use the requested fields and copy evidence exactly." // words-ok: model instruction
     func run(_ prompt: String) async -> Answer<JSONValue>? {
-      await ai.router.runChecked(spec, prompt: prompt, schema: shape.guardFile, check: { value in
+      await ai.router.runChecked(spec.onlyOnDevice, prompt: prompt, schema: shape.guardFile, check: { value in
         if let raw = read(value), check(raw, false) != nil { return .pass }
         return .reject(reason: "schema", rule: rule)
       }).answer
@@ -58,7 +58,7 @@ extension AppModel {
     }
     var guidedSpec = spec
     guidedSpec.instructions = rentalAI.instructions(feature, guided: true)
-    let guided = await ai.router.run(guidedSpec, prompt: text, generating: type) { answer in
+    let guided = await ai.router.run(guidedSpec.onlyOnDevice, prompt: text, generating: type) { answer in
       assessGuided(answer) == nil ? .reject(reason: "schema", rule: rule) : .pass
     }
 

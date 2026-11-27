@@ -1,5 +1,6 @@
 import Foundation
 import HybridKit
+import ReturnWitnessLogic
 
 extension AppModel {
   var cloudCountries: [String] {
@@ -104,12 +105,25 @@ extension AppModel {
             cloudBlock(text: request.text, personalFields: renterValues) == nil else { return false }
     }
     let record = PayloadLogRec(attemptId: request.id.uuidString.lowercased(), feature: request.feature, at: Dates.stamp(),
-                               payloadSha256: Self.sha(request.text),
+                               payloadSha256: Self.sendFingerprint(text: request.text, files: request.files),
                                contentBytes: request.text.utf8.count + request.files.reduce(0) { $0 + $1.data.count },
                                displayText: request.text)
     guard commitPrivate([("payload_log", record.attemptId, record)]) else { return false }
     try? privateStore.remove(payloads.dropFirst(Self.payloadLimit).map { ("payload_log", $0.attemptId) })
     reload()
     return true
+  }
+
+  static func sendFingerprint(text: String, files: [FilePart]) -> String {
+    guard !files.isEmpty else { return sha(text) }
+    let attachments = files.map { file in
+      LogicJSON.object([
+        "type": .string(file.mimeType),
+        "label": file.label.map(LogicJSON.string) ?? .null,
+        "data": .string(file.data.base64EncodedString()),
+      ])
+    }
+    let payload = LogicJSON.object(["text": .string(text), "files": .array(attachments)])
+    return sha(try! payload.jsonText())
   }
 }
