@@ -51,9 +51,10 @@ Open **More**, then **On device model** to check your device. Press **Get the mo
 
 - **Cloud help** is optional. Use **What goes up** to review what can be sent.
 - **Delete my data** opens **Delete your data**. Stop there to keep the data. **Next** opens the last screen with **Type: Delete my data** and **Delete**.
+- Optional cloud step, where **Cloud help** is offered: before step 6, press **More** and turn on **Cloud help**. At step 7, press **Compare kit** on **Pair board** and press **Send** in **What goes up**. **Compare kit** is there only until you close the rental. Reading marks from a note and **Compare part** use only the model on this device, so type the note by hand if the device has none.
 - If the renter declines to sign, press **Close rental**. Enter `Renter declined to sign` in **Why are you closing without all signatures?**. Press **Close rental** again. The packet keeps the reason under **Reason for closing**.
 
 ## Android and iPhone
 
-- Android. Enter a **Shop name** and press **Start my workspace**. Use **Kits** and **New kit** to make the eight part kit in step 3. Use **More**, then **On device model** to check the model on the phone.
+- Android. Enter a **Shop name** and press **Start my workspace**. Use **Kits** and **New kit** to make the eight part kit in step 3. At return, after “Both signed”, press **Done**, then **Close rental**. Use **More**, then **On device model** to check the model on the phone.
 - iPhone. Build it from this repo (**iPhone** in `README.md`). Use **More**, then **On device model** to check whether the phone can use its own model. In Safari, use the web steps above and press **Type** to record details by hand if the browser cannot read a picture.
