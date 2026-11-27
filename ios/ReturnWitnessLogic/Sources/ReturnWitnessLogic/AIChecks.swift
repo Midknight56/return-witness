@@ -70,21 +70,28 @@ public struct AIChecks: Sendable {
     }
     guard !requireGroundedMark || marks.isEmpty || !grounded.isEmpty else { return nil }
     let noteWords = comparisonWords.contentWords(note)
+    let onlyLabel = device && labels.count == 1 ? labels.first : nil
+    let cardLabel = onScreenLabel.flatMap { card in
+      labels.first { $0.utf8.elementsEqual(card.utf8) }
+    }
     let checked: [LogicJSON] = grounded.compactMap { mark, missingKind in
       guard var fields = mark.object, let original = fields["text"]?.text, let label = fields["part_label"]?.text,
             !device || !comparisonWords.onlyNoDamageClauses(original) else { return nil }
       let quote = checkedQuote(original, device: device)
       guard !LogicText.isBlank(quote) else { return nil }
+      let isKnownLabel = labels.contains { $0.utf8.elementsEqual(label.utf8) }
       let needsPick: Bool
-      if missingKind || !labels.contains(where: { $0.utf8.elementsEqual(label.utf8) }) {
-        needsPick = true
-      } else if let onScreenLabel, onScreenLabel.utf8.elementsEqual(label.utf8) {
+      if let onlyLabel {
+        fields["part_label"] = .string(onlyLabel)
+        needsPick = false
+      } else if let cardLabel, cardLabel.utf8.elementsEqual(label.utf8) || (device && !isKnownLabel) {
         let quoteWords = comparisonWords.contentWords(quote)
-        needsPick = !comparisonWords.namesPart(label, in: quoteWords, allowTypo: false) && labels.contains {
-          !$0.utf8.elementsEqual(label.utf8) && comparisonWords.namesPart($0, in: quoteWords, allowTypo: false)
+        needsPick = !comparisonWords.namesPart(cardLabel, in: quoteWords, allowTypo: false) && labels.contains {
+          !$0.utf8.elementsEqual(cardLabel.utf8) && comparisonWords.namesPart($0, in: quoteWords, allowTypo: false)
         }
+        if !needsPick { fields["part_label"] = .string(cardLabel) }
       } else {
-        needsPick = !comparisonWords.namesPart(label, in: noteWords, allowTypo: device)
+        needsPick = missingKind || !isKnownLabel || !comparisonWords.namesPart(label, in: noteWords, allowTypo: device)
       }
       fields["text"] = .string(quote)
       if !missingKind, let kind = fields["kind"] {

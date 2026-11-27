@@ -21,6 +21,37 @@ struct CaptureReadsTests {
     #expect(answer.notices.isEmpty)
   }
 
+  @Test(arguments: [
+    (["Camera body"], "Camera body" as String?),
+    (["Camera body"], nil),
+    (["Camera body", "Lens"], "Camera body"),
+  ])
+  func captureNoteUsesTheKnownPartWhenTheDeviceLabelIsUnrecognized(labels: [String], card: String?) async throws {
+    let raw = #"{"marks":[{"part_label":"Grip","text":"Small scratch","kind":"scratch"}]}"#
+    let rig = readingRig(raw, retry: false)
+    defer { rig.fixture.cleanUp() }
+    let answer = try #require(await rig.app.readNoteMarks(
+      "Small scratch by the grip", labels: labels, onScreenLabel: card
+    ))
+    let mark = try #require(answer.value["marks"]?.array?.first)
+    #expect(mark["text"] == .string("Small scratch"))
+    #expect(mark["part_label"] == .string("Camera body"))
+    #expect(mark["needs_pick"] == .bool(false))
+  }
+
+  @Test func captureNoteStillAsksForAPartWithSeveralPartsAndNoCard() async throws {
+    let raw = #"{"marks":[{"part_label":"Grip","text":"Small scratch","kind":"scratch"}]}"#
+    let rig = readingRig(raw, retry: false)
+    defer { rig.fixture.cleanUp() }
+    let answer = try #require(await rig.app.readNoteMarks(
+      "Small scratch by the grip", labels: ["Camera body", "Lens"]
+    ))
+    let mark = try #require(answer.value["marks"]?.array?.first)
+    #expect(mark["text"] == .string("Small scratch"))
+    #expect(mark["part_label"] == .string("Grip"))
+    #expect(mark["needs_pick"] == .bool(true))
+  }
+
   @Test(arguments: [false, true])
   func pictureUsesACheckedProposal(retry: Bool) async throws {
     let good = #"{"object":"Plate","label_text":"RIM","marks":[]}"#

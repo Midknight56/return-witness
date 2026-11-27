@@ -44,7 +44,7 @@ struct DeviceRepairReplayTests {
   }
 
   @Test(arguments: [["Camera body"], ["Camera body", "Lens"]])
-  func phoneMarksWithoutKindsStillAskForAPart(labels: [String]) async {
+  func phoneMarksWithoutKindsAskWhenSeveralPartsArePossible(labels: [String]) async {
     let raw = #"{"marks":[{"part_label":"Camera body","text":"bag zipper broken"},{"part_label":"Lens","text":"lens cap missing"}]}"#
     let rig = replay(raw)
     defer { rig.fixture.cleanUp() }
@@ -53,7 +53,9 @@ struct DeviceRepairReplayTests {
     let marks = answer?.value["marks"]?.array
     #expect(marks?.map { $0["text"]?.text } == ["bag zipper broken", "lens cap missing"])
     #expect(marks?.map { $0["kind"]?.text } == ["other", "other"])
-    #expect(marks?.map { $0["needs_pick"] } == [.bool(true), .bool(true)])
+    let needsPick = labels.count > 1
+    #expect(marks?.map { $0["needs_pick"] } == [.bool(needsPick), .bool(needsPick)])
+    #expect(marks?.map { $0["part_label"]?.text } == ["Camera body", needsPick ? "Lens" : "Camera body"])
     #expect(answer?.notices == [])
   }
 
