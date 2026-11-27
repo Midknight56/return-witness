@@ -26,9 +26,7 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
     val partRefused = S("reason.part_compare_refused")
     val rental = ws.rentals().find { it.id == id }
     val kit = rental?.let { kitForRental(ws.allKits(), it) }
-    val pairs = pairObservations(id, ws.observations(id))
-    val order = kit?.parts.orEmpty().flatMap { part -> part.views.map { part.part_id to it } }
-    val sorted = pairs.sortedBy { order.indexOf(it.part_id to it.view) }
+    val pairs = pairObservations(id, ws.observations(id), kit)
     var index by rememberSaveable { mutableIntStateOf(0) }
     var zoom by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -41,7 +39,7 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
         title = S("pair.title"), onBack = { nav.systemBack() },
         bottom = { RwButton(S("missing.title"), primary = true, enabled = !busy, icon = "arrow_forward") { nav.advance(Screen.Missing(id)) } },
     ) {
-        val pair = sorted.getOrNull(index)
+        val pair = pairs.getOrNull(index)
         if (pair == null) RwText(S("pair.no_pair"))
         else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -49,7 +47,7 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
             }
             val skipped = notCountedIds(ws.observations(id), ws.revisions(id))
             RwCard {
-                RwHead(kit?.parts?.find { it.part_id == pair.part_id }?.label.orEmpty(), viewWords(pair.view))
+                RwHead(kit?.parts?.find { it.part_id == pair.part_id }?.label ?: S("capture.object"), viewWords(pair.view))
                 if (pair.out == null || pair.back == null) RwText(S("pair.no_pair"))
                 PairViews(core, pair, skipped)
                 FlowRow(
@@ -61,7 +59,7 @@ internal fun PairsScreen(core: Core, nav: NavState, id: String) {
                         message = null
                         notices = emptyList()
                     }
-                    StepLink(S("pair.next"), after = "chevron_right", enabled = index < sorted.lastIndex && !busy) {
+                    StepLink(S("pair.next"), after = "chevron_right", enabled = index < pairs.lastIndex && !busy) {
                         index++
                         message = null
                         notices = emptyList()

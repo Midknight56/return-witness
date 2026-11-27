@@ -4,6 +4,26 @@ import kotlinx.serialization.json.*
 import kotlin.test.*
 
 class PairTest {
+    @Test fun pairsFollowKitPartAndViewOrder() {
+        val out = domainRecords().record<Observation>("observations")
+        val kit = domainRecords().record<Kit>("kits")
+        val (body, charger) = kit.parts
+        val observations = listOf(
+            out.copy(part_id = "unknown-z"),
+            out.copy(part_id = charger.part_id),
+            out.copy(part_id = body.part_id, view = View.LABEL),
+            out.copy(part_id = "unknown-a"),
+            out.copy(part_id = body.part_id, view = View.OTHER),
+            out,
+        )
+
+        val pairs = pairObservations(out.rental_id, observations, kit)
+        assertEquals(listOf(
+            body.part_id to View.FRONT, body.part_id to View.LABEL, body.part_id to View.OTHER,
+            charger.part_id to View.FRONT, "unknown-z" to View.FRONT, "unknown-a" to View.FRONT,
+        ), pairs.map { it.part_id to it.view })
+    }
+
     @Test fun oneSidedAndNewestPairs() {
         val out = domainRecords().record<Observation>("observations")
         val later = out.copy(id = "out-later", at = "2026-11-20T15:01:00.000Z")

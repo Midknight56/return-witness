@@ -27,7 +27,7 @@ No login is needed for this walk.
 4. Open a rental and check out the kit. Press **New rental**, then **Open rental**. Press **Type** and **Confirm** for each part. At Mount plate, press **Camera** first and choose a picture of a plate. If **What goes up** says the cloud is closed, press **Not now**. If the reader offers details, check them. Press **Type**, enter `Flat plate` in **Note**, then press **Confirm**.
 5. Sign at checkout. Under **Staff**, press **Draw signature**, draw in the box and press **Done**. Repeat under **Renter**. Check for “Both signed.” Press **Done** below the two signatures.
 6. Check back in. Press **Check back in**. Press **Type** for each part, then **Confirm**. For Camera body, enter `Small scratch by the grip` in **Note** and **Marks** before you confirm. For Battery charger, press **Missing** before you confirm. At Mount plate, check that its **Out picture** is still there.
-7. See the pair board. **Pair board** opens after the last part. Press **Next** until you see Camera body. Check its **Out** and **Back** records. The scratch is in **Back**.
+7. See the pair board. **Pair board** opens on Camera body after the last part. Check its **Out** and **Back** records. The scratch is in **Back**. Press **Next** to see the other parts in kit order.
 8. Check the missing list. Press **Missing parts**. Battery charger shows “1 missing.”
 9. Review the unsure mark. Press **Next**. Check that **Review marks** lists the scratch as **Unsure**. Leave it there.
 10. Sign at return. Press **Next**. Under **Staff** and **Renter**, press **Draw signature**, draw and press **Done**. Check for “Both signed.”

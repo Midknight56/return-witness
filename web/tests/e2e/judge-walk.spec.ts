@@ -176,12 +176,18 @@ test('a judge can follow the web walk from the tour to More', async ({ page }, i
   await step(7, 'See the pair board', async picture => {
     await check('Pair board');
     const pair = page.getByRole('article').filter({ has: heading(page, kit.parts[0]!.label) });
-    for (let i = 1; i < kit.parts.length && !await pair.isVisible(); i++) await press('Next');
+    await expect(pair).toBeVisible();
+    await expect(button(page, 'Previous')).toBeDisabled();
     await expect(pair.getByRole('heading', { name: 'Out', exact: true })).toBeVisible();
     await expect(pair.getByRole('heading', { name: 'Back', exact: true })).toBeVisible();
     await expect(pair.getByText(scratch, { exact: true })).toBeVisible();
     await heading(page, 'Pair board').scrollIntoViewIfNeeded();
     await picture();
+    for (const part of kit.parts.slice(1)) {
+      await press('Next');
+      await check(part.label);
+    }
+    await expect(button(page, 'Next')).toBeDisabled();
   });
   await step(8, 'Check the missing list', async picture => {
     await press('Missing parts');
@@ -210,6 +216,7 @@ test('a judge can follow the web walk from the tour to More', async ({ page }, i
   await step(11, 'Close and read the packet', async picture => {
     await press('Close rental');
     await check('Return packet');
+    await expect(page.locator('article .rw-cardhead h3')).toHaveText(kit.parts.map(({ label }) => label));
     const openItems = page.locator('article section').filter({ has: heading(page, 'Open items') });
     await expect(openItems).toContainText(charger.label);
     await expect(openItems).toContainText(scratch);

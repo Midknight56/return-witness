@@ -34,7 +34,7 @@ function side(row: Observation | null, phase: 'out' | 'back', revisions: readonl
 export function PairRows({ rentalId, observations, revisions = [], kit, index, children }: {
   rentalId: string; observations: readonly Observation[]; revisions?: readonly Revision[]; kit?: Kit; index?: number; children?: ComponentChildren;
 }) {
-  const pairs = pairObservations(rentalId, observations);
+  const pairs = pairObservations(rentalId, observations, kit);
   const visible = index === undefined ? pairs : pairs.slice(index, index + 1);
   return <div class="stack">
     {!visible.length && <p>{t('pair.no_pair')}</p>}
@@ -58,7 +58,7 @@ export function PairBoard(view: RentalView) {
   const [message, setMessage] = useState('');
   const [notices, setNotices] = useState<string[]>([]);
   const [source, setSource] = useState<ChipSource>();
-  const pairs = pairObservations(rental.id, observations);
+  const pairs = pairObservations(rental.id, observations, kit);
   const selected = pairs[Math.min(index, pairs.length - 1)];
   const pending = jobs.find((job) => job.kind === 'f4_compare_kit' && job.sourceVersion?.startsWith(rental.id + ':') &&
     ['waiting', 'running', 'waiting_quota'].includes(job.status));

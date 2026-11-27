@@ -7,7 +7,7 @@ data class ObservationPair(
     val back: Observation? = null,
 )
 
-fun pairObservations(rentalId: String, observations: List<Observation>): List<ObservationPair> {
+fun pairObservations(rentalId: String, observations: List<Observation>, kit: Kit? = null): List<ObservationPair> {
     val pairs = linkedMapOf<Pair<String, View>, ObservationPair>()
     for (observation in observations) {
         if (observation.rental_id != rentalId || observation.confirmed == null) continue
@@ -24,5 +24,14 @@ fun pairObservations(rentalId: String, observations: List<Observation>): List<Ob
             }
         }
     }
-    return pairs.values.toList()
+    if (kit == null) return pairs.values.toList()
+
+    val partOrder = kit.parts.withIndex().associate { (index, part) -> part.part_id to index }
+    return pairs.values.sortedWith(compareBy(
+        { partOrder[it.part_id] ?: kit.parts.size },
+        { pair ->
+            val part = partOrder[pair.part_id]?.let(kit.parts::get)
+            part?.views?.indexOf(pair.view)?.takeIf { it >= 0 } ?: Int.MAX_VALUE
+        },
+    ))
 }

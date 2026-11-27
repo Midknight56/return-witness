@@ -43,7 +43,7 @@ internal fun PacketScreen(core: Core, nav: NavState, id: String) {
     val count = if (rental != null && kit != null) countReturn(kit, rental, ws.observations(id), ws.revisions(id)) else null
     val skipped = if (rental != null && kit != null) notCountedParts(kit, rental, ws.observations(id), ws.revisions(id)) else emptyList()
     val marks = ws.marks(id)
-    val pairs = pairObservations(id, ws.observations(id))
+    val pairs = pairObservations(id, ws.observations(id), kit)
     ObserveKitComparison(core, id)
     var draft by remember(id, report) { mutableStateOf<PacketSummary?>(null) }
     var typing by rememberSaveable(id) { mutableStateOf(false) }
@@ -263,8 +263,7 @@ private fun writePdf(
         rental.close_reason?.let { paper.line(S("packet.close_reason")); paper.line(it) }
         paper.line(S("pair.title"))
         for (pair in pairs) {
-            val part = kit.parts.find { it.part_id == pair.part_id } ?: continue
-            paper.line(part.label)
+            paper.line(kit.parts.find { it.part_id == pair.part_id }?.label ?: S("capture.object"))
             paper.line(viewWords(pair.view))
             paper.pair(core, pair.out, pair.back, skipped)
         }
