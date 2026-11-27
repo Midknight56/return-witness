@@ -48,9 +48,9 @@ class DeviceQuoteTest {
     }
 
     @Test fun dropsLeadingAndFromDeviceQuotes() {
-        assertEquals(listOf(change("dent", "dent")), compare("scratch and dent", "and dent", out = "scratch"))
-        assertEquals(listOf(change("Dent", "dent")), compare("scratch AnD Dent", "AnD Dent"))
-        assertEquals(listOf(mark("Dented rim", "dent")), noteMarks("Ring has a scratch AND Dented rim", "AND Dented rim"))
+        assertEquals(JsonArray(listOf(change("dent", "dent"))), compare("scratch and dent", "and dent", out = "scratch"))
+        assertEquals(JsonArray(listOf(change("Dent", "dent"))), compare("scratch AnD Dent", "AnD Dent"))
+        assertEquals(JsonArray(listOf(mark("Dented rim", "dent"))), noteMarks("Ring has a scratch AND Dented rim", "AND Dented rim"))
     }
 
     @Test fun checksDeviceKinds() {
@@ -64,23 +64,23 @@ class DeviceQuoteTest {
             "it was a smudge" to "other", "chip 8 mm on filter ring" to "other", "❌ broken" to "other",
         )
         for ((quote, kind) in cases) {
-            assertEquals(listOf(change(quote, kind)), compare(quote, quote), quote)
-            assertEquals(listOf(mark(quote, kind)), noteMarks("Ring: $quote", quote), quote)
+            assertEquals(JsonArray(listOf(change(quote, kind))), compare(quote, quote), quote)
+            assertEquals(JsonArray(listOf(mark(quote, kind))), noteMarks("Ring: $quote", quote), quote)
         }
     }
 
     @Test fun keepsExplicitKindsAndRejectsScratchWithoutEvidence() {
-        assertEquals(listOf(change("dent", "crack")), compare("and dent", "and dent", "crack"))
-        assertEquals(listOf(change("dented rim", "other")), compare("dented rim", "dented rim", "scratch"))
-        assertEquals(listOf(mark("dented rim", "other")), noteMarks("Ring has a dented rim", "dented rim", "scratch"))
+        assertEquals(JsonArray(listOf(change("dent", "crack"))), compare("and dent", "and dent", "crack"))
+        assertEquals(JsonArray(listOf(change("dented rim", "other"))), compare("dented rim", "dented rim", "scratch"))
+        assertEquals(JsonArray(listOf(mark("dented rim", "other"))), noteMarks("Ring has a dented rim", "dented rim", "scratch"))
     }
 
     @Test fun checksOriginalQuotesAndLeavesCloudQuotesAlone() {
         assertTrue(compare("dent", "and dent").isEmpty())
         assertTrue(noteMarks("Ring has a dent", "and dent").isEmpty())
-        assertEquals(listOf(change("and dent", "other")), compare("and dent", "and dent", device = false))
+        assertEquals(JsonArray(listOf(change("and dent", "other"))), compare("and dent", "and dent", device = false))
         assertEquals(
-            listOf(mark("and dent", "other")),
+            JsonArray(listOf(mark("and dent", "other"))),
             noteMarks("Ring has a scratch and dent", "and dent", device = false),
         )
     }
