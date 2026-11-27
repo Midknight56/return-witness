@@ -71,8 +71,10 @@ public struct AIChecks: Sendable {
     guard !requireGroundedMark || marks.isEmpty || !grounded.isEmpty else { return nil }
     let noteWords = comparisonWords.contentWords(note)
     let checked: [LogicJSON] = grounded.compactMap { mark, missingKind in
-      guard var fields = mark.object, let quote = fields["text"]?.text, let label = fields["part_label"]?.text,
-            !device || !comparisonWords.onlyNoDamageClauses(quote) else { return nil }
+      guard var fields = mark.object, let original = fields["text"]?.text, let label = fields["part_label"]?.text,
+            !device || !comparisonWords.onlyNoDamageClauses(original) else { return nil }
+      let quote = checkedQuote(original, device: device)
+      guard !LogicText.isBlank(quote) else { return nil }
       let needsPick: Bool
       if missingKind || !labels.contains(where: { $0.utf8.elementsEqual(label.utf8) }) {
         needsPick = true
@@ -84,7 +86,8 @@ public struct AIChecks: Sendable {
       } else {
         needsPick = !comparisonWords.namesPart(label, in: noteWords, allowTypo: device)
       }
-      if let kind = fields["kind"] {
+      fields["text"] = .string(quote)
+      if !missingKind, let kind = fields["kind"] {
         fields["kind"] = checkedKind(kind, quote: quote, device: device)
       }
       fields["needs_pick"] = .bool(needsPick)
@@ -122,7 +125,22 @@ public struct AIChecks: Sendable {
   }
 
   private func checkedKind(_ kind: LogicJSON, quote: String, device: Bool) -> LogicJSON {
-    device && kind == .string("scratch") && !comparisonWords.namesScratch(quote) ? .string("other") : kind
+    guard device else { return kind }
+    switch kind.text {
+    case MarkKind.scratch.rawValue:
+      return comparisonWords.namesScratch(quote) ? kind : .string(MarkKind.other.rawValue)
+    case MarkKind.other.rawValue:
+      return comparisonWords.singleDamageKind(in: quote).map { .string($0.rawValue) } ?? kind
+    default:
+      return kind
+    }
+  }
+
+  private func checkedQuote(_ quote: String, device: Bool) -> String {
+    guard device, let prefix = quote.range(of: "and ", options: [.anchored, .caseInsensitive, .literal]) else {
+      return quote
+    }
+    return String(quote[prefix.upperBound...])
   }
 
   private func checkedPart(
@@ -134,10 +152,13 @@ public struct AIChecks: Sendable {
     }
     let changedNotes = back.filter { !unchanged($0) }
     let changes: [LogicJSON] = grounded.compactMap { change in
-      guard var fields = change.object, let quote = fields["quote"]?.text, let kind = fields["kind"],
-            !unchanged(quote), !(device && comparisonWords.onlyReportsReturn(quote)),
-            changedNotes.contains(where: { exactQuote(quote, in: $0, limit: limits[.quoteMaxLength]!) })
+      guard var fields = change.object, let original = fields["quote"]?.text, let kind = fields["kind"],
+            !unchanged(original), !(device && comparisonWords.onlyReportsReturn(original)),
+            changedNotes.contains(where: { exactQuote(original, in: $0, limit: limits[.quoteMaxLength]!) })
       else { return nil }
+      let quote = checkedQuote(original, device: device)
+      guard !LogicText.isBlank(quote) else { return nil }
+      fields["quote"] = .string(quote)
       fields["kind"] = checkedKind(kind, quote: quote, device: device)
       return .object(fields)
     }

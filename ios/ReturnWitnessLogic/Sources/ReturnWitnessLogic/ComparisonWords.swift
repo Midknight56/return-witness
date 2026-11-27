@@ -53,6 +53,19 @@ struct ComparisonWords: Decodable, Sendable {
     !scratchWords.isDisjoint(with: contentWords(quote.precomposedStringWithCanonicalMapping))
   }
 
+  func singleDamageKind(in quote: String) -> MarkKind? {
+    let kinds: [MarkKind] = contentWords(quote.precomposedStringWithCanonicalMapping).compactMap { word in
+      switch word {
+      case "dent", "dents", "dented": return .dent
+      case "crack", "cracks", "cracked": return .crack
+      case "missing": return .missingPiece
+      case "dirt", "dirty", "stain", "stained", "sand": return .dirt
+      default: return scratchWords.contains(word) ? .scratch : nil
+      }
+    }
+    return kinds.count == 1 ? kinds[0] : nil
+  }
+
   func onlyReportsReturn(_ quote: String) -> Bool {
     let words = LogicText.trim(quote).lowercased()
       .replacingOccurrences(of: #"[.!?]+$"#, with: "", options: .regularExpression)

@@ -6,6 +6,20 @@ import Testing
 
 @MainActor
 struct CaptureReadsTests {
+  @Test func captureNoteOffersTheDeviceQuoteAndNamedKind() async throws {
+    let raw = #"{"marks":[{"part_label":"Ring","text":"AND Dented rim","kind":"other"}]}"#
+    let rig = readingRig(raw, retry: false)
+    defer { rig.fixture.cleanUp() }
+    let answer = try #require(await rig.app.readNoteMarks(
+      "Ring has a scratch AND Dented rim", labels: ["Ring"], onScreenLabel: "Ring"
+    ))
+    let mark = try #require(answer.value["marks"]?.array?.first)
+    #expect(mark["text"] == .string("Dented rim"))
+    #expect(mark["kind"] == .string("dent"))
+    #expect(mark["needs_pick"] == .bool(false))
+    #expect(answer.notices.isEmpty)
+  }
+
   @Test(arguments: [false, true])
   func pictureUsesACheckedProposal(retry: Bool) async throws {
     let good = #"{"object":"Plate","label_text":"RIM","marks":[]}"#

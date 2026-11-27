@@ -126,7 +126,7 @@ struct AIChecksTests {
       let checked = checks.checkF2(answer, note: note, labels: [label], device: true, requireGroundedMark: true,
                                    onScreenLabel: label)
       var ticked = mark
-      ticked["kind"] = .string(scratchKind ?? kind)
+      ticked["kind"] = .string(item["device_kind"]?.text ?? scratchKind ?? kind)
       ticked["needs_pick"] = .bool(false)
       let expected: [LogicJSON] = item["keep"] == .bool(true) ? [.object(ticked)] : []
       #expect(checked?["marks"] == .array(expected), "\(note)")
@@ -155,6 +155,46 @@ struct AIChecksTests {
         .object(["quote": .string(quote), "kind": .string("scratch"), "status": .string("unsure")]),
       ]), "\(back)")
     }
+  }
+
+  @Test func deviceQuotesDropOnlyAGroundedLeadingAnd() throws {
+    let device = try LogicJSON(json: #"{"same":false,"changes":[{"quote":"AnD Dent","kind":"crack"}]}"#)
+    let shortened = try LogicJSON(json: #"[{"quote":"Dent","kind":"crack","status":"unsure"}]"#)
+    let original = try LogicJSON(json: #"[{"quote":"AnD Dent","kind":"crack","status":"unsure"}]"#)
+    #expect(checks.checkF3(device, back: "scratch AnD Dent", device: true)?["changes"] == shortened)
+    #expect(checks.checkF3(device, back: "Dent", device: true)?["changes"] == .array([]))
+    #expect(checks.checkF3(device, back: "scratch AnD Dent")?["changes"] == original)
+
+    let mark = try LogicJSON(json: #"{"marks":[{"part_label":"Ring","text":"AND Dented rim","kind":"other"}]}"#)
+    let expected = try LogicJSON(json: #"[{"part_label":"Ring","text":"Dented rim","kind":"dent","needs_pick":false}]"#)
+    let cloud = try LogicJSON(json: #"[{"part_label":"Ring","text":"AND Dented rim","kind":"other","needs_pick":false}]"#)
+    let note = "Ring has a scratch AND Dented rim"
+    #expect(checks.checkF2(mark, note: note, labels: ["Ring"], device: true)?["marks"] == expected)
+    #expect(checks.checkF2(mark, note: "Ring has a Dented rim", labels: ["Ring"], device: true)?["marks"] == .array([]))
+    #expect(checks.checkF2(mark, note: note, labels: ["Ring"])?["marks"] == cloud)
+  }
+
+  @Test(arguments: [
+    ("dent", "dent"), ("dents", "dent"), ("dented", "dent"),
+    ("crack", "crack"), ("cracks", "crack"), ("cracked", "crack"),
+    ("scratch", "scratch"), ("scratches", "scratch"), ("scratched", "scratch"),
+    ("missing", "missing_piece"),
+    ("dirt", "dirt"), ("dirty", "dirt"), ("stain", "dirt"), ("stained", "dirt"), ("sand", "dirt"),
+    ("scratch and dent", "other"), ("it was a smudge", "other"), ("chip 8 mm on filter ring", "other"),
+    ("❌ broken", "other"), ("brandy and sandstone", "other"),
+  ])
+  func deviceOtherNeedsExactlyOneDamageWord(quote: String, kind: String) {
+    let change = LogicJSON.object(["quote": .string(quote), "kind": .string("other")])
+    let answer = LogicJSON.object(["same": .bool(false), "changes": .array([change])])
+    let expectedChange = LogicJSON.object(["quote": .string(quote), "kind": .string(kind), "status": .string("unsure")])
+    #expect(checks.checkF3(answer, back: quote, device: true)?["changes"] == .array([expectedChange]))
+
+    let mark = LogicJSON.object(["part_label": .string("Ring"), "text": .string(quote), "kind": .string("other")])
+    let note = LogicJSON.object(["marks": .array([mark])])
+    let expectedMark = LogicJSON.object([
+      "part_label": .string("Ring"), "text": .string(quote), "kind": .string(kind), "needs_pick": .bool(false),
+    ])
+    #expect(checks.checkF2(note, note: "Ring: \(quote)", labels: ["Ring"], device: true)?["marks"] == .array([expectedMark]))
   }
 
   @Test func kitComparisons() throws {

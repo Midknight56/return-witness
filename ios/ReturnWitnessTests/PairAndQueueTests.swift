@@ -1,11 +1,33 @@
 import Foundation
 import HybridKit
 import HybridKitTesting
+import ReturnWitnessLogic
 import Testing
 @testable import ReturnWitness
 
 @MainActor
 struct PairAndQueueTests {
+  @Test func partCompareSavesTheDeviceQuoteAndNamedKind() async throws {
+    // rw-compare-c02
+    let raw = #"{"same":false,"changes":[{"quote":"and dent","kind":"other"}]}"#
+    let rig = readingRig(raw, retry: false)
+    defer { rig.fixture.cleanUp() }
+    let (kit, id) = try rentalSample(rig.app)
+    let part = try #require(kit.parts.first)
+    let out = CaptureDraft(confirmed: .init(labelText: "", note: "scratch", present: true, count: 1))
+    _ = try #require(rig.app.saveCapture(id, phase: .out, part: part.partId, view: .front, draft: out))
+    try #require(rig.app.startReturn(id))
+    let back = CaptureDraft(confirmed: .init(labelText: "", note: "scratch and dent", present: true, count: 1))
+    _ = try #require(rig.app.saveCapture(id, phase: .back, part: part.partId, view: .front, draft: back))
+    let pair = try #require(rig.app.rentalView(id)?.pairs.first { $0.partId == part.partId && $0.view == .front })
+    let answer = try #require(await rig.app.comparePart(id, pair: pair))
+    let mark = try #require(rig.app.rentalView(id)?.marks.first)
+    #expect(mark.text == "dent")
+    #expect(mark.kind == .dent)
+    #expect(mark.status == .unsure)
+    #expect(answer.notices.isEmpty)
+  }
+
   @Test(arguments: [false, true])
   func partCompareOnlyKeepsQuotedChanges(retry: Bool) async {
     let good = #"{"same":false,"changes":[{"quote":"Bent rim","kind":"dent"},{"quote":"Rim dent","kind":"dent"}]}"#
