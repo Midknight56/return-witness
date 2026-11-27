@@ -1,6 +1,6 @@
 # Phone reply bank, November 26, 2026
 
-The bank contains 85 rows. The first 54 cover distinct input and reply sequences from 82 Return Witness probe runs. They use the initial, recount-1, top-level and sweep-pick logs. The recount-2 folder has no Return Witness log. The first-try rerun is for Count My Hours.
+The bank contains 85 rows. The first 54 cover distinct input and reply sequences from 82 Return Witness probe runs. They use the initial, first recount, top level and pick rerun logs. The second recount folder has no Return Witness log. The first try rerun is for Count My Hours.
 
 ## Sweep 2
 
