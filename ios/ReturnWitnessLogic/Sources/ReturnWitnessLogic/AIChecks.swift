@@ -77,12 +77,27 @@ public struct AIChecks: Sendable {
     return .object(["marks": .array(checked)])
   }
 
-  public func checkF3(_ answer: LogicJSON, back: String, out: String = "", requireGroundedChange: Bool = false) -> LogicJSON? {
+  public func checkF3(
+    _ answer: LogicJSON, back: String, out: String = "", device: Bool = false, requireGroundedChange: Bool = false
+  ) -> LogicJSON? {
     guard schemas.isValid(answer, schema: "ai/f3_compare_part.schema.json") else { return nil }
     let grounded = groundedChanges(answer, back: [back])
     // A device read can retry a bad quote. A grounded quote can still describe no new damage.
     guard !requireGroundedChange || !grounded.isEmpty || answer["changes"]?.array?.isEmpty == true else { return nil }
-    return .object(checkedPart(answer, grounded: grounded, out: [out], back: [back]))
+    var checked = checkedPart(answer, grounded: grounded, out: [out], back: [back])
+    if device {
+      checked["changes"] = .array((checked["changes"]?.array ?? []).map { change in
+        guard var fields = change.object, fields["kind"]?.text == "scratch",
+              let quote = fields["quote"]?.text else { return change }
+        let words = comparisonWords.contentWords(quote)
+        let chipWords = ["chip", "chipped", "chips"]
+        let scratchWords = ["scratch", "scratched", "scratches", "scratching"]
+        guard words.contains(where: chipWords.contains), !words.contains(where: scratchWords.contains) else { return change }
+        fields["kind"] = .string("other")
+        return .object(fields)
+      })
+    }
+    return .object(checked)
   }
 
   public func checkF4(_ answer: LogicJSON, kit: [PartNotes], fallback: LogicJSON) -> LogicJSON {

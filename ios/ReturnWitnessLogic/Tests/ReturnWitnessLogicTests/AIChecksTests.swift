@@ -51,6 +51,67 @@ struct AIChecksTests {
     }
   }
 
+  @Test func phoneBankChipMisclassifiedAsScratchBecomesOther() throws {
+    let recorded = try Fixtures.cases("phone-bank/compare").first {
+      $0["id"]?.text == "rw-compare-09" && $0["raw"]?.array?.first?.text?.contains("chip 8 mm on filter ring") == true
+    }
+    let item = try #require(recorded)
+    let answerText = try #require(item["raw"]?.array?.first?.text)
+      .replacingOccurrences(of: "```json", with: "").replacingOccurrences(of: "```", with: "")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    let answer = try LogicJSON(json: answerText)
+    let back = try #require(item["input"]?["back"]?.text)
+    let checked = try #require(checks.checkF3(answer, back: back, device: true))
+    #expect(checked["changes"]?.array?.first?["quote"] == .string("chip 8 mm on filter ring"))
+    #expect(checked["changes"]?.array?.first?["kind"] == .string("other"))
+  }
+
+  @Test func replaysPhoneBankCompareAnswers() throws {
+    var replayed = 0
+    for item in try Fixtures.cases("phone-bank/compare") {
+      guard let raw = item["raw"]?.array?.first?.text,
+            let back = item["input"]?["back"]?.text,
+            let out = item["input"]?["out"]?.text else { continue }
+      let answerText = raw.replacingOccurrences(of: "```json", with: "")
+        .replacingOccurrences(of: "```", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+      let answer = try LogicJSON(json: answerText)
+      guard let checked = checks.checkF3(answer, back: back, out: out, device: true) else { continue }
+      let expected = try #require(item["expect"]?["changes"]?.array)
+      #expect(checked["changes"] == .array(expected), "\(item["id"]?.text ?? "case")")
+      replayed += 1
+    }
+    #expect(replayed == 18)
+  }
+
+  @Test func replaysPhoneBankNoteMarkAnswers() throws {
+    var replayed = 0
+    for item in try Fixtures.cases("phone-bank/notemarks") {
+      guard let raw = item["raw"]?.array?.first?.text, let note = item["input"]?["note"]?.text,
+            let labels = item["input"]?["parts"]?.array?.compactMap(\.text) else { continue }
+      let answerText = raw.replacingOccurrences(of: "```json", with: "")
+        .replacingOccurrences(of: "```", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+      let answer = try LogicJSON(json: answerText)
+      guard let checked = checks.checkF2(
+        answer, note: note, labels: labels, device: true, onScreenLabel: item["input"]?["current"]?.text
+      ) else { continue }
+      #expect(checked["marks"] == item["expect"]?["marks"], "\(item["id"]?.text ?? "case")")
+      replayed += 1
+    }
+    #expect(replayed == 21)
+  }
+
+  @Test func replaysPhoneBankPictureAnswers() throws {
+    var replayed = 0
+    for item in try Fixtures.cases("phone-bank/picture") {
+      guard item["expect"]?["proposal"] != .null, let raw = item["raw"]?.array?.first?.text else { continue }
+      let answer = try LogicJSON(json: raw)
+      guard let checked = checks.checkF1(answer) else { continue }
+      #expect(checked["proposal"] == item["expect"]?["proposal"], "\(item["id"]?.text ?? "case")")
+      replayed += 1
+    }
+    #expect(replayed == 4)
+  }
+
   @Test func kitComparisons() throws {
     for (index, item) in try Fixtures.cases("ai/f4_kits").enumerated() {
       let kit = try #require(item["kit"]).decode([PartNotes].self)
