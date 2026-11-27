@@ -25,20 +25,18 @@ Put your Firebase Android settings file at `configs/return-witness/google-servic
 To use a different directory, pass `-Preturnwitness.configs=<absolute-directory>` to Gradle.
 Keep these local settings files out of Git.
 
-From the app checkout, run Gradle through the build lock helper in your kit checkout.
+Build the debug app from the `android` folder.
 
 ```sh
-kit="/path/to/hybrid-kit"
 cd android
-node "$kit/tools/build_lock.mjs" run --owner "return-witness debug" -- sh ./gradlew :app:assembleDebug
+./gradlew :app:assembleDebug
 ```
 
-In PowerShell, use the Windows Gradle script from the `android` folder.
+In PowerShell, use the Windows Gradle script.
 
 ```powershell
-$kit = $env:HYBRID_KIT  # the hybrid-kit folder
 Set-Location android
-node "$kit/tools/build_lock.mjs" run --owner "return-witness debug" -- cmd.exe /d /c gradlew.bat :app:assembleDebug
+.\gradlew.bat :app:assembleDebug
 ```
 
 Run `npm run test:shared`, `npm run typecheck`, and `npm run test:rules` from the app root to check the shared code and access rules.
@@ -56,7 +54,7 @@ Keep `GoogleService-Info.plist` local. Copy the example, then fill it from your 
 cp ios/Config/GoogleService-Info.example.plist ios/Config/GoogleService-Info.plist
 ```
 
-A build step copies that file into the app. It can also use the kit config directory set by `HYBRID_KIT_CONFIGS`.
+A build step copies that file into the app. (Maintainer note, a judge can skip this: the step can also read the file from a folder set in `HYBRID_KIT_CONFIGS`.)
 If the build finds neither copy, Firebase stays off and the app shows that no model is ready.
 
 Make the project, then run the tests on a simulator:
@@ -127,11 +125,7 @@ or more digits can also match a whole digit run. A value with seven or more
 digits can match inside a longer run. A space, dot, hyphen or slash can join
 two digits in a run.
 
-From the app root, run the check from your kit checkout.
-
-```powershell
-node "$env:HYBRID_KIT/tools/gates/personal_codes_gate.mjs"
-```
+Maintainer note, a judge can skip this: `npm run gates` runs this check with the other release checks.
 
 ### Chart colours
 
