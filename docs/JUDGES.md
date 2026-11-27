@@ -6,7 +6,8 @@ Return Witness records what went out with a rental kit and what came back.
 
 - Web. Open https://return-witness.web.app in Chrome on a computer or phone.
 - Android. Use Android 8 or newer. See **Install on Android** below.
-- iPhone. Open the web link in Safari.
+- iPhone. There is no TestFlight link. Build the app from this repo on a Mac with Xcode, as **iPhone** in `README.md`
+  says. It needs iOS 26 or newer. Model answers need your own Firebase config file in the build. Without a Mac, open the web link in Safari.
 
 ## Logins
 
@@ -55,4 +56,4 @@ Open **More**, then **On device model** to check your device. Press **Get the mo
 ## Android and iPhone
 
 - Android. Enter a **Shop name** and press **Start my workspace**. Use **Kits** and **New kit** to make the eight part kit in step 3. Use **More**, then **On device model** to check the model on the phone.
-- iPhone. Use the web steps above. Press **Type** to record details by hand if the browser cannot read a picture.
+- iPhone. Build it from this repo (**iPhone** in `README.md`). Use **More**, then **On device model** to check whether the phone can use its own model. In Safari, use the web steps above and press **Type** to record details by hand if the browser cannot read a picture.
