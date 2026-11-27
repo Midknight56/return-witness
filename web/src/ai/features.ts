@@ -133,7 +133,8 @@ export async function comparePartNotes(out: string, back: string) {
     { opts: { mode: 'ONLY_ON_DEVICE' } });
   if (!answer.ok) return null;
   const value = answer.value as { same: boolean | null; changes: { quote: string }[] | null };
-  const result = checkF3(answer.leftOut ? { same: value.same ?? false, changes: value.changes ?? [] } : value, back, out);
+  const result = checkF3(answer.leftOut ? { same: value.same ?? false, changes: value.changes ?? [] } : value,
+    back, out, answer.source === 'device');
   if (!result) return null;
   const notices = answer.leftOut ? readNotices(value, answer.leftOut, 'changes') : [];
   const changes = answer.leftOut

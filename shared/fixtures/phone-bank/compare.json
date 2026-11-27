@@ -1,0 +1,362 @@
+{
+  "cases": [
+    {
+      "id": "rw-compare-01",
+      "input": {
+        "out": "",
+        "back": "a new dent on the lid"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"a new dent on the lid\",\n      \"kind\": \"dent\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "a new dent on the lid",
+            "kind": "dent",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-01",
+      "input": {
+        "out": "",
+        "back": "a new dent on the lid"
+      },
+      "raw": [
+        "{\"same\":false,\"changes\":[{\"quote\":\"a new dent on the lid\",\"kind\":\"dent\"}]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "a new dent on the lid",
+            "kind": "dent",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-02",
+      "input": {
+        "out": "small scratch on the lid",
+        "back": "small scratch on the lid"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": true,\n  \"changes\": []\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-02",
+      "input": {
+        "out": "small scratch on the lid",
+        "back": "small scratch on the lid"
+      },
+      "raw": [
+        "{\"same\":true,\"changes\":[]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-03",
+      "input": {
+        "out": "small scratch on lid",
+        "back": "lid has a small scratch"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"lid has a small scratch\",\n      \"kind\": \"scratch\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-03",
+      "input": {
+        "out": "small scratch on lid",
+        "back": "lid has a small scratch"
+      },
+      "raw": [
+        "{\"same\":false,\"changes\":[{\"quote\":\"lid has a small scratch\",\"kind\":\"other\"}]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-04",
+      "input": {
+        "out": "small scratch on lid",
+        "back": "two scratches on lid"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"two scratches on lid\",\n      \"kind\": \"scratch\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "two scratches on lid",
+            "kind": "scratch",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-04",
+      "input": {
+        "out": "small scratch on lid",
+        "back": "two scratches on lid"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"two scratches on lid\",\n      \"kind\": \"other\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "two scratches on lid",
+            "kind": "other",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-05",
+      "input": {
+        "out": "dent on corner",
+        "back": "dent on corner, strap torn"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"strap torn\",\n      \"kind\": \"dirt or other\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": [
+          "Left out: strap torn"
+        ]
+      }
+    },
+    {
+      "id": "rw-compare-05",
+      "input": {
+        "out": "dent on corner",
+        "back": "dent on corner, strap torn"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"strap torn\",\n      \"kind\": \"other\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "strap torn",
+            "kind": "other",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-06",
+      "input": {
+        "out": "scratch on side",
+        "back": "no damage"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"no damage\",\n      \"kind\": \"scratch\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-06",
+      "input": {
+        "out": "scratch on side",
+        "back": "no damage"
+      },
+      "raw": [
+        "{\"same\":false,\"changes\":[{\"quote\":\"no damage\",\"kind\":\"scratch\"}]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-07",
+      "input": {
+        "out": "clean",
+        "back": "Clean."
+      },
+      "raw": [
+        "```json\n{\n  \"same\": true,\n  \"changes\": []\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-07",
+      "input": {
+        "out": "clean",
+        "back": "Clean."
+      },
+      "raw": [
+        "{\"same\":true,\"changes\":[]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-08",
+      "input": {
+        "out": "scrach on bak",
+        "back": "scratch on back"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"scratch on back\",\n      \"kind\": \"scratch\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-08",
+      "input": {
+        "out": "scrach on bak",
+        "back": "scratch on back"
+      },
+      "raw": [
+        "{\"same\":false,\"changes\":[{\"quote\":\"scratch on back\",\"kind\":\"other\"}]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-09",
+      "input": {
+        "out": "chip 2 mm on filter ring",
+        "back": "chip 8 mm on filter ring"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"chip 8 mm on filter ring\",\n      \"kind\": \"scratch\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "chip 8 mm on filter ring",
+            "kind": "other",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-09",
+      "input": {
+        "out": "chip 2 mm on filter ring",
+        "back": "chip 8 mm on filter ring"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"chip 8 mm on filter ring\",\n      \"kind\": \"other\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "chip 8 mm on filter ring",
+            "kind": "other",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-10",
+      "input": {
+        "out": "good condition",
+        "back": "smells of smoke and has sticky buttons"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"smells of smoke\",\n      \"kind\": \"dirt or other\"\n    },\n    {\n      \"quote\": \"has sticky buttons\",\n      \"kind\": \"dirt or other\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": [
+          "Left out: smells of smoke",
+          "Left out: has sticky buttons"
+        ]
+      }
+    },
+    {
+      "id": "rw-compare-10",
+      "input": {
+        "out": "good condition",
+        "back": "smells of smoke and has sticky buttons"
+      },
+      "raw": [
+        "{\"same\":false,\"changes\":[{\"quote\":\"smells of smoke\",\"kind\":\"other\"},{\"quote\":\"has sticky buttons\",\"kind\":\"other\"}]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "smells of smoke",
+            "kind": "other",
+            "status": "unsure"
+          },
+          {
+            "quote": "has sticky buttons",
+            "kind": "other",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    }
+  ]
+}

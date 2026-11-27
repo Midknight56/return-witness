@@ -75,9 +75,20 @@ fun checkF2(
     return buildJsonObject { put("marks", JsonArray(checked)) }
 }
 
-fun checkF3(answer: JsonElement?, back: String, out: String = ""): JsonObject? {
+fun checkF3(answer: JsonElement?, back: String, out: String = "", device: Boolean = false): JsonObject? {
     val part = answer.objectWithKeys("same", "changes") ?: return null
-    return readPart(part, markKinds)?.checked(listOf(out), listOf(back))
+    val checked = readPart(part, markKinds)?.checked(listOf(out), listOf(back)) ?: return null
+    if (!device) return checked
+    // A chip the phone calls a scratch keeps the person's words under the plain kind.
+    val changes = checked.getValue("changes").jsonArray.map { row ->
+        val change = row.jsonObject
+        val words = contentWords(change.getValue("quote").jsonPrimitive.content)
+        val wrong = change.getValue("kind").jsonPrimitive.content == "scratch" &&
+            words.any { it in listOf("chip", "chipped", "chips") } &&
+            words.none { it in listOf("scratch", "scratched", "scratches", "scratching") }
+        if (wrong) JsonObject(change + ("kind" to JsonPrimitive("other"))) else change
+    }
+    return JsonObject(checked + ("changes" to JsonArray(changes)))
 }
 
 fun checkF4(answer: JsonElement?, kit: List<PartNotes>, fallback: JsonObject): JsonObject {

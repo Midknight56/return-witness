@@ -102,8 +102,17 @@ function checkedPart(answer: PartAnswer, out: readonly string[], back: readonly 
   return { same: changes.length === 0 && (answer.same || unchanged), changes };
 }
 
-export function checkF3(answer: unknown, back: string, out = ''): CheckedPart | null {
-  return validPart(answer) ? checkedPart(answer, [out], [back]) : null;
+export function checkF3(answer: unknown, back: string, out = '', device = false): CheckedPart | null {
+  if (!validPart(answer)) return null;
+  const checked = checkedPart(answer, [out], [back]);
+  if (!device) return checked;
+  // A chip the phone calls a scratch keeps the person's words under the plain kind.
+  return { ...checked, changes: checked.changes.map(change => {
+    const words = contentWords(change.quote);
+    const wrong = change.kind === 'scratch' && words.some(word => ['chip', 'chipped', 'chips'].includes(word)) &&
+      !words.some(word => ['scratch', 'scratched', 'scratches', 'scratching'].includes(word));
+    return wrong ? { ...change, kind: 'other' } : change;
+  }) };
 }
 
 export function checkF4(answer: unknown, kit: readonly PartNotes[], fallback: CheckedKit): CheckedKit {

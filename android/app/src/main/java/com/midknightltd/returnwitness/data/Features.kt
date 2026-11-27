@@ -229,7 +229,7 @@ internal suspend fun Core.comparePart(id: String, pair: ObservationPair,
         put("same", data["same"]?.takeUnless { it == JsonNull } ?: JsonPrimitive(false))
         put("changes", data["changes"] as? JsonArray ?: JsonArray(emptyList()))
     } else data
-    val checked = checkF3(input, note, out)
+    val checked = checkF3(input, note, out, device = answer?.side == Side.DEVICE)
     val suggestions = checked?.compared(listOf(back)).orEmpty()
     if (answer?.repaired == true && checked != null) {
         report(answer.noticesFor("changes", "quote", suggestions.map { JsonPrimitive(it.mark.text) }.toSet()))

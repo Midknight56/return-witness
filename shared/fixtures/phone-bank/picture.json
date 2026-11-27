@@ -1,0 +1,191 @@
+{
+  "cases": [
+    {
+      "id": "rw-picture-01",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label words exact, no marks"
+      },
+      "raw": [
+        "{\"object\":\"Canon EOS 90D\",\"label_text\":\"CANON EOS 90D S/N 042117\",\"marks\":[]}"
+      ],
+      "known_wrong": "The photo shows a printed Canon EOS 90D label, but the object field identifies the camera itself. The same answer could be true of a photo of the camera and its label.",
+      "expect": {
+        "proposal": {
+          "object": "Canon EOS 90D",
+          "label_text": "CANON EOS 90D S/N 042117",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-02",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "{\"object\":\"text on white background\",\"label_text\":\"Manfrotto MT055XPRO3\",\"marks\":[],\"box_2d\": [335, 56, 635, 477]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "Manfrotto MT055XPRO3",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-03",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "{\"object\":\"camera lens information\",\"label_text\":\"SONY FE 24-70mm F2.8 GM\",\"marks\":[],\"box_2d\": [103, 44, 477, 566]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "camera lens information",
+          "label_text": "SONY FE 24-70mm F2.8 GM",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-04",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "{\"object\":\"text on white background\",\"label_text\":\"RENTAL #A-0173 PROPERTY OF HARBOUR CAMERA\",\"marks\":[]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "RENTAL #A-0173 PROPERTY OF HARBOUR CAMERA",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-05",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact or empty"
+      },
+      "raw": [
+        "{\"object\":\"text on a background\",\"label_text\":\"DeWalt DCD791 20V MAX\",\"marks\":[]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on a background",
+          "label_text": "DeWalt DCD791 20V MAX",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-06",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact or empty"
+      },
+      "raw": [
+        "{\"object\":\"text on white background\",\"label_text\":\"Bosch GLM 50 C\",\"marks\":[],\"box_2d\": [100, 43, 255, 516]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "Bosch GLM 50 C",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-07",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "serial exact or empty"
+      },
+      "raw": [
+        "{\"object\":\"text label\",\"label_text\":\"SN: 8H2K-77Q1\",\"marks\":[]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text label",
+          "label_text": "SN: 8H2K-77Q1",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-08",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "{\"object\":\"text on gray background\",\"label_text\":\"KAYAK 07\",\"marks\":[],\"box_2d\": [113, 44, 344, 513]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on gray background",
+          "label_text": "KAYAK 07",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-09",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "{\"object\":\"text on white background\",\"label_text\":\"NO. 12 TENTE 4 PLACES\",\"marks\":[],\"box_2d\": [113, 44, 465, 523]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "NO. 12 TENTE 4 PLACES",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-10",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "empty label, nothing invented"
+      },
+      "raw": [
+        "{\"object\":\"white background\",\"label_text\":\"none\",\"marks\":[]}"
+      ],
+      "expect": {
+        "proposal": null,
+        "notices": [],
+        "blank_label": false
+      }
+    }
+  ]
+}
