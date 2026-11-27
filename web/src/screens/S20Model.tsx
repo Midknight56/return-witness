@@ -3,13 +3,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import { t, Button, Sheet, SourceChip, Reading } from '../ui/parts';
 import { ScreenHead } from '../ui/frame';
-import { app, useApp, askUp, cloudOpen, runModelCheck } from '../app/core';
+import { app, useApp, askUp, cloudOpen, refreshModelGate, runModelCheck, type AppGateState } from '../app/core';
 import { go } from '../app/route';
 import { sourceSide } from '../ai/jobNote';
 import { isCheckFailed, ModelMissing } from '../ui/modelCard';
-import { plainAnswer, type GateState } from '@kit';
+import { plainAnswer } from '@kit';
 
-const WORDS: Record<GateState['kind'], string> = { no_api: 'gate.no_api', unavailable: 'gate.unavailable', downloadable: 'gate.downloadable', downloading: 'gate.downloading', available: 'gate.available', error: 'gate.error' };
+const WORDS: Record<AppGateState['kind'], string> = { checking: 'gate.checking', no_api: 'gate.no_api', unavailable: 'gate.unavailable', downloadable: 'gate.downloadable', downloading: 'gate.downloading', available: 'gate.available', error: 'gate.error' };
 
 export function ModelScreen() {
   const s = useApp();
@@ -21,12 +21,14 @@ export function ModelScreen() {
   const [stillNone, setStillNone] = useState(false);
   const checkAgain = async () => {
     setStillNone(false);
-    const st = await app.hybrid.gate.refresh();
+    const st = await refreshModelGate();
     setStillNone(st.kind === 'no_api' || st.kind === 'unavailable');
   };
   const statusWord = isCheckFailed(g) ? 'gate.check_failed' : WORDS[g.kind];
   const stillMissing = stillNone && (g.kind === 'no_api' || g.kind === 'unavailable');
-  useEffect(() => { app.telemetry.log('model_state', { platform: 'web', state: g.kind }); }, [g.kind]);
+  useEffect(() => {
+    if (g.kind !== 'checking') app.telemetry.log('model_state', { platform: 'web', state: g.kind });
+  }, [g.kind]);
   const pct = g.kind === 'downloading' ? Math.round(g.progress * 100) : 0;
   const get = async () => {
     app.telemetry.log('model_get_start', { platform: 'web' });
@@ -50,7 +52,7 @@ export function ModelScreen() {
     <section data-screen="S20" class="stack">
       <ScreenHead title={t('more.model')} back={() => go('more')} />
       <div class="card" data-gate={g.kind}>
-        <strong id="gate-words">{t(statusWord, { pct })}</strong>
+        <strong id="gate-words" aria-live="polite">{t(statusWord, { pct })}</strong>
         {g.kind === 'downloading' && <div class="bar" role="progressbar" aria-labelledby="gate-words" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ '--fill': `${pct}%` }} /></div>}
         {g.kind === 'no_api' && <Button onClick={() => setHelp(true)}>{t('gate.how')}</Button>}
         {g.kind === 'unavailable' && <ModelMissing />}

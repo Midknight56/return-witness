@@ -25,6 +25,7 @@ export interface Prefs {
 }
 export interface AskRequest { desc: PayloadDescription; needAnswers: boolean; resolve: (d: PreviewDecision) => void; image?: { url: string; width: number; height: number } }
 export interface ToastMsg { text: string; action?: string; onAction?: () => void }
+export type AppGateState = GateState | { kind: 'checking' };
 
 export interface AppState {
   ready: boolean;
@@ -34,7 +35,7 @@ export interface AppState {
   online: boolean;
   waiting: number;
   account: 'none' | 'anonymous' | 'google';
-  gate: GateState;
+  gate: AppGateState;
   freshFetch: boolean;
   conflicts: Array<{ key: string; change: Change }>;
   jobs: Job[];
@@ -348,7 +349,7 @@ async function cancelUnsent() {
 const emptyState = (fake: boolean): AppState => ({
   ready: false, snap: { workspace: null, jobs: [] },
   prefs: { schema_version: 1, device_id: crypto.randomUUID(), tour_done: false, private_device: 'unknown' },
-  consent: defaultConsent('pending', nowIso()), online: navigator.onLine, offline: { ready: false, noShell: false, updateReady: false }, waiting: 0, account: 'none', gate: { kind: 'no_api' },
+  consent: defaultConsent('pending', nowIso()), online: navigator.onLine, offline: { ready: false, noShell: false, updateReady: false }, waiting: 0, account: 'none', gate: { kind: 'checking' },
   freshFetch: false, conflicts: [], jobs: [], ask: null, toast: null, storageError: false, fake,
 });
 
@@ -432,11 +433,12 @@ export async function start(): Promise<void> {
     personalValues: () => storedPersonalValues(app.store),
     hasStandingYes: (feature) => app.state.consent.text_features.includes(feature),
     handlers: jobHandlers(), onFinished: mirrorJob, onRecord: logReject,
+    isModelChecking: () => app.state.gate.kind === 'checking',
     refreshAuth: app.fb ? () => app.fb!.kit.refreshAuth() : undefined, ...(languageModel !== undefined || fake ? { languageModel } : {}),
   });
   await app.hybrid.preview.load();
   app.hybrid.gate.subscribe((g) => set({ gate: g }));
-  set({ gate: await app.hybrid.gate.refresh() });
+  void refreshModelGate();
   app.hybrid.jobs.subscribe(() => { refreshWaiting(); });
 
   const deletion = await app.boot.get('deletion');
@@ -486,6 +488,16 @@ async function fetchConfig() {
     set({ freshFetch: true });
   } catch { /* failure leaves device and manual paths usable (16.A2) */ }
   finally { fetching = false; }
+}
+
+export async function refreshModelGate() {
+  set({ gate: { kind: 'checking' } });
+  const gate = await app.hybrid.gate.refresh().catch(() => ({
+    kind: 'error', reason: 'check_failed', message: t('gate.check_failed'),
+  } as const));
+  // The kit only notifies subscribers when its own state changes.
+  if (app.state.gate.kind === 'checking') set({ gate });
+  return gate;
 }
 
 export function runModelCheck(mode: 'ONLY_ON_DEVICE' | 'ONLY_IN_CLOUD' = 'ONLY_ON_DEVICE') {

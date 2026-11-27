@@ -1,11 +1,10 @@
 // The "model missing" card (3a) and the waiting card for a used up cloud limit.
 import { t, Button } from './parts';
-import { app, useApp, cloudOpen } from '../app/core';
+import { app, useApp, cloudOpen, type AppGateState } from '../app/core';
 import { time } from '../app/format';
 import { hasCloudUser, waitMessageKey } from './waitMessage';
-import type { GateState } from '@kit';
 
-export function isCheckFailed(gate: GateState): boolean {
+export function isCheckFailed(gate: AppGateState): boolean {
   return gate.kind === 'error' && gate.reason === 'check_failed';
 }
 
@@ -24,10 +23,11 @@ export function ModelMissing({ onType, onCloud }: { onType?: () => void; onCloud
   if (s.gate.kind === 'available' || s.gate.kind === 'downloading') return null;
   const cloud = !!onCloud && s.online && cloudOpen();
   const checkFailed = isCheckFailed(s.gate);
+  const checking = s.gate.kind === 'checking';
   return (
     <div class="card" data-state="model-missing">
-      <strong>{t(checkFailed ? 'gate.check_failed' : 'gate.missing')}</strong>
-      {!checkFailed && <span class="small">{gateReason(s.gate.kind)}</span>}
+      <strong>{t(checking ? 'gate.checking' : checkFailed ? 'gate.check_failed' : 'gate.missing')}</strong>
+      {!checking && !checkFailed && <span class="small">{gateReason(s.gate.kind)}</span>}
       {(onType || cloud) && <div class="row-btns">
         {onType && <Button onClick={onType}>{t('gate.type_it')}</Button>}
         {cloud && <Button onClick={onCloud}>{t('gate.use_cloud')}</Button>}
@@ -40,10 +40,11 @@ export function ReadModelCard({ onType, busy }: { onType: () => void; busy: bool
   const { gate } = useApp();
   if (gate.kind === 'available') return null;
   const checkFailed = isCheckFailed(gate);
+  const checking = gate.kind === 'checking';
   const pct = gate.kind === 'downloading' ? Math.round(gate.progress * 100) : undefined;
   return <div class="card" data-state="model-missing">
-    <strong>{t(checkFailed ? 'gate.check_failed' : 'gate.not_ready')}</strong>
-    {!checkFailed && <span class="small">{gateReason(gate.kind, pct)}</span>}
+    <strong>{t(checking ? 'gate.checking' : checkFailed ? 'gate.check_failed' : 'gate.not_ready')}</strong>
+    {!checking && !checkFailed && <span class="small">{gateReason(gate.kind, pct)}</span>}
     <div class="row-btns">
       <Button onClick={onType} disabled={busy}>{t('gate.type_it')}</Button>
       {gate.kind === 'downloadable' && <Button onClick={async () => {

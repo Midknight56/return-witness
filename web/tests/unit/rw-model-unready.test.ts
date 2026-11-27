@@ -37,9 +37,10 @@ vi.mock('preact/hooks', async (original) => ({
   },
 }));
 vi.mock('../../src/app/core', () => ({
-  app: { state: state.app, hybrid: { gate: { get: state.download, refresh: state.refresh }, router: { runChecked: state.runChecked } },
+  app: { state: state.app, hybrid: { gate: { get: state.download }, router: { runChecked: state.runChecked } },
     repo: { snap: () => ({ rentals: [] }) }, telemetry: { log: vi.fn() } },
   useApp: () => state.app, cloudOpen: () => state.cloud, guarded: (run: () => unknown) => run(),
+  refreshModelGate: state.refresh,
 }));
 vi.mock('../../src/ai/features', async (original) => ({
   ...await original<typeof import('../../src/ai/features')>(),

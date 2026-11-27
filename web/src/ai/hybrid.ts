@@ -121,6 +121,7 @@ export function createHybrid(o: {
   onRecord?: (row: LedgerRow) => void;
   refreshAuth?: () => Promise<void>;
   languageModel?: unknown;
+  isModelChecking?: () => boolean;
   now?: () => number;
   /** Dev and test builds: keep the last raw answers and router calls for the device proof receipt (trace.ts). */
   trace?: { backend: (b: AiBackend) => AiBackend; router: (r: Router) => Router };
@@ -144,7 +145,14 @@ export function createHybrid(o: {
     ...('languageModel' in o ? { languageModel: o.languageModel as never } : {}),
   });
   const backend = o.trace ? o.trace.backend(o.backend) : o.backend;
-  const base = createRouter({ backend, config, gate, features: [...features, modelTest], guard, preview, ledger, signal: o.signal, now: o.now });
+  const routerGate: ModelGate = {
+    ...gate,
+    check: (inputs, signal) => {
+      signal?.throwIfAborted();
+      return o.isModelChecking?.() ? Promise.resolve({ kind: 'unavailable' }) : gate.check(inputs, signal);
+    },
+  };
+  const base = createRouter({ backend, config, gate: routerGate, features: [...features, modelTest], guard, preview, ledger, signal: o.signal, now: o.now });
   router = o.trace ? o.trace.router(base) : base;
   const jobs = createKvJobStore(o.owner);
   const queue = createCloudQueue({
