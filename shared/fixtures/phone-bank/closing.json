@@ -45,6 +45,29 @@
           "reason": "wording"
         }
       ]
+    },
+    {
+      "id": "rw-closing-c01",
+      "input": {},
+      "raw": [
+        "{\"body\":\"Thanks for renting with us.\"}",
+        "{\"body\":\"Thanks for renting with us.\"}",
+        "{\"body\":\"Thanks for renting with us.\"}"
+      ],
+      "expect": [
+        {
+          "closing": null,
+          "reason": "wording"
+        },
+        {
+          "closing": null,
+          "reason": "wording"
+        },
+        {
+          "closing": null,
+          "reason": "wording"
+        }
+      ]
     }
   ]
 }

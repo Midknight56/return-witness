@@ -9,6 +9,9 @@ const emptyLabels = new Set(rules.empty_labels.map(placeholderWords));
 const emptyDescriptions = new Set(rules.empty_descriptions.map(placeholderWords));
 const deviceNoDamage = new Set(rules.device_no_damage_quotes);
 const deviceNoDamagePattern = new RegExp(`^(?:${rules.device_no_damage_patterns.join('|')})$`, 'u');
+const scratchWords = new Set(rules.scratch_words);
+const deviceReturnPattern = new RegExp(`^(?:${rules.device_return_pattern})$`, 'u');
+const deviceReturnExclusion = new RegExp(rules.device_return_exclusion, 'u');
 const unchangedPhrase = `(?:${rules.unchanged_phrases.join('|')})`;
 const unchangedSeparator = '[\\s,;:.!?]+';
 const unchangedPrefix = new RegExp(`^${unchangedPhrase}${unchangedSeparator}`, 'iu');
@@ -47,6 +50,20 @@ export function saysNoDamage(quote: string): boolean {
 export function saysNoDeviceDamage(quote: string): boolean {
   const normalized = quote.trim().toLowerCase().replace(/’/gu, "'").replace(/[.!?]+$/u, '').replace(/\s+/gu, ' ');
   return deviceNoDamage.has(normalized) || deviceNoDamagePattern.test(normalized);
+}
+
+export function onlyNoDamageClauses(quote: string): boolean {
+  const clauses = quote.split(/[,;.!?\n]+/u).map(clause => clause.trim()).filter(Boolean);
+  return clauses.length > 0 && clauses.every(clause => saysNoDamage(clause) || saysNoDeviceDamage(clause));
+}
+
+export function namesScratch(quote: string): boolean {
+  return contentWords(quote.normalize()).some(word => scratchWords.has(word));
+}
+
+export function onlyReportsReturn(quote: string): boolean {
+  const words = quote.trim().toLowerCase().replace(/[.!?]+$/u, '').replace(/\s+/gu, ' ');
+  return deviceReturnPattern.test(words) && !deviceReturnExclusion.test(words) && !namesScratch(words);
 }
 
 export function explicitlyRestates(before: string, quote: string): boolean {

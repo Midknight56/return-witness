@@ -42,7 +42,17 @@
   ],
   "device_no_damage_patterns": [
     "(?:i|we) (?:did not|didn't) (?:break|scratch|dent|crack|chip|damage|tear|bend|dirty|lose) (?:it|anything|anything here|any of it)",
-    "all (?:parts|pieces|feet|legs|screws|bolts|nuts|caps|lids|straps|clips|accessories) (?:are )?(?:present|accounted for)"
+    "all (?:parts|pieces|feet|legs|screws|bolts|nuts|caps|lids|straps|clips|accessories) (?:are )?(?:present|accounted for)",
+    "(?:(?:there (?:is|are|was|were) )?no|not (?:a|an|any)) (?:scratch(?:es)?|scrapes?|scuffs?|dents?|cracks?|chips?|tears?|stains?|smudges?)(?: (?:or|nor|and no) (?:scratch(?:es)?|scrapes?|scuffs?|dents?|cracks?|chips?|tears?|stains?|smudges?))*",
+    "(?:(?:it|they) (?:is|are|was|were) )?not (?:scratched|scraped|scuffed|dented|cracked|chipped|torn|stained|broken|bent|damaged)(?: (?:or|nor|and not) (?:scratched|scraped|scuffed|dented|cracked|chipped|torn|stained|broken|bent|damaged))*"
   ],
+  "scratch_words": [
+    "scratch", "scratches", "scratched", "scratching", "scrach", "scrape", "scrapes", "scraped", "scraping",
+    "scuff", "scuffs", "scuffed", "scuffing", "rayure", "rayures", "rayé", "rayée", "rayés", "rayées", "éraflure",
+    "éraflures", "rasguño", "rasguños", "rasguñado", "rasguñada", "arañazo", "arañazos", "rayón", "rayones",
+    "rayado", "rayada", "kratzer", "zerkratzt", "arranhão", "arranhões", "arranhado", "arranhada", "graffio", "graffi"
+  ],
+  "device_return_pattern": "[\\p{L}\\p{M}\\p{N}]+(?: [\\p{L}\\p{M}\\p{N}]+)* (?:(?:(?:is|are|was|were|has been|have been) )?(?:returned|found)|(?:is|are|was|were|came) back)|(?:returned|found) (?:the|a|an|my|our|your) [\\p{L}\\p{M}\\p{N}]+(?: [\\p{L}\\p{M}\\p{N}]+)*",
+  "device_return_exclusion": "(?:^| )(?:i|we|he|she|they|you|no|not|never|still|without|with|and|or|but|except|only|almost|missing|lost|loose|wet|dirty|dirt|worn|bent|broken|torn|warped|frayed|snapped|swollen|faulty|defective|holes?|marks?|defects?|break\\p{L}*|split\\p{L}*|rip\\p{L}*|damag\\p{L}*|scratch\\p{L}*|scrap\\p{L}*|scuff\\p{L}*|dent\\p{L}*|crack\\p{L}*|chip\\p{L}*|tear\\p{L}*|stain\\p{L}*|smudg\\p{L}*)(?: |$)",
   "unchanged_phrases": ["same as before", "unchanged", "as before", "no change"]
 }

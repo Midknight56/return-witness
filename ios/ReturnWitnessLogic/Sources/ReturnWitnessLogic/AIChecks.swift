@@ -71,6 +71,9 @@ public struct AIChecks: Sendable {
       } else {
         needsPick = !comparisonWords.namesPart(label, in: noteWords, allowTypo: device)
       }
+      if let kind = fields["kind"] {
+        fields["kind"] = checkedKind(kind, quote: quote, device: device)
+      }
       fields["needs_pick"] = .bool(needsPick)
       return .object(fields)
     }
@@ -84,20 +87,7 @@ public struct AIChecks: Sendable {
     let grounded = groundedChanges(answer, back: [back])
     // A device read can retry a bad quote. A grounded quote can still describe no new damage.
     guard !requireGroundedChange || !grounded.isEmpty || answer["changes"]?.array?.isEmpty == true else { return nil }
-    var checked = checkedPart(answer, grounded: grounded, out: [out], back: [back], device: device)
-    if device, let changes = checked["changes"]?.array {
-      checked["changes"] = .array(changes.map { change in
-        guard var fields = change.object, fields["kind"] == .string("scratch"),
-              let quote = fields["quote"]?.text else { return change }
-        let words = comparisonWords.contentWords(quote)
-        guard words.contains(where: { ["chip", "chipped", "chips"].contains($0) }),
-              !words.contains(where: { ["scratch", "scratched", "scratches", "scratching"].contains($0) })
-        else { return change }
-        fields["kind"] = .string("other")
-        return .object(fields)
-      })
-    }
-    return .object(checked)
+    return .object(checkedPart(answer, grounded: grounded, out: [out], back: [back], device: device))
   }
 
   public func checkF4(_ answer: LogicJSON, kit: [PartNotes], fallback: LogicJSON) -> LogicJSON {
@@ -118,19 +108,25 @@ public struct AIChecks: Sendable {
     return .object(["parts": .array(checkedParts)])
   }
 
+  private func checkedKind(_ kind: LogicJSON, quote: String, device: Bool) -> LogicJSON {
+    device && kind == .string("scratch") && !comparisonWords.namesScratch(quote) ? .string("other") : kind
+  }
+
   private func checkedPart(
     _ answer: LogicJSON, grounded: [LogicJSON], out: [String], back: [String], device: Bool = false
   ) -> [String: LogicJSON] {
     func unchanged(_ note: String) -> Bool {
-      comparisonWords.saysNoDamage(note) || (device && comparisonWords.saysNoDeviceDamage(note))
+      comparisonWords.saysNoDamage(note) || (device && comparisonWords.onlyNoDamageClauses(note))
         || out.contains { comparisonWords.restates($0, note) || (device && comparisonWords.explicitlyRestates($0, note)) }
     }
     let changedNotes = back.filter { !unchanged($0) }
-    let changes = grounded.filter { change in
-      guard let quote = change["quote"]?.text else { return false }
-      return !unchanged(quote) && changedNotes.contains {
-        exactQuote(quote, in: $0, limit: limits[.quoteMaxLength]!)
-      }
+    let changes: [LogicJSON] = grounded.compactMap { change in
+      guard var fields = change.object, let quote = fields["quote"]?.text, let kind = fields["kind"],
+            !unchanged(quote), !(device && comparisonWords.onlyReportsReturn(quote)),
+            changedNotes.contains(where: { exactQuote(quote, in: $0, limit: limits[.quoteMaxLength]!) })
+      else { return nil }
+      fields["kind"] = checkedKind(kind, quote: quote, device: device)
+      return .object(fields)
     }
     let same = changes.isEmpty && (answer["same"] == .bool(true) || (!back.isEmpty && changedNotes.isEmpty))
     return ["same": .bool(same), "changes": .array(changes)]

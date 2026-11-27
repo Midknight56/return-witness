@@ -11,6 +11,9 @@ struct ComparisonWords: Decodable, Sendable {
   let emptyDescriptions: [String]
   let deviceNoDamageQuotes: Set<String>
   let deviceNoDamagePatterns: [String]
+  let scratchWords: Set<String>
+  let deviceReturnPattern: String
+  let deviceReturnExclusion: String
   let unchangedPhrases: [String]
 
   private static let word = try! NSRegularExpression(
@@ -44,6 +47,19 @@ struct ComparisonWords: Decodable, Sendable {
     return deviceNoDamageQuotes.contains(normalized) || deviceNoDamagePatterns.contains {
       normalized.range(of: "^(?:\($0))$", options: .regularExpression) != nil
     }
+  }
+
+  func namesScratch(_ quote: String) -> Bool {
+    !scratchWords.isDisjoint(with: contentWords(quote.precomposedStringWithCanonicalMapping))
+  }
+
+  func onlyReportsReturn(_ quote: String) -> Bool {
+    let words = LogicText.trim(quote).lowercased()
+      .replacingOccurrences(of: #"[.!?]+$"#, with: "", options: .regularExpression)
+      .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+    return words.range(of: "^(?:\(deviceReturnPattern))$", options: .regularExpression) != nil
+      && words.range(of: deviceReturnExclusion, options: .regularExpression) == nil
+      && !namesScratch(words)
   }
 
   func explicitlyRestates(_ before: String, _ quote: String) -> Bool {

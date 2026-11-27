@@ -43,17 +43,21 @@ class AiSweepTest {
         for (row in TestShared.cases(sweep, "device_notes")) {
             val note = row.text("note")
             val label = "Camera body"
+            val scratchKind = row["scratch_kind"]?.jsonPrimitive?.content
+            val kind = if (scratchKind != null) "scratch" else "other"
             val mark = buildJsonObject {
                 put("text", note)
-                put("kind", "other")
+                put("kind", kind)
                 put("part_label", label)
             }
             val answer = buildJsonObject { put("marks", JsonArray(listOf(mark))) }
-            val expected = if (row.getValue("keep").jsonPrimitive.boolean)
-                listOf(JsonObject(mark + ("needs_pick" to JsonPrimitive(false)))) else emptyList()
+            val expected = if (row.getValue("keep").jsonPrimitive.boolean) listOf(JsonObject(mark + mapOf(
+                "kind" to JsonPrimitive(scratchKind ?: kind), "needs_pick" to JsonPrimitive(false),
+            ))) else emptyList()
             assertEquals(JsonArray(expected),
                 checkF2(answer, note, listOf(label), device = true, onScreenLabel = label)?.get("marks"), note)
-            assertEquals(1, checkF2(answer, note, listOf(label))?.get("marks")?.jsonArray?.size, note)
+            val nonDevice = checkF2(answer, note, listOf(label))?.get("marks")?.jsonArray?.single()
+            assertEquals(JsonPrimitive(kind), nonDevice?.jsonObject?.get("kind"), note)
         }
     }
 
@@ -76,7 +80,8 @@ class AiSweepTest {
             val expected = if (kind == null) emptyList() else listOf(
                 JsonObject(change + mapOf("kind" to JsonPrimitive(kind), "status" to JsonPrimitive("unsure"))),
             )
-            assertEquals(JsonPrimitive(kind == null), checked["same"], back)
+            val same = row["same"]?.jsonPrimitive?.boolean ?: (kind == null)
+            assertEquals(JsonPrimitive(same), checked["same"], back)
             assertEquals(JsonArray(expected), checked["changes"], back)
             val nonDevice = assertNotNull(checkF3(answer, back, out), back)
             assertEquals(JsonArray(listOf(JsonObject(change + ("status" to JsonPrimitive("unsure"))))),

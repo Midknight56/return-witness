@@ -541,6 +541,203 @@
         ],
         "notices": []
       }
+    },
+    {
+      "id": "rw-compare-c01",
+      "input": {
+        "out": "",
+        "back": "long story short the bag came back with the zipper split and a coffee stain on the side"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"the zipper split\",\n      \"kind\": \"scratch\"\n    },\n    {\n      \"quote\": \"a coffee stain on the side\",\n      \"kind\": \"dirt\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "the zipper split",
+            "kind": "other",
+            "status": "unsure"
+          },
+          {
+            "quote": "a coffee stain on the side",
+            "kind": "dirt",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-c02",
+      "input": {
+        "out": "scratch",
+        "back": "scratch and dent"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"and dent\",\n      \"kind\": \"other\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "and dent",
+            "kind": "other",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-c03",
+      "input": {
+        "out": "one scratch",
+        "back": "three scratches"
+      },
+      "raw": [
+        "{\"same\":false,\"changes\":[{\"quote\":\"three scratches\",\"kind\":\"other\"}]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "three scratches",
+            "kind": "other",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-c04",
+      "input": {
+        "out": "DENT ON LID",
+        "back": "dent on lid"
+      },
+      "raw": [
+        "{\"same\":true,\"changes\":[]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-c05",
+      "input": {
+        "out": "✅ ok",
+        "back": "❌ broken"
+      },
+      "raw": [
+        "{\"same\":false,\"changes\":[{\"quote\":\"❌ broken\",\"kind\":\"scratch\"}]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "❌ broken",
+            "kind": "other",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-c06",
+      "input": {
+        "out": "petite rayure",
+        "back": "small scratch"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"small scratch\",\n      \"kind\": \"scratch\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "small scratch",
+            "kind": "scratch",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-c07",
+      "input": {
+        "out": "loose strap",
+        "back": "lose strap"
+      },
+      "raw": [
+        "{\"same\":false,\"changes\":[{\"quote\":\"lose strap\",\"kind\":\"scratch\"}]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-c08",
+      "input": {
+        "out": "dent",
+        "back": "no dent, it was a smudge"
+      },
+      "raw": [
+        "```json\n{\n\"same\":false,\n\"changes\":[\n{\n\"quote\": \"no dent\",\n\"kind\": \"dent\"\n},\n{\n\"quote\": \"it was a smudge\",\n\"kind\": \"other\"\n}\n]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "it was a smudge",
+            "kind": "other",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-c09",
+      "input": {
+        "out": "ok",
+        "back": "wet"
+      },
+      "raw": [
+        "{\"same\":false,\"changes\":[{\"quote\":\"wet\",\"kind\":\"other\"}]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "wet",
+            "kind": "other",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-c10",
+      "input": {
+        "out": "missing cap",
+        "back": "cap returned"
+      },
+      "raw": [
+        "{\"same\":false,\"changes\":[{\"quote\":\"cap returned\",\"kind\":\"other\"}]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
     }
   ]
 }

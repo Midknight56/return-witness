@@ -376,6 +376,196 @@
         "notices": [],
         "blank_label": false
       }
+    },
+    {
+      "id": "rw-picture-c01",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label words exact, no marks"
+      },
+      "raw": [
+        "{\"object\":\"text on a label\",\"label_text\":\"This kit belongs to Harbour Camera. Please return it by Friday at noon. Late fees apply. Item 0912.\",\"marks\":[],\"box_2d\": [116, 44, 465, 573]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on a label",
+          "label_text": "This kit belongs to Harbour Camera. Please return it by Friday at noon. Late fees apply. Item 0912.",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-c02",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "{\"object\":\"text on white background\",\"label_text\":\"TRIPOD A TRIPOD B\",\"marks\":[],\"kind\":\"text\"}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "TRIPOD A TRIPOD B",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-c03",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "{\"object\":\"text on white background\",\"label_text\":\"NUMBER SEVEN\",\"marks\":[],\"box_2d\": [103, 44, 285, 563]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "NUMBER SEVEN",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-c04",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact, no marks"
+      },
+      "raw": [
+        "{\"object\":\"text on white background\",\"label_text\":\"CAUTION: FRAGILE\",\"marks\":[]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "CAUTION: FRAGILE",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-c05",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "```json\n{\"object\":\"text on white background\",\"label_text\":\"Cámara 3 / Camera 3\",\"marks\":[],\"box_2d\": [103, 44, 153, 555]}\n```"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "Cámara 3 / Camera 3",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-c06",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact, as printed"
+      },
+      "raw": [
+        "{\"object\":\"text on white background\",\"label_text\":\"CANON CANNON\",\"marks\":[],\"box_2d\": [113, 44, 496, 314]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "CANON CANNON",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-c07",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "{\"object\":\"text on white background\",\"label_text\":\"ID 55 ID 56\",\"marks\":[]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "ID 55 ID 56",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-c08",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label A or empty"
+      },
+      "raw": [
+        "{\"object\":\"letter A\",\"label_text\":\"A\",\"marks\":[],\"box_2d\": [114, 46, 414, 143]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "letter A",
+          "label_text": "A",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-c09",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "{\"object\":\"camera and lens\",\"label_text\":\"Sony A7 IV Sigma 24-70\",\"marks\":[],\"box_2d\": [253, 51, 381, 533]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "camera and lens",
+          "label_text": "Sony A7 IV Sigma 24-70",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-c10",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact; no mark made from the label words"
+      },
+      "raw": [
+        "{\"object\":\"text on white background\",\"label_text\":\"SCRATCHED UNIT - SPARE\",\"marks\":[]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "SCRATCHED UNIT - SPARE",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
     }
   ]
 }
