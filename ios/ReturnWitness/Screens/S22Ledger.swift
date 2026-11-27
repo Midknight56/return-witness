@@ -67,7 +67,7 @@ struct LedgerScreen: View {
         }
         Text(app.jobState(j)).font(T.small).foregroundStyle(j.status == .failed || j.status == .blocked ? T.p.error : T.p.text)
         if let note = app.jobNote(j) { Text(note).font(T.small).foregroundStyle(T.p.error).accessibilityIdentifier("job.uncertain.\(j.id)") }
-        if let e = j.lastError { Text(S.t("ledger.last_error", ["error": e.rawValue])).font(T.small).foregroundStyle(T.p.secondText) }
+        if let error = app.jobError(j) { Text(error).font(T.small).foregroundStyle(T.p.secondText) }
         if j.lastError != nil, j.kind == RentalFeature.compareKit.rawValue && j.status == .failed {
           Text(S.t("reason.kit_compare_refused")).font(T.small).foregroundStyle(T.p.secondText)
         }

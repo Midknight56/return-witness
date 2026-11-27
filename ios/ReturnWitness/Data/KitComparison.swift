@@ -46,7 +46,10 @@ extension AppModel {
 
   func kitCompareRequest(_ id: String) -> SendRequest? {
     guard let comparison = kitComparison(id), !kitCompareWaiting(id) else { return nil }
-    return rentalSend(.compareKit, text: comparison.text)
+    let preview = zip(comparison.view.kit.parts, comparison.parts).map { part, notes in
+      SendRequest.PartPreview(label: part.label, out: notes.out, back: notes.back)
+    }
+    return rentalSend(.compareKit, text: comparison.text, partPreviews: preview)
   }
 
   func pairReadUnavailable(_ id: String) -> Bool {
@@ -55,6 +58,14 @@ extension AppModel {
 
   func kitCompareWaiting(_ id: String) -> Bool {
     pendingKitComparison(id) != nil
+  }
+
+  func kitCompareCompletion(_ id: String) -> String? {
+    let job = jobs.filter { $0.kind == RentalFeature.compareKit.rawValue && $0.target == id && $0.status != .removed }
+      .max { $0.createdAt < $1.createdAt }
+    guard let job, job.status == .done,
+          let count = store.get("applied_job", job.id, as: AppliedJob.self)?.addedMarks else { return nil }
+    return S.t("compare.kit_done", ["n": count])
   }
 
   private func pendingKitComparison(_ id: String) -> CloudJob? {

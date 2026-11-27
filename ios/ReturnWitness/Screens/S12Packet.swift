@@ -23,15 +23,15 @@ struct PacketScreen: SwiftUI.View {
       if let message { ErrorLine(text: S.t(message)) }
       preview
     } bar: {
-      // Pair board, Save a copy and Open a copy are list rows in the screen; PDF and Share are pinned.
+      // PDF and Share summary are pinned. The workspace backup is in the list.
       RentalButtonRow {
         RentalButton(key: "packet.pdf", icon: T.icon.pdf) {
           pdf = app.packetPDF(view, draft: draft, closing: closing)
           message = pdf == nil ? "err.save" : nil
         }
-        ShareLink(item: app.packetShareText(view, draft: draft, closing: closing)) { IconWords(key: "packet.share", icon: T.icon.share) }
+        ShareLink(item: app.packetShareText(view, draft: draft, closing: closing)) { IconWords(key: "packet.share_summary", icon: T.icon.share) }
           .buttonStyle(.sandbag)
-          .accessibilityLabel(S.t("packet.share"))
+          .accessibilityLabel(S.t("packet.share_summary"))
       }
     }
     .foregroundStyle(T.p.text)
@@ -70,10 +70,10 @@ struct PacketScreen: SwiftUI.View {
           SectionTitle(S.t("packet.preview"))
           Text(app.packetSummary(view, draft: draft, closing: closing)).font(T.body).textSelection(.enabled)
           if let source { SourceChip(side: source) }
-          Button { writing.toggle() } label: { IconWords(key: "packet.write_summary", icon: T.icon.writeSummary) }
+          Button { writing.toggle() } label: { IconWords(key: "packet.add_closing", icon: T.icon.writeSummary) }
             .buttonStyle(SandbagButtonStyle(kind: .second))
             .fixedSize()
-            .accessibilityLabel(S.t("packet.write_summary"))
+            .accessibilityLabel(S.t("packet.add_closing"))
             .accessibilityIdentifier("packet.write_summary")
             .padding(.top, T.space.tight)
           if writing {
@@ -119,7 +119,7 @@ struct PacketScreen: SwiftUI.View {
       ListCard {
         ListRow(name: S.t("pair.title"), icon: T.icon.pairBoard) { nav.rental = .pair(view.rental.id) }
           .accessibilityIdentifier("pair.title")
-        ListRow(name: S.t("packet.save_copy"), icon: T.icon.saveCopy) { nav.sheet = .saveCopy }
+        ListRow(name: S.t("backup.workspace"), icon: T.icon.saveCopy) { nav.sheet = .saveCopy }
           .accessibilityIdentifier("packet.save_copy")
         ListRow(name: S.t("packet.open_copy"), icon: T.icon.openFolder) { nav.sheet = .restore }
           .accessibilityIdentifier("packet.open_copy")

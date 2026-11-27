@@ -26,8 +26,25 @@ struct SendSheet: View {
         ChipView(text: request.modelName, kind: .cloud, icon: T.icon.cloud, wraps: true)
         ChipView(text: Bytes.text(request.text.utf8.count + request.files.reduce(0) { $0 + $1.data.count }), wraps: true)
       }
-      SectionTitle(S.t("up.text_exact"))
-      Text(request.text).font(T.body).foregroundStyle(T.p.text).textSelection(.enabled)
+      if request.partPreviews.isEmpty {
+        SectionTitle(S.t("up.text_exact"))
+        exactText
+      } else {
+        SectionTitle(S.t("up.part_notes"))
+        ForEach(Array(request.partPreviews.enumerated()), id: \.offset) { _, part in
+          VStack(alignment: .leading, spacing: T.space.snug) {
+            Text(part.label).font(T.bodyBold)
+            if part.out.isEmpty && part.back.isEmpty {
+              Text(S.t("up.no_part_notes")).font(T.small)
+            } else {
+              notes(part.out, key: "pair.out")
+              notes(part.back, key: "pair.back")
+            }
+          }
+          .foregroundStyle(T.p.text)
+        }
+        DisclosureGroup(S.t("up.show_exact")) { exactText }
+      }
       ForEach(pictures, id: \.id) { picture in
         Image(uiImage: picture.image).resizable().scaledToFit()
           .frame(maxWidth: .infinity, maxHeight: 320)
@@ -54,6 +71,19 @@ struct SendSheet: View {
       }
     }
     .interactiveDismissDisabled()
+  }
+
+  private var exactText: some View {
+    Text(request.text).font(T.body).foregroundStyle(T.p.text).textSelection(.enabled)
+  }
+
+  @ViewBuilder private func notes(_ lines: [String], key: String) -> some View {
+    if !lines.isEmpty {
+      VStack(alignment: .leading, spacing: T.space.hair) {
+        Text(S.t(key)).font(T.smallBold)
+        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in Text(line).font(T.body) }
+      }
+    }
   }
 }
 

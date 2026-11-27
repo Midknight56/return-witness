@@ -8,6 +8,8 @@ enum ShellTestScenario: String {
   case savedWorkspace, finishTour, cancelledLink, blockedLink, clashCard, accountWorkspace
   case unknownSource, deviceSource, cloudSource, markedAnswer, topBars, imageSend, sendSheetFit, tabLayout, phoneProofNote
 
+  case judgeLedger, judgeComparison
+
   static var launched: Self? {
     guard Launch.fresh else { return nil }
     return Launch.value("-uiTest").flatMap(Self.init(rawValue:))
@@ -46,7 +48,23 @@ enum ShellTestScenario: String {
       app.remoteFresh = true
       app.answerEligibility(adult: true, country: app.cloudCountries.first)
       app.setCloudHelp(true)
-    case .finishTour, .clashCard, .topBars:
+    case .judgeComparison:
+      guard let starter = app.starterKits.first, app.startShop(name: "Pine Camera", starter: starter),
+            let kit = app.currentKits.first, let part = kit.parts.first, let angle = part.views.first,
+            let id = app.openRental(kit.id, due: .now) else { break }
+      let out = CaptureDraft(confirmed: .init(labelText: "", note: "Grip was clean", present: true, count: 1))
+      _ = app.saveCapture(id, phase: .out, part: part.partId, view: angle, draft: out)
+      _ = app.startReturn(id)
+      let back = CaptureDraft(confirmed: .init(labelText: "", note: "Small scratch by the grip", present: true, count: 1))
+      _ = app.saveCapture(id, phase: .back, part: part.partId, view: angle, draft: back)
+      app.answerEligibility(adult: true, country: "CA")
+      app.remoteFresh = true
+      app.setCloudHelp(true)
+      app.ai.autoScript = false
+      (app.ai.backend as? FakeBackend)?.push(.answer(
+        #"{"parts":[{"part_id":"\#(part.partId)","same":false,"changes":[{"quote":"Small scratch by the grip","kind":"scratch"}]}]}"#,
+        source: .inCloud))
+    case .finishTour, .clashCard, .topBars, .judgeLedger:
       break
     }
     return app
@@ -54,6 +72,20 @@ enum ShellTestScenario: String {
 
   @ViewBuilder func root(app: AppModel) -> some View {
     switch self {
+    case .judgeLedger:
+      LedgerScreen().task {
+        for kind in [FailureKind.serverBusy, .rateLimited] {
+          var job = CloudJob(id: kind.rawValue, kind: "f4_compare_kit", feature: "f4_compare_kit",
+                             payload: "", deviceId: app.prefs.deviceId, now: .now)
+          job.lastError = kind
+          job.status = kind == .serverBusy ? .waiting : .waitingQuota
+          job.nextTryAt = .now.addingTimeInterval(kind == .serverBusy ? 3_600 : 7_200)
+          try? await app.jobStore.save(job)
+        }
+        await app.refreshJobs()
+      }
+    case .judgeComparison:
+      if let id = app.rentals.first?.id, let view = app.rentalView(id) { PairScreen(view: view) }
     case .imageSend:
       // A send with one picture: the sheet must show it and hold Send until the image tick.
       SendSheet(request: AppModel.SendRequest(feature: "f_test", title: S.t("up.feature_f1_picture"), modelName: "test-model-with-a-long-name",

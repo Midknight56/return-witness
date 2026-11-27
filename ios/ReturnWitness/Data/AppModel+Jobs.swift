@@ -138,7 +138,10 @@ extension AppModel {
     if job.deviceId != prefs.deviceId { return S.t("ledger.on_phone") }
     if let waiting = kitCompareCredentialWait(forJob: job) { return waiting }
     return switch job.status {
-    case .waiting: online ? S.t("ledger.waiting") : S.t("wait.signal")
+    case .waiting:
+      if !online { S.t("wait.signal") }
+      else if job.lastError != nil, job.nextTryAt > .now { S.t("wait.cloud", ["time": Dates.clock(job.nextTryAt)]) }
+      else { S.t("ledger.waiting") }
     case .running: S.t("common.reading")
     case .waitingQuota: S.t("wait.cloud", ["time": Dates.clock(job.nextTryAt)])
     case .done, .superseded: S.t("common.done")
@@ -149,6 +152,32 @@ extension AppModel {
   }
 
   func canTryNow(_ job: CloudJob) -> Bool { job.isLive || job.status == .blocked || jobNote(job) != nil }
+
+  func jobError(_ job: CloudJob) -> String? {
+    guard let failure = job.lastError else { return nil }
+    let key = switch failure {
+    case .rateLimited: "ledger.error.cloud_limit"
+    case .serverBusy: "ledger.error.cloud_busy"
+    case .offline: "chip.offline"
+    case .appCheck: "ledger.error.verify_app"
+    case .unauthenticated: "ledger.blocked"
+    case .forbidden, .badRequest: "err.cloud_refused"
+    case .tooLarge: "ledger.error.too_large"
+    case .deviceMissing: "gate.phone_none"
+    case .deviceCheckFailed: "gate.check_failed"
+    case .deviceBusy, .deviceQuota: "ledger.error.device_busy"
+    case .background: "ledger.error.background"
+    case .contextTooLong: "ledger.error.context"
+    case .guardrail: "ledger.error.content"
+    case .badOutput: "ledger.error.answer"
+    case .timeout: "ledger.error.timeout"
+    case .cloudOff: "err.cloud_help_off"
+    case .declined: "ledger.error.declined"
+    case .modeForbidden: "ledger.error.mode"
+    case .other: "gate.no_answer"
+    }
+    return S.t("ledger.last_error", ["error": S.t(key)])
+  }
 
   func jobNote(_ job: CloudJob) -> String? {
     job.status == .failed && job.uncertain == true ? S.t("job.uncertain") : nil

@@ -96,6 +96,7 @@ nonisolated struct PlainJSON: Codable {
 
 nonisolated struct AppliedJob: Codable {
   let id: String
+  var addedMarks: Int? = nil
 }
 
 struct Prefs: Codable, Equatable {

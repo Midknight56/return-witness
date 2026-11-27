@@ -1,9 +1,11 @@
 import Foundation
 
 nonisolated enum S {
-  static let table = DomainFiles.loadForLaunch { try load(shared: AppInfo.sharedURL) }
+  static let table = DomainFiles.loadForLaunch {
+    try load(shared: AppInfo.sharedURL, iosWords: Bundle.main.url(forResource: "strings.ios.en", withExtension: "json"))
+  }
 
-  static func load(shared: URL) throws -> WordTable {
+  static func load(shared: URL, iosWords: URL? = nil) throws -> WordTable {
     let tables = shared.appending(path: "tables")
     let common = WordTable(url: tables.appending(path: "strings.en.json")).table
     // shared/tables/strings.en.json is the one source of shell words, the same file web and Android read.
@@ -15,7 +17,10 @@ nonisolated enum S {
     let shell = base.merging(useInline ? inline : [:]) { _, app in app }
     let url = tables.appending(path: "strings.domain.en.json")
     let domain = try DomainFiles.read(url) { try JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
-    return WordTable(table: try DomainFiles.merge(shell, domain, from: url))
+    let words = try DomainFiles.merge(shell, domain, from: url)
+    guard let iosWords else { return WordTable(table: words) }
+    let local = try DomainFiles.read(iosWords) { try JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+    return WordTable(table: try DomainFiles.merge(words, local, from: iosWords))
   }
 
   /// The setup name hint: the app's own workspace_name_hint when its domain words give one, else setup.name_hint.
@@ -41,7 +46,7 @@ nonisolated enum Tour {
   static func line(_ n: Int, model: Bool, in words: WordTable = S.table) -> String {
     guard n == 2 else { return words.table["app.tour.\(n).line"] ?? words.text("tour.\(n).line") }
     let which = model ? "line_model" : "line_none"
-    return words.table["app.tour.2.\(which)"] ?? words.table["app.tour.2.line"] ?? words.text("tour.2.\(which)")
+    return words.table["tour.2.line_ios"] ?? words.table["app.tour.2.\(which)"] ?? words.table["app.tour.2.line"] ?? words.text("tour.2.\(which)")
   }
 }
 

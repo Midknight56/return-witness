@@ -3,6 +3,7 @@ import HybridKit
 extension AppModel {
   func featureWords(_ id: String) -> String {
     if id == AIService.probe { return S.t("ledger.probe") }
+    if id == RentalFeature.packet.rawValue { return S.t("up.feature_packet_closing") }
     if RentalFeature(rawValue: id) != nil { return S.t("up.feature_\(id)") }
     return S.t("up.feature")
   }

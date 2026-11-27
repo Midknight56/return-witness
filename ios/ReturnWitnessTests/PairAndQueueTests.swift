@@ -139,6 +139,7 @@ struct PairAndQueueTests {
       #expect(backend.requests.allSatisfy { $0.prompt == request.text })
       #expect(job.status == .done)
       #expect(rig.app.rentalView(id)?.marks.first?.text == "Rim dent")
+      #expect(rig.app.kitCompareCompletion(id) == "Kit comparison finished. 1 mark added to Review marks.")
     }
   }
 }

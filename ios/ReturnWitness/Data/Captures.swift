@@ -108,7 +108,10 @@ extension AppModel {
     }
     guard current.count == changes.count else { return false }
     var rows = markRows(current, in: view, at: Dates.stamp())
-    if let appliedJob { rows.append(("applied_job", appliedJob, AppliedJob(id: appliedJob))) }
+    if let appliedJob {
+      let addedMarks = rows.count
+      rows.append(("applied_job", appliedJob, AppliedJob(id: appliedJob, addedMarks: addedMarks)))
+    }
     return rows.isEmpty || commit(rows)
   }
 

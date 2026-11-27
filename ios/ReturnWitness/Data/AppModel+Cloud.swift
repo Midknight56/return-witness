@@ -75,23 +75,31 @@ extension AppModel {
   static let payloadLimit = 50
 
   struct SendRequest: Identifiable {
+    struct PartPreview {
+      let label: String
+      let out: [String]
+      let back: [String]
+    }
+
     let id = UUID()
     let feature: String
     let title: String
     let modelName: String
     let text: String
+    let partPreviews: [PartPreview]
     /// Pictures that go up with the text. The send sheet shows each one, and Send waits for the image tick.
     let files: [FilePart]
     let owner: String?
     let shop: String?
 
-    init(feature: String, title: String, modelName: String, text: String, files: [FilePart] = [], owner: String? = nil,
-         shop: String? = nil) {
+    init(feature: String, title: String, modelName: String, text: String, files: [FilePart] = [],
+         partPreviews: [PartPreview] = [], owner: String? = nil, shop: String? = nil) {
       self.feature = feature
       self.title = title
       self.modelName = modelName
       self.text = text
       self.files = files
+      self.partPreviews = partPreviews
       self.owner = owner
       self.shop = shop
     }

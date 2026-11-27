@@ -73,7 +73,7 @@ struct MoreScreen: View {
         }
         link(S.t("more.ledger"), S.t("more.ledger_line"), icon: T.icon.ledger) { nav.sheet = .ledger }
         link(S.t("more.account"), app.syncWords, icon: T.icon.account) { nav.sheet = .account }
-        link(S.t("more.copy"), S.t("more.copy_line"), icon: T.icon.saveCopy) { nav.sheet = .saveCopy }
+        link(S.t("backup.workspace"), S.t("more.copy_line"), icon: T.icon.saveCopy) { nav.sheet = .saveCopy }
         link(S.t("more.restore"), "", icon: T.icon.openCopy) { nav.sheet = .restore }
         link(S.t("more.older"), "", icon: T.icon.older) { nav.sheet = .older }
         Button(S.t("more.delete")) { confirmDelete = true }.buttonStyle(.sandbagDanger)
@@ -327,8 +327,8 @@ struct SaveCopyScreen: View {
   @State private var failed = false
 
   var body: some View {
-    ScreenFrame(title: S.t("more.copy"), close: { nav.close() }, closeLabel: S.t("common.back")) {
-      Text(S.t("packet.copy_contents")).font(T.body).foregroundStyle(T.p.text)
+    ScreenFrame(title: S.t("backup.workspace"), close: { nav.close() }, closeLabel: S.t("common.back")) {
+      Text(S.t("backup.contents")).font(T.body).foregroundStyle(T.p.text)
       if failed { ErrorLine(text: S.t("export.failed")) }
       if let url {
         Label { Text(S.t("export.ready")) } icon: { SymbolIcon(T.icon.ready) }.font(T.bodyBold).foregroundStyle(T.p.text)

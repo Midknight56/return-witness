@@ -30,7 +30,7 @@ final class IPadTopScreenTests: XCTestCase {
   func testSaveCopy() throws {
     try launch("S19")
     tapMoreControl(app.buttons["more.link.save"])
-    try check("Save a copy", app.buttons["Back"])
+    try check("Back up workspace", app.buttons["Back"])
   }
 
   func testCloudHelp() throws {

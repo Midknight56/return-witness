@@ -194,10 +194,11 @@ extension AppModel {
     return config.modelList(feature.modelKey).first
   }
 
-  func rentalSend(_ feature: RentalFeature, text: String, files: [FilePart] = []) -> SendRequest? {
+  func rentalSend(_ feature: RentalFeature, text: String, files: [FilePart] = [],
+                  partPreviews: [SendRequest.PartPreview] = []) -> SendRequest? {
     guard let model = rentalCloudModel(feature, text: text) else { return nil }
-    return SendRequest(feature: feature.rawValue, title: S.t("up.feature_\(feature.rawValue)"), modelName: model,
-                       text: text, files: files,
+    return SendRequest(feature: feature.rawValue, title: featureWords(feature.rawValue), modelName: model,
+                       text: text, files: files, partPreviews: partPreviews,
                        owner: rentalOwner, shop: workspace?.createdAt)
   }
 

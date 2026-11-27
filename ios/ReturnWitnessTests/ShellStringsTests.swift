@@ -86,11 +86,11 @@ struct ShellStringsTests {
     asked.filter { table[$0.key] == nil }.map { "\($0.file): \($0.key)" }
   }
 
-  @Test func everyKeyAskedForIsInTheJoinedTable() throws {
+  @Test func everyKeyAskedForIsInTheAppTable() throws {
     let asked = try Self.keysAskedFor()
     #expect(!asked.isEmpty)
-    let missing = Self.missing(from: try Self.joinedTable(shared: AppInfo.sharedURL), in: asked)
-    #expect(missing.isEmpty, "keys in code that neither table has: \(missing)")
+    let missing = Self.missing(from: S.table.table, in: asked)
+    #expect(missing.isEmpty, "keys in code missing from the app's words: \(missing)")
   }
 
   /// An app's own key is found only in the joined table: checking the shell table alone calls it missing.

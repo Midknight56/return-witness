@@ -60,6 +60,8 @@ struct PairScreen: SwiftUI.View {
         if app.kitCompareWaiting(id) {
           WaitCard(title: app.kitCompareCredentialWait(forRental: id) ?? S.t("ledger.waiting"),
                    line: app.online ? nil : S.t("wait.signal"))
+        } else if let completion = app.kitCompareCompletion(id) {
+          Text(completion).font(T.body).foregroundStyle(T.p.text)
         }
         if busy { ReadingMark() }
         if let message { ErrorLine(text: S.t(message)) }
