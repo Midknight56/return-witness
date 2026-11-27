@@ -23,12 +23,12 @@ No login is needed for this walk.
 ## Test steps (web)
 
 1. Take the tour. The first card says “Every part has its slot.” Press **Next** twice. The third card says “One packet you both sign.”
-2. Set up your shop. Press **Start**. Enter `Pine Camera` in **Shop name**. Choose **Field camera kit** under **Starter kit**. Press **Start**. You are at **Desk**.
+2. Set up your shop. Press **Start**. Enter `Pine Camera` in **Shop name**. Choose **Field camera kit** under **Starter kit**. Press **Start**. You are at **Desk**. Optional, to try the cloud kit comparison in step 7: press **More**, turn on **Cloud help**, answer the two questions, then press **Home**.
 3. Check the eight parts. Press **Kits**, then **Field camera kit**. Under **Parts**, check for Camera body, Short lens, Battery charger, Lens cap, Carry strap, Lens hood, Mount plate and Foam case. Press **Cancel**, then **Back**.
-4. Open a rental and check out the kit. Press **New rental**, then **Open rental**. Press **Type** and **Confirm** for each part. At Mount plate, press **Camera** first and choose a picture of a plate. If **What goes up** says the cloud is closed, press **Not now**. If the reader offers details, check them. Press **Type**, enter `Flat plate` in **Note**, then press **Confirm**.
+4. Open a rental and check out the kit. Press **New rental**, then **Open rental**. Press **Type** and **Confirm** for each part. At Mount plate, press **Camera** first and choose a picture of a plate. If **What goes up** opens, press **Not now**. If the reader offers details, check them. Press **Type**, enter `Flat plate` in **Note**, then press **Confirm**.
 5. Sign at checkout. Under **Staff**, press **Draw signature**, draw in the box and press **Done**. Repeat under **Renter**. Check for “Both signed.” Press **Done** below the two signatures.
 6. Check back in. Press **Check back in**. Press **Type** for each part, then **Confirm**. For Camera body, enter `Small scratch by the grip` in **Note** and **Marks** before you confirm. For Battery charger, press **Missing** before you confirm. At Mount plate, check that its **Out picture** is still there.
-7. See the pair board. **Pair board** opens on Camera body after the last part. Check its **Out** and **Back** records. The scratch is in **Back**. Press **Next** to see the other parts in kit order.
+7. See the pair board. **Pair board** opens on Camera body after the last part. Check its **Out** and **Back** records. The scratch is in **Back**. Press **Next** to see the other parts in kit order. If you turned on **Cloud help** in step 2, press **Compare kit** now and press **Send** in **What goes up**. **Compare kit** is there only until you close the rental.
 8. Check the missing list. Press **Missing parts**. Battery charger shows “1 missing.”
 9. Review the unsure mark. Press **Next**. Check that **Review marks** lists the scratch as **Unsure**. Leave it there.
 10. Sign at return. Press **Next**. Under **Staff** and **Renter**, press **Draw signature**, draw and press **Done**. Check for “Both signed.”
@@ -51,7 +51,7 @@ Open **More**, then **On device model** to check your device. Press **Get the mo
 
 - **Cloud help** is optional. Use **What goes up** to review what can be sent.
 - **Delete my data** opens **Delete your data**. Stop there to keep the data. **Next** opens the last screen with **Type: Delete my data** and **Delete**.
-- Optional cloud step, where **Cloud help** is offered: before step 6, press **More** and turn on **Cloud help**. At step 7, press **Compare kit** on **Pair board** and press **Send** in **What goes up**. **Compare kit** is there only until you close the rental. Reading marks from a note and **Compare part** use only the model on this device, so type the note by hand if the device has none.
+- Reading marks from a note and **Compare part** use only the model on this device, so type the note by hand if the device has none.
 - If the renter declines to sign, press **Close rental**. Enter `Renter declined to sign` in **Why are you closing without all signatures?**. Press **Close rental** again. The packet keeps the reason under **Reason for closing**.
 
 ## Android and iPhone
