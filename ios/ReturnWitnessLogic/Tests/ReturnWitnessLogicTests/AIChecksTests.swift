@@ -80,7 +80,7 @@ struct AIChecksTests {
       #expect(checked["changes"] == .array(expected), "\(item["id"]?.text ?? "case")")
       replayed += 1
     }
-    #expect(replayed == 18)
+    #expect(replayed == 27)
   }
 
   @Test func replaysPhoneBankNoteMarkAnswers() throws {
@@ -97,7 +97,7 @@ struct AIChecksTests {
       #expect(checked["marks"] == item["expect"]?["marks"], "\(item["id"]?.text ?? "case")")
       replayed += 1
     }
-    #expect(replayed == 21)
+    #expect(replayed == 31)
   }
 
   @Test func replaysPhoneBankPictureAnswers() throws {
@@ -109,7 +109,7 @@ struct AIChecksTests {
       #expect(checked["proposal"] == item["expect"]?["proposal"], "\(item["id"]?.text ?? "case")")
       replayed += 1
     }
-    #expect(replayed == 4)
+    #expect(replayed == 9)
   }
 
   @Test func deviceMarksOnlyKeepQuotesThatMayReportDamage() throws {
