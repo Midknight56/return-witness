@@ -44,6 +44,7 @@ class AiSweepTest {
             val note = row.text("note")
             val label = "Camera body"
             val scratchKind = row["scratch_kind"]?.jsonPrimitive?.content
+            val deviceKind = row["device_kind"]?.jsonPrimitive?.content
             val kind = if (scratchKind != null) "scratch" else "other"
             val mark = buildJsonObject {
                 put("text", note)
@@ -52,7 +53,7 @@ class AiSweepTest {
             }
             val answer = buildJsonObject { put("marks", JsonArray(listOf(mark))) }
             val expected = if (row.getValue("keep").jsonPrimitive.boolean) listOf(JsonObject(mark + mapOf(
-                "kind" to JsonPrimitive(scratchKind ?: kind), "needs_pick" to JsonPrimitive(false),
+                "kind" to JsonPrimitive(deviceKind ?: scratchKind ?: kind), "needs_pick" to JsonPrimitive(false),
             ))) else emptyList()
             assertEquals(JsonArray(expected),
                 checkF2(answer, note, listOf(label), device = true, onScreenLabel = label)?.get("marks"), note)

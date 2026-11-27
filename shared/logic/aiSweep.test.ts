@@ -15,11 +15,11 @@ it('requires exact part words for a non-device answer', () => {
   expect(checkF2({ marks }, note, labels)?.marks[0]?.needs_pick).toBe(true);
 });
 
-it.each(sweep.device_notes)('checks device mark "$note"', ({ note, keep, scratch_kind }) => {
+it.each(sweep.device_notes)('checks device mark "$note"', ({ note, keep, scratch_kind, device_kind }) => {
   const mark = { part_label: labels[0]!, text: note, kind: scratch_kind ? 'scratch' : 'other' };
   const answer = { marks: [mark] };
   expect(checkF2(answer, note, labels, true, mark.part_label)?.marks)
-    .toEqual(keep ? [{ ...mark, kind: scratch_kind ?? mark.kind, needs_pick: false }] : []);
+    .toEqual(keep ? [{ ...mark, kind: device_kind ?? scratch_kind ?? mark.kind, needs_pick: false }] : []);
   expect(checkF2(answer, note, labels)?.marks[0]?.kind).toBe(mark.kind);
 });
 

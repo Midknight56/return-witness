@@ -57,7 +57,23 @@ export function isNoDamageNoteQuote(note: string, quote: string): boolean {
 }
 
 function checkedKind(kind: MarkKind, quote: string, device: boolean): MarkKind {
-  return device && kind === 'scratch' && !namesScratch(quote) ? 'other' : kind;
+  if (!device) return kind;
+  if (kind === 'scratch') return namesScratch(quote) ? kind : 'other';
+  if (kind !== 'other') return kind;
+
+  const damageKinds = contentWords(quote.normalize()).flatMap((word): MarkKind[] => {
+    if (namesScratch(word)) return ['scratch'];
+    if (/^(dent|dents|dented)$/u.test(word)) return ['dent'];
+    if (/^(crack|cracks|cracked)$/u.test(word)) return ['crack'];
+    if (word === 'missing') return ['missing_piece'];
+    if (/^(dirt|dirty|stain|stained|sand)$/u.test(word)) return ['dirt'];
+    return [];
+  });
+  return damageKinds.length === 1 ? damageKinds[0] : kind;
+}
+
+function checkedQuote(quote: string, device: boolean): string {
+  return device ? quote.replace(/^and /iu, '') : quote;
 }
 
 export function checkF1(answer: unknown): { proposal: PictureAnswer } | null {
@@ -89,8 +105,12 @@ export function checkF2(answer: unknown, note: string, labels: readonly string[]
     marks: answer.marks
       .filter(mark => exactQuote(note, mark.text, rules.mark_text_max_length.value))
       .filter(mark => !device || !isNoDamageNoteQuote(note, mark.text))
-      .map(mark => ({ ...mark, kind: checkedKind(mark.kind, mark.text, device),
-        needs_pick: needsPick(mark.part_label, mark.text) })),
+      .flatMap(mark => {
+        const text = checkedQuote(mark.text, device);
+        if (!text.trim()) return [];
+        return [{ ...mark, text, kind: checkedKind(mark.kind, text, device),
+          needs_pick: needsPick(mark.part_label, text) }];
+      }),
   };
 }
 
@@ -104,7 +124,11 @@ function checkedPart(answer: PartAnswer, out: readonly string[], back: readonly 
       !repeatsBefore(quote) &&
       back.some(note => exactQuote(note, quote, rules.quote_max_length.value) &&
         !onlyDeviceNoDamage(note) && !repeatsBefore(note)))
-    .map(change => ({ ...change, kind: checkedKind(change.kind, change.quote, device), status: 'unsure' as const }));
+    .flatMap(change => {
+      const quote = checkedQuote(change.quote, device);
+      if (!quote.trim()) return [];
+      return [{ ...change, quote, kind: checkedKind(change.kind, quote, device), status: 'unsure' as const }];
+    });
   // "Same" only when the model said so, or every after note says nothing new. A change dropped for a bad quote
   // does not make the notes the same.
   const unchanged = back.length > 0 &&

@@ -137,7 +137,7 @@
         "changes": [
           {
             "quote": "two scratches on lid",
-            "kind": "other",
+            "kind": "scratch",
             "status": "unsure"
           }
         ],
@@ -535,7 +535,7 @@
         "changes": [
           {
             "quote": "scratch on the other side too",
-            "kind": "other",
+            "kind": "scratch",
             "status": "unsure"
           }
         ],
@@ -581,8 +581,8 @@
         "answered": true,
         "changes": [
           {
-            "quote": "and dent",
-            "kind": "other",
+            "quote": "dent",
+            "kind": "dent",
             "status": "unsure"
           }
         ],
@@ -603,7 +603,7 @@
         "changes": [
           {
             "quote": "three scratches",
-            "kind": "other",
+            "kind": "scratch",
             "status": "unsure"
           }
         ],
