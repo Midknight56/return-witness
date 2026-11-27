@@ -1,6 +1,40 @@
 import FoundationModels
 
-// Packet is still guided. The other device reads get a concrete JSON example and use the shared schemas to check their text.
+@Generable enum MarkKindAnswer: String {
+  case scratch, dent, crack, missing_piece, dirt, other
+}
+
+@Generable struct PictureMarkAnswer {
+  var text: String
+  var kind: MarkKindAnswer
+}
+
+@Generable struct PictureAnswer {
+  var object: String
+  var label_text: String
+  var marks: [PictureMarkAnswer]
+}
+
+@Generable struct NoteMarkAnswer {
+  var part_label: String
+  var text: String
+  var kind: MarkKindAnswer
+}
+
+@Generable struct NoteMarksAnswer {
+  var marks: [NoteMarkAnswer]
+}
+
+@Generable struct ChangeAnswer {
+  var quote: String
+  var kind: MarkKindAnswer
+}
+
+@Generable struct ComparePartAnswer {
+  var same: Bool
+  var changes: [ChangeAnswer]
+}
+
 @Generable struct PacketAnswer {
   var body: String
 }

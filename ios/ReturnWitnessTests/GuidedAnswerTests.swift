@@ -7,6 +7,25 @@ import Testing
 
 @MainActor
 struct GuidedAnswerTests {
+  @Test func captureAndCompareUseGuidedAnswers() async {
+    let fixture = WorkspaceFixture()
+    defer { fixture.cleanUp() }
+    let backend = GuidedReadBackend([
+      .answer(#"{"object":"Camera body","label_text":"CAM","marks":[]}"#, source: .onDevice),
+      .answer(#"{"marks":[{"part_label":"Lens","text":"lens cap missing","kind":"missing_piece"}]}"#, source: .onDevice),
+      .answer(#"{"same":false,"changes":[{"quote":"new dent","kind":"dent"}]}"#, source: .onDevice),
+    ])
+    let app = fixture.makeApp(backend: backend)
+
+    let picture = await app.readPictureHints(#"{"label_text":"CAM","subjects":["camera"]}"#)
+    #expect(picture?.value["proposal"]?["label_text"]?.text == "CAM")
+    let note = await app.readNoteMarks("lens cap missing", labels: ["Lens"])
+    #expect(note?.value["marks"]?.array?.first?["kind"]?.text == "missing_piece")
+    let comparison = await app.comparePartNotes(out: "clean", back: "new dent")
+    #expect(comparison?.value["changes"]?.array?.first?["quote"]?.text == "new dent")
+    #expect(backend.guided.requests.map(\.route) == [.device, .device, .device])
+  }
+
   @Test(arguments: [RentalFeature.picture, .noteMarks, .comparePart])
   func textExampleMatchesTheSharedSchema(_ feature: RentalFeature) throws {
     let example = try #require(feature.deviceAnswerExample)

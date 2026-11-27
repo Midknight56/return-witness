@@ -56,20 +56,25 @@ public struct AIChecks: Sendable {
     _ answer: LogicJSON, note: String, labels: [String], device: Bool = false, requireGroundedMark: Bool = false,
     onScreenLabel: String? = nil
   ) -> LogicJSON? {
-    guard schemas.isValid(answer, schema: "ai/f2_note_marks.schema.json"), let marks = answer["marks"]?.array else {
-      return nil
+    guard var fields = answer.object, let marks = fields["marks"]?.array else { return nil }
+    let prepared = marks.map { mark -> (mark: LogicJSON, missingKind: Bool) in
+      guard device, var row = mark.object, row["kind"] == nil else { return (mark, false) }
+      row["kind"] = .string(MarkKind.other.rawValue)
+      return (.object(row), true)
     }
-    let grounded = marks.filter { mark in
+    fields["marks"] = .array(prepared.map(\.mark))
+    guard schemas.isValid(.object(fields), schema: "ai/f2_note_marks.schema.json") else { return nil }
+    let grounded = prepared.filter { mark, _ in
       guard let quote = mark["text"]?.text else { return false }
       return exactQuote(quote, in: note, limit: limits[.markTextMaxLength]!)
     }
     guard !requireGroundedMark || marks.isEmpty || !grounded.isEmpty else { return nil }
     let noteWords = comparisonWords.contentWords(note)
-    let checked: [LogicJSON] = grounded.compactMap { mark in
+    let checked: [LogicJSON] = grounded.compactMap { mark, missingKind in
       guard var fields = mark.object, let quote = fields["text"]?.text, let label = fields["part_label"]?.text,
             !device || !comparisonWords.onlyNoDamageClauses(quote) else { return nil }
       let needsPick: Bool
-      if !labels.contains(where: { $0.utf8.elementsEqual(label.utf8) }) {
+      if missingKind || !labels.contains(where: { $0.utf8.elementsEqual(label.utf8) }) {
         needsPick = true
       } else if let onScreenLabel, onScreenLabel.utf8.elementsEqual(label.utf8) {
         let quoteWords = comparisonWords.contentWords(quote)

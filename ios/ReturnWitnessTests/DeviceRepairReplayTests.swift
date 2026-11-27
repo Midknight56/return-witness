@@ -11,25 +11,50 @@ import UIKit
 struct DeviceRepairReplayTests {
   private final class FixtureBundle: NSObject {}
 
-  // Replay the recorded bytes without a guided decoder silently stripping unknown fields first.
+  // These recordings are text replies. Decline guided decoding before consuming the recording.
   private struct RecordedBackend: ModelBackend {
-    let reply: String
+    let text: FakeBackend
+
+    init(reply: String) { text = FakeBackend([.answer(reply, source: .onDevice)]) }
 
     var knownAvailability: DeviceAvailability? { .available }
     func deviceAvailability() async -> DeviceAvailability { .available }
     func refreshCredentials() async {}
     func respond(_ request: ModelRequest) async throws -> RawAnswer {
       #expect(request.route == .device)
-      return RawAnswer(text: reply, modelVersion: AnswerSource.appleModelVersion)
+      return try await text.respond(request)
     }
     func respond<T: Generable>(_ request: ModelRequest, generating type: T.Type) async throws -> (T, RawAnswer) {
       throw HybridError(.badOutput)
     }
   }
 
+  private func replay(_ raw: String) -> (fixture: WorkspaceFixture, app: AppModel, backend: RecordedBackend) {
+    let fixture = WorkspaceFixture()
+    let backend = RecordedBackend(reply: raw)
+    let app = fixture.makeApp(backend: backend)
+    #expect(app.startTestWorkspace(name: "Studio"))
+    enableRentalCloud(app)
+    return (fixture, app, backend)
+  }
+
   private func rows(_ url: URL, key: String? = nil) throws -> [LogicJSON] {
     let root = try LogicJSON(json: String(contentsOf: url, encoding: .utf8))
     return try #require((key.flatMap { root[$0] } ?? root).array)
+  }
+
+  @Test(arguments: [["Camera body"], ["Camera body", "Lens"]])
+  func phoneMarksWithoutKindsStillAskForAPart(labels: [String]) async {
+    let raw = #"{"marks":[{"part_label":"Camera body","text":"bag zipper broken"},{"part_label":"Lens","text":"lens cap missing"}]}"#
+    let rig = replay(raw)
+    defer { rig.fixture.cleanUp() }
+
+    let answer = await rig.app.readNoteMarks("bag zipper broken, lens cap missing", labels: labels)
+    let marks = answer?.value["marks"]?.array
+    #expect(marks?.map { $0["text"]?.text } == ["bag zipper broken", "lens cap missing"])
+    #expect(marks?.map { $0["kind"]?.text } == ["other", "other"])
+    #expect(marks?.map { $0["needs_pick"] } == [.bool(true), .bool(true)])
+    #expect(answer?.notices == [])
   }
 
   @Test func kitRecordedPictureKeepsItsLabelAndDropsTheExtraBox() async throws {
@@ -38,10 +63,9 @@ struct DeviceRepairReplayTests {
     let raw = try #require(recording["raw"])
     let expected = try #require(recording["value"])
     let label = try #require(expected["label_text"]?.text)
-    let fixture = WorkspaceFixture()
-    defer { fixture.cleanUp() }
-    let app = fixture.makeApp(backend: RecordedBackend(reply: try raw.jsonText()))
-    let answer = await app.readPictureHints(#"{"label_text":"\#(label)","subjects":["lens"]}"#)
+    let rig = replay(try raw.jsonText())
+    defer { rig.fixture.cleanUp() }
+    let answer = await rig.app.readPictureHints(#"{"label_text":"\#(label)","subjects":["lens"]}"#)
     #expect(answer?.value["proposal"] == expected)
     #expect(answer?.notices == [])
   }
@@ -57,12 +81,12 @@ struct DeviceRepairReplayTests {
     let row = try #require(recordings.first { $0["schema"]?.text == "return-witness/ai/f2_note_marks.schema.json" })
     let raw = try #require(row["raw"])
     let expected = try #require(row["value"])
-    let rig = readingRig(try raw.jsonText(), retry: false)
+    let rig = replay(try raw.jsonText())
     defer { rig.fixture.cleanUp() }
     let answer = await rig.app.readNoteMarks("bag zipper broken, lens cap missing", labels: ["Bag", "Lens"])
     #expect(answer?.value["marks"]?.array?.map { $0["text"] } == expected["marks"]?.array?.map { $0["text"] })
     #expect(answer?.notices == ["Left out: zipper broken"])
-    checkDeviceCalls(rig, retry: false)
+    #expect(rig.backend.text.requests.map(\.route) == [.device])
   }
 
   @Test func sharedSweepKeepsGoodFieldsAndNamesDroppedRows() async throws {
@@ -72,7 +96,7 @@ struct DeviceRepairReplayTests {
       let id = try #require(row["id"]?.text)
       let raw = try #require(row["raw"]?.text)
       let args = try #require(row["args"])
-      let rig = readingRig(raw, retry: false)
+      let rig = replay(raw)
       defer { rig.fixture.cleanUp() }
       switch row["read"]?.text {
       case "picture":
@@ -94,7 +118,7 @@ struct DeviceRepairReplayTests {
       default:
         Issue.record("Unexpected read for \(id)")
       }
-      checkDeviceCalls(rig, retry: false)
+      #expect(rig.backend.text.requests.map(\.route) == [.device])
     }
   }
 
@@ -103,7 +127,7 @@ struct DeviceRepairReplayTests {
     #"{"object":"camera lens","marks":[]}"#,
   ])
   func blankPictureLabelAsksForTheField(raw: String) async {
-    let rig = readingRig(raw, retry: false)
+    let rig = replay(raw)
     defer { rig.fixture.cleanUp() }
     let answer = await rig.app.readPictureHints(#"{"label_text":"CAM","subjects":["lens"]}"#)
     #expect(answer?.value["proposal"]?["object"] == .string("camera lens"))
@@ -114,7 +138,7 @@ struct DeviceRepairReplayTests {
 
   @Test func repairedComparisonStillChecksQuotesAndLeavesSameBlank() async {
     let raw = #"{"same":"unsure","changes":[{"quote":"new dent","kind":"dent"},{"quote":"made up","kind":"dirt"}]}"#
-    let rig = readingRig(raw, retry: false)
+    let rig = replay(raw)
     defer { rig.fixture.cleanUp() }
     let answer = await rig.app.comparePartNotes(out: "clean", back: "a new dent")
     #expect(answer?.value["same"] == .null)
@@ -124,7 +148,7 @@ struct DeviceRepairReplayTests {
 
   @Test func repairedMarksStillCheckQuotesAndNameTheLostRow() async {
     let raw = #"{"extra":true,"marks":[{"part_label":"Bag","text":"invented","kind":"dent"}]}"#
-    let rig = readingRig(raw, retry: false)
+    let rig = replay(raw)
     defer { rig.fixture.cleanUp() }
     let answer = await rig.app.readNoteMarks("bag zipper broken", labels: ["Bag"])
     #expect(answer?.value["marks"] == .array([]))
@@ -133,7 +157,7 @@ struct DeviceRepairReplayTests {
 
   @Test func noDamageQuoteStaysQuietWhenRepairDropsIt() async {
     let raw = #"{"marks":[{"part_label":"Bag","text":"No damage","kind":"none"}]}"#
-    let rig = readingRig(raw, retry: false)
+    let rig = replay(raw)
     defer { rig.fixture.cleanUp() }
     let answer = await rig.app.readNoteMarks("No damage to the bag. No damage.", labels: ["Bag"])
     #expect(answer?.value["marks"] == .array([]))
@@ -142,7 +166,7 @@ struct DeviceRepairReplayTests {
 
   @Test func aFencedListWithProseKeepsTheValidMarkAndNamesAnUnnamedEntry() async {
     let raw = "Marks:\n```json\n[42, {\"part_label\":\"Lens\",\"text\":\"cap missing\",\"kind\":\"missing_piece\"}]\n```"
-    let rig = readingRig(raw, retry: false)
+    let rig = replay(raw)
     defer { rig.fixture.cleanUp() }
     let answer = await rig.app.readNoteMarks("Lens cap missing", labels: ["Lens"])
     #expect(answer?.value["marks"]?.array?.first?["text"] == .string("cap missing"))
@@ -151,7 +175,7 @@ struct DeviceRepairReplayTests {
 
   @Test func aNormalAnswerDoesNotNameTheRestatedChange() async {
     let raw = #"{"same":false,"changes":[{"quote":"lid has a small scratch","kind":"scratch"}]}"#
-    let rig = readingRig(raw, retry: false)
+    let rig = replay(raw)
     defer { rig.fixture.cleanUp() }
     let answer = await rig.app.comparePartNotes(out: "small scratch on lid", back: "lid has a small scratch")
     #expect(answer?.value["changes"] == .array([]))

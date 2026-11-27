@@ -103,11 +103,12 @@ struct RentalAI {
     return cloud ? text + "\n\n" + schemaText[feature]! : text
   }
 
-  /// Give text reads one JSON example. Small device models can echo a raw schema in place of an answer.
-  func instructions(_ feature: RentalFeature) -> String {
+  /// Text fallback reads get a JSON example. Guided reads get their answer shape from the generation guide.
+  func instructions(_ feature: RentalFeature, guided: Bool = false) -> String {
     let fields = "Fill only the answer fields. Copy words from the text exactly. Do not work anything out."  // words-ok: model instruction, never on screen
-    guard let example = feature.deviceAnswerExample else { return fields }
-    return fields + "\n\nReturn JSON only. Example answer: " + example // words-ok: model instruction, never on screen
+    guard let example = feature.deviceAnswerExample, !guided || feature == .picture else { return fields }
+    let format = guided ? "" : "Return JSON only. " // words-ok: model instruction, never on screen
+    return fields + "\n\n" + format + "Example answer: " + example // words-ok: model instruction, never on screen
   }
 }
 
@@ -287,7 +288,7 @@ extension AppModel {
     let instruction = "\n\nUse only these observations from the picture: "  // words-ok: model instruction or log reason, never on screen
     let checks = rentalAI.checks
     let text = rentalAI.prompt(.picture) + instruction + hints
-    return await readCheckedOnDevice(.picture, text: text) { raw, _ in
+    return await readCheckedOnDevice(.picture, text: text, generating: PictureAnswer.self) { raw, _ in
       let fields: LogicJSON = .object([
         "object": .string(raw["object"]?.text ?? ""),
         "label_text": .string(raw["label_text"]?.text ?? ""),
@@ -355,7 +356,7 @@ extension AppModel {
           let labelsJSON = try? LogicJSON.array(labels.map(LogicJSON.string)).jsonText() else { return nil }
     let text = rentalAI.prompt(.noteMarks, values: ["note": note, "part_labels": labelsJSON])
     let checks = rentalAI.checks
-    return await readCheckedOnDevice(.noteMarks, text: text, ignoreOmitted: { quote in
+    return await readCheckedOnDevice(.noteMarks, text: text, generating: NoteMarksAnswer.self, ignoreOmitted: { quote in
       checks.isNoDamageNoteQuote(note, quote: quote)
     }) { raw, requireGrounded in
       let input = LogicJSON.object(["marks": .array(raw["marks"]?.array ?? [])])
@@ -371,7 +372,7 @@ extension AppModel {
     let text = rentalAI.prompt(.comparePart, values: ["out": out, "back": back])
     let checks = rentalAI.checks
     let markLimit = markTextLimit
-    return await readCheckedOnDevice(.comparePart, text: text) { raw, requireGrounded in
+    return await readCheckedOnDevice(.comparePart, text: text, generating: ComparePartAnswer.self) { raw, requireGrounded in
       let same = raw["same"] == .null ? nil : raw["same"]
       let input = LogicJSON.object([
         "same": same ?? .bool(false),

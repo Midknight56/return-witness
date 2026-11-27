@@ -1,16 +1,19 @@
 import Foundation
+import FoundationModels
 import HybridKit
 import ReturnWitnessLogic
 
 extension AppModel {
-  func readCheckedOnDevice(
-    _ feature: RentalFeature, text: String, ignoreOmitted: @escaping @Sendable (String) -> Bool = { _ in false },
+  func readCheckedOnDevice<T: Generable>(
+    _ feature: RentalFeature, text: String, generating type: T.Type,
+    ignoreOmitted: @escaping @Sendable (String) -> Bool = { _ in false },
     check: @escaping @Sendable (LogicJSON, Bool) -> LogicJSON?
   ) async -> RentalAnswer? {
     let owner = rentalOwner
     let shop = workspace?.createdAt
     let file = URL(fileURLWithPath: feature.schema).lastPathComponent
-    guard let list = feature.deviceRepairList, let strict = guards[file], let shape = RentalDeviceRead(strict),
+    guard let list = feature.deviceRepairList, let strict = guards[file],
+          let shape = RentalDeviceRead(strict, allowMissingMarkKind: feature == .noteMarks),
           await deviceReadReady(), owner == rentalOwner, shop == workspace?.createdAt else { return nil }
     let checks = rentalAI.checks
     let spec = featureSpec(feature, mode: .onlyOnDevice)
@@ -25,13 +28,13 @@ extension AppModel {
       }).answer
     }
 
-    func checked(_ answer: Answer<JSONValue>) -> RentalAnswer? {
-      guard let raw = read(answer.value) else { return nil }
+    let assess: @Sendable (JSONValue, [LeftOut]?) -> RentalDeviceRead.Checked? = { json, leftOut in
+      guard let raw = read(json) else { return nil }
       let blank = shape.hasBlankField(raw)
-      guard let leftOut = answer.leftOut else {
-        guard strict.isValid(answer.value), !blank,
+      guard let leftOut else {
+        guard strict.isValid(json), !blank,
               let value = check(raw, true), value["proposal"] != .null else { return nil }
-        return RentalAnswer(value: value, answer: answer)
+        return .init(value: value)
       }
 
       // A reply with no usable evidence still gets the existing retry when its shape needed no repair.
@@ -41,17 +44,39 @@ extension AppModel {
       let notices = shape.notices(raw, leftOut: leftOut, list: list, field: field,
                                   checked: feature == .picture ? nil : value[list]?.array, ignore: ignoreOmitted)
       guard value["proposal"] != .null || !notices.isEmpty else { return nil }
-      return RentalAnswer(value: value, answer: answer, notices: notices,
-                          blankLabel: feature == .picture && raw["label_text"] == .null)
+      return .init(value: value, notices: notices, blankLabel: feature == .picture && raw["label_text"] == .null)
+    }
+
+    func checked(_ answer: Answer<JSONValue>) -> RentalAnswer? {
+      assess(answer.value, answer.leftOut)?.rentalAnswer(answer)
+    }
+
+    let assessGuided: @Sendable (T) -> RentalDeviceRead.Checked? = { answer in
+      guard let json = try? JSONValue(json: answer.generatedContent.jsonString),
+            let repair = try? shape.guardFile.salvageDeviceAnswer(json).get() else { return nil }
+      return assess(repair.value, repair.leftOut)
+    }
+    var guidedSpec = spec
+    guidedSpec.instructions = rentalAI.instructions(feature, guided: true)
+    let guided = await ai.router.run(guidedSpec, prompt: text, generating: type) { answer in
+      assessGuided(answer) == nil ? .reject(reason: "schema", rule: rule) : .pass
     }
 
     var result: RentalAnswer?
-    if let answer = await run(text) {
-      result = checked(answer)
-      if result == nil, answer.source == .onDevice, !answer.retried, !Task.isCancelled,
-         owner == rentalOwner, shop == workspace?.createdAt {
-        result = await run(HybridRouter.retryLine(rule) + "\n\n" + text).flatMap(checked)
+    switch guided {
+    case let .answer(answer):
+      result = assessGuided(answer.value)?.rentalAnswer(answer)
+    case let .failed(.badOutput, detail) where detail != rule:
+      // A guide that failed to produce a typed answer can fall back to checked text.
+      if !Task.isCancelled, owner == rentalOwner, shop == workspace?.createdAt, let answer = await run(text) {
+        result = checked(answer)
+        if result == nil, answer.source == .onDevice, !answer.retried, !Task.isCancelled,
+           owner == rentalOwner, shop == workspace?.createdAt {
+          result = await run(HybridRouter.retryLine(rule) + "\n\n" + text).flatMap(checked)
+        }
       }
+    case .failed:
+      break
     }
     gateState = ai.gate.state
     await refreshLedger()
@@ -61,12 +86,29 @@ extension AppModel {
 }
 
 private nonisolated struct RentalDeviceRead {
+  struct Checked {
+    let value: LogicJSON
+    var notices: [String] = []
+    var blankLabel = false
+
+    @MainActor func rentalAnswer<T>(_ answer: Answer<T>) -> RentalAnswer {
+      RentalAnswer(value: value, answer: answer, notices: notices, blankLabel: blankLabel)
+    }
+  }
+
   let guardFile: SchemaGuard
   private let names: [String]
 
-  init?(_ strict: SchemaGuard) {
-    guard var schema = strict.schema.objectValue, let properties = schema["properties"]?.objectValue else { return nil }
+  init?(_ strict: SchemaGuard, allowMissingMarkKind: Bool) {
+    guard var schema = strict.schema.objectValue, var properties = schema["properties"]?.objectValue else { return nil }
     names = properties.keys.sorted()
+    if allowMissingMarkKind, var marks = properties["marks"]?.objectValue,
+       var item = marks["items"]?.objectValue, let required = item["required"]?.arrayValue {
+      // Keep a row with no kind for review. A supplied kind still has to match the shared enum.
+      item["required"] = .array(required.filter { $0 != .string("kind") })
+      marks["items"] = .object(item)
+      properties["marks"] = .object(marks)
+    }
     schema["properties"] = .object(properties.mapValues { definition in
       guard var field = definition.objectValue else { return definition }
       field["nullable"] = .bool(true)
