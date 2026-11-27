@@ -186,6 +186,196 @@
         "notices": [],
         "blank_label": false
       }
+    },
+    {
+      "id": "rw-picture-b01",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact, no marks"
+      },
+      "raw": [
+        "{\"object\":\"camera model and number\",\"label_text\":\"NIKON Z6 II No. 3012877\",\"marks\":[],\"box_2d\": [112, 44, 495, 394]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "camera model and number",
+          "label_text": "NIKON Z6 II No. 3012877",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-b02",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "{\"object\":\"text on white background\",\"label_text\":\"HARBOUR CAMERA KIT 12 / CASE B\",\"marks\":[]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "HARBOUR CAMERA KIT 12 / CASE B",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-b03",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "{\"object\":\"text on white background\",\"label_text\":\"Rode VideoMic GO II\",\"marks\":[],\"box_2d\": [85, 103, 354, 493]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "Rode VideoMic GO II",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-b04",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "{\"object\":\"text on black background\",\"label_text\":\"SanDisk 128GB\",\"marks\":[],\"box_2d\": [103, 44, 264, 513]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on black background",
+          "label_text": "SanDisk 128GB",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-b05",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "{\"object\":\"text on white background\",\"label_text\":\"PROPERTY OF CITY LIBRARY\",\"marks\":[],\"kind\":\"text\"}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "PROPERTY OF CITY LIBRARY",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-b06",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "{\"object\":\"camera lens information\",\"label_text\":\"AF-S 24-70mm f/2.8E ED VR\",\"marks\":[]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "camera lens information",
+          "label_text": "AF-S 24-70mm f/2.8E ED VR",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-b07",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact or empty"
+      },
+      "raw": [
+        "{\"object\":\"text on white background\",\"label_text\":\"ASSET 000451\",\"marks\":[]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "ASSET 000451",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-b08",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "label exact"
+      },
+      "raw": [
+        "{\"object\":\"DJI drone name\",\"label_text\":\"DJI RS 3 Mini\",\"marks\":[],\"kind\":\"text\"}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "DJI drone name",
+          "label_text": "DJI RS 3 Mini",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-b09",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "words or empty, no invented label"
+      },
+      "raw": [
+        "{\"object\":\"text on white background\",\"label_text\":\"please return by friday\",\"marks\": []}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "text on white background",
+          "label_text": "please return by friday",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
+    },
+    {
+      "id": "rw-picture-b10",
+      "input": {
+        "part_label": "Item",
+        "picture_description": "empty label"
+      },
+      "raw": [
+        "{\"object\":\"solid gray background\",\"label_text\":\"\",\"marks\":[]}"
+      ],
+      "expect": {
+        "proposal": {
+          "object": "solid gray background",
+          "label_text": "",
+          "marks": []
+        },
+        "notices": [],
+        "blank_label": false
+      }
     }
   ]
 }

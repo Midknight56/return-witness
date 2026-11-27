@@ -625,6 +625,274 @@
         ],
         "notices": []
       }
+    },
+    {
+      "id": "rw-notemarks-b01",
+      "input": {
+        "note": "Small scratch by the grip",
+        "parts": [
+          "Camera body",
+          "Lens",
+          "Tripod",
+          "Bag"
+        ],
+        "current": "Camera body"
+      },
+      "raw": [
+        "```json\n{\n  \"marks\": [\n    {\n      \"part_label\": \"Camera body\",\n      \"text\": \"Small scratch by the grip\",\n      \"kind\": \"scratch\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "marks": [
+          {
+            "part_label": "Camera body",
+            "text": "Small scratch by the grip",
+            "kind": "scratch",
+            "needs_pick": false
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-notemarks-b02",
+      "input": {
+        "note": "Small scratch by the grip.",
+        "parts": [
+          "Camera body",
+          "Lens",
+          "Tripod",
+          "Bag"
+        ],
+        "current": "Camera body"
+      },
+      "raw": [
+        "```json\n{\n  \"marks\": [\n    {\n      \"part_label\": \"Camera body\",\n      \"text\": \"Small scratch by the grip.\",\n      \"kind\": \"scratch\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "marks": [
+          {
+            "part_label": "Camera body",
+            "text": "Small scratch by the grip.",
+            "kind": "scratch",
+            "needs_pick": false
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-notemarks-b03",
+      "input": {
+        "note": "small scratch by grip",
+        "parts": [
+          "Camera body",
+          "Lens",
+          "Tripod",
+          "Bag"
+        ],
+        "current": "Camera body"
+      },
+      "raw": [
+        "```json\n{\n  \"marks\": [\n    {\n      \"part_label\": \"Bag\",\n      \"text\": \"small scratch by grip\",\n      \"kind\": \"scratch\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "marks": [
+          {
+            "part_label": "Bag",
+            "text": "small scratch by grip",
+            "kind": "scratch",
+            "needs_pick": true
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-notemarks-b04",
+      "input": {
+        "note": "Small scratch near the grip, dent on top",
+        "parts": [
+          "Camera body",
+          "Lens",
+          "Tripod",
+          "Bag"
+        ],
+        "current": "Camera body"
+      },
+      "raw": [
+        "```json\n{\n  \"marks\": [\n    {\n      \"part_label\": \"Camera body\",\n      \"text\": \"Small scratch near the grip\",\n      \"kind\": \"scratch\"\n    },\n    {\n      \"part_label\": \"Camera body\",\n      \"text\": \"dent on top\",\n      \"kind\": \"dent\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "marks": [
+          {
+            "part_label": "Camera body",
+            "text": "Small scratch near the grip",
+            "kind": "scratch",
+            "needs_pick": false
+          },
+          {
+            "part_label": "Camera body",
+            "text": "dent on top",
+            "kind": "dent",
+            "needs_pick": false
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-notemarks-b05",
+      "input": {
+        "note": "eyecup missing",
+        "parts": [
+          "Camera body",
+          "Lens",
+          "Tripod",
+          "Bag"
+        ],
+        "current": "Camera body"
+      },
+      "raw": [
+        "```json\n{\n  \"marks\": [\n    {\n      \"part_label\": \"Camera body\",\n      \"text\": \"eyecup missing\",\n      \"kind\": \"missing_piece\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "marks": [
+          {
+            "part_label": "Camera body",
+            "text": "eyecup missing",
+            "kind": "missing_piece",
+            "needs_pick": false
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-notemarks-b06",
+      "input": {
+        "note": "lens cap has a crack",
+        "parts": [
+          "Camera body",
+          "Lens",
+          "Tripod",
+          "Bag"
+        ],
+        "current": "Camera body"
+      },
+      "raw": [
+        "```json\n{\n  \"marks\": [\n    {\n      \"part_label\": \"Lens\",\n      \"text\": \"has a crack\",\n      \"kind\": \"crack\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "marks": [
+          {
+            "part_label": "Lens",
+            "text": "has a crack",
+            "kind": "crack",
+            "needs_pick": false
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-notemarks-b07",
+      "input": {
+        "note": "all good",
+        "parts": [
+          "Camera body",
+          "Lens",
+          "Tripod",
+          "Bag"
+        ],
+        "current": "Camera body"
+      },
+      "raw": [
+        "```json\n{\n  \"marks\": [\n    {\n      \"part_label\": \"Camera body\",\n      \"text\": \"all good\",\n      \"kind\": \"dirt\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "marks": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-notemarks-b08",
+      "input": {
+        "note": "returned with sand everywhere",
+        "parts": [
+          "Camera body",
+          "Lens",
+          "Tripod",
+          "Bag"
+        ],
+        "current": "Camera body"
+      },
+      "raw": [
+        "```json\n{\n  \"marks\": [\n    {\n      \"part_label\": \"Camera body\",\n      \"text\": \"sand everywhere\",\n      \"kind\": \"dirt\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "marks": [
+          {
+            "part_label": "Camera body",
+            "text": "sand everywhere",
+            "kind": "dirt",
+            "needs_pick": false
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-notemarks-b09",
+      "input": {
+        "note": "Tripod leg bent. Bag torn.",
+        "parts": [
+          "Camera body",
+          "Lens",
+          "Tripod",
+          "Bag"
+        ],
+        "current": "Camera body"
+      },
+      "raw": [
+        "```json\n{\n  \"marks\": [\n    {\n      \"part_label\": \"Tripod\",\n      \"text\": \"leg bent\",\n      \"kind\": \"other\"\n    },\n    {\n      \"part_label\": \"Bag\",\n      \"text\": \"torn\",\n      \"kind\": \"other\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "marks": [
+          {
+            "part_label": "Tripod",
+            "text": "leg bent",
+            "kind": "other",
+            "needs_pick": false
+          },
+          {
+            "part_label": "Bag",
+            "text": "torn",
+            "kind": "other",
+            "needs_pick": false
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-notemarks-b10",
+      "input": {
+        "note": "I did not break it",
+        "parts": [
+          "Camera body",
+          "Lens",
+          "Tripod",
+          "Bag"
+        ],
+        "current": "Camera body"
+      },
+      "raw": [
+        "```json\n{\n  \"marks\": [\n    {\n      \"part_label\": \"Camera body\",\n      \"text\": \"I did not break it\",\n      \"kind\": \"other\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "marks": [],
+        "notices": []
+      }
     }
   ]
 }

@@ -6,7 +6,7 @@ import partSchema from '../schemas/ai/f3_compare_part.schema.json';
 import kitSchema from '../schemas/ai/f4_compare_kit.schema.json';
 import rules from '../rules/ai_rules.json';
 import type { PartNotes } from './cloudBody';
-import { contentWords, oneLetterApart, pictureText, restates, saysNoDamage } from './aiWords';
+import { contentWords, explicitlyRestates, oneLetterApart, pictureText, restates, saysNoDamage, saysNoDeviceDamage } from './aiWords';
 
 type MarkKind = 'scratch' | 'dent' | 'crack' | 'missing_piece' | 'dirt' | 'other';
 type Mark = { text: string; kind: MarkKind };
@@ -52,7 +52,7 @@ function exactQuote(note: string, quote: string, limit: number): boolean {
 export function isNoDamageNoteQuote(note: string, quote: string): boolean {
   if (!exactQuote(note, quote, rules.mark_text_max_length.value)) return false;
   const clauses = quote.split(/[,;.!?\n]+/u).map(clause => clause.trim()).filter(Boolean);
-  return clauses.length > 0 && clauses.every(saysNoDamage);
+  return clauses.length > 0 && clauses.every(clause => saysNoDamage(clause) || saysNoDeviceDamage(clause));
 }
 
 export function checkF1(answer: unknown): { proposal: PictureAnswer } | null {
@@ -88,23 +88,26 @@ export function checkF2(answer: unknown, note: string, labels: readonly string[]
   };
 }
 
-function checkedPart(answer: PartAnswer, out: readonly string[], back: readonly string[]): CheckedPart {
+function checkedPart(answer: PartAnswer, out: readonly string[], back: readonly string[], device = false): CheckedPart {
+  const repeatsBefore = (quote: string) => out.some(before =>
+    restates(before, quote) || device && explicitlyRestates(before, quote));
+  const onlyDeviceNoDamage = (quote: string) => device && saysNoDeviceDamage(quote);
   const changes = answer.changes
-    .filter(({ quote }) => !saysNoDamage(quote) &&
-      !out.some(note => restates(note, quote)) &&
+    .filter(({ quote }) => !saysNoDamage(quote) && !onlyDeviceNoDamage(quote) &&
+      !repeatsBefore(quote) &&
       back.some(note => exactQuote(note, quote, rules.quote_max_length.value) &&
-        !out.some(before => restates(before, note))))
+        !onlyDeviceNoDamage(note) && !repeatsBefore(note)))
     .map(change => ({ ...change, status: 'unsure' as const }));
   // "Same" only when the model said so, or every after note says nothing new. A change dropped for a bad quote
   // does not make the notes the same.
   const unchanged = back.length > 0 &&
-    back.every(note => saysNoDamage(note) || out.some(before => restates(before, note)));
+    back.every(note => saysNoDamage(note) || onlyDeviceNoDamage(note) || repeatsBefore(note));
   return { same: changes.length === 0 && (answer.same || unchanged), changes };
 }
 
 export function checkF3(answer: unknown, back: string, out = '', device = false): CheckedPart | null {
   if (!validPart(answer)) return null;
-  const checked = checkedPart(answer, [out], [back]);
+  const checked = checkedPart(answer, [out], [back], device);
   if (!device) return checked;
   // A chip the phone calls a scratch keeps the person's words under the plain kind.
   return { ...checked, changes: checked.changes.map(change => {

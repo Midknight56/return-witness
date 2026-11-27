@@ -15,6 +15,23 @@ it('requires exact part words for a non-device answer', () => {
   expect(checkF2({ marks }, note, labels)?.marks[0]?.needs_pick).toBe(true);
 });
 
+it.each(sweep.device_notes)('checks device mark "$note"', ({ note, keep }) => {
+  const mark = { part_label: labels[0]!, text: note, kind: 'other' };
+  const answer = { marks: [mark] };
+  expect(checkF2(answer, note, labels, true, mark.part_label)?.marks)
+    .toEqual(keep ? [{ ...mark, needs_pick: false }] : []);
+  expect(checkF2(answer, note, labels)?.marks).toHaveLength(1);
+});
+
+it.each(sweep.device_comparisons)('checks device comparison "$out" to "$back" ($quote)', ({ out, back, quote = back, kind }) => {
+  const change = { quote, kind: 'scratch' };
+  const answer = { same: false, changes: [change] };
+  expect(checkF3(answer, back, out, true)).toEqual({
+    same: kind === null, changes: kind === null ? [] : [{ quote, kind, status: 'unsure' }],
+  });
+  expect(checkF3(answer, back, out)).toEqual({ same: false, changes: [{ ...change, status: 'unsure' }] });
+});
+
 it.each(sweep.comparisons)('compares "$out" with "$back" ($keep)', ({ out, back, answer, keep }) => {
   expect(checkF3(answer, back, out)).toEqual(keep === null ? null : {
     same: keep.length === 0,

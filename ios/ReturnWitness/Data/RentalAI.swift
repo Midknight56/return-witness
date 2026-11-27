@@ -356,7 +356,7 @@ extension AppModel {
     let checks = rentalAI.checks
     let spec = featureSpec(.comparePart, mode: .onlyOnDevice)
     return await readOnDevice(spec, text: text, generating: ComparePartAnswer.self) { answer in
-      checks.checkF3(answer, back: back, out: out, requireGroundedChange: true)
+      checks.checkF3(answer, back: back, out: out, device: true, requireGroundedChange: true)
     }
   }
 }

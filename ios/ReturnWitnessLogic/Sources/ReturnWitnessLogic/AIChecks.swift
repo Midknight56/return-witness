@@ -84,15 +84,15 @@ public struct AIChecks: Sendable {
     let grounded = groundedChanges(answer, back: [back])
     // A device read can retry a bad quote. A grounded quote can still describe no new damage.
     guard !requireGroundedChange || !grounded.isEmpty || answer["changes"]?.array?.isEmpty == true else { return nil }
-    var checked = checkedPart(answer, grounded: grounded, out: [out], back: [back])
-    if device {
-      checked["changes"] = .array((checked["changes"]?.array ?? []).map { change in
-        guard var fields = change.object, fields["kind"]?.text == "scratch",
+    var checked = checkedPart(answer, grounded: grounded, out: [out], back: [back], device: device)
+    if device, let changes = checked["changes"]?.array {
+      checked["changes"] = .array(changes.map { change in
+        guard var fields = change.object, fields["kind"] == .string("scratch"),
               let quote = fields["quote"]?.text else { return change }
         let words = comparisonWords.contentWords(quote)
-        let chipWords = ["chip", "chipped", "chips"]
-        let scratchWords = ["scratch", "scratched", "scratches", "scratching"]
-        guard words.contains(where: chipWords.contains), !words.contains(where: scratchWords.contains) else { return change }
+        guard words.contains(where: { ["chip", "chipped", "chips"].contains($0) }),
+              !words.contains(where: { ["scratch", "scratched", "scratches", "scratching"].contains($0) })
+        else { return change }
         fields["kind"] = .string("other")
         return .object(fields)
       })
@@ -119,10 +119,11 @@ public struct AIChecks: Sendable {
   }
 
   private func checkedPart(
-    _ answer: LogicJSON, grounded: [LogicJSON], out: [String], back: [String]
+    _ answer: LogicJSON, grounded: [LogicJSON], out: [String], back: [String], device: Bool = false
   ) -> [String: LogicJSON] {
     func unchanged(_ note: String) -> Bool {
-      comparisonWords.saysNoDamage(note) || out.contains { comparisonWords.restates($0, note) }
+      comparisonWords.saysNoDamage(note) || (device && comparisonWords.saysNoDeviceDamage(note))
+        || out.contains { comparisonWords.restates($0, note) || (device && comparisonWords.explicitlyRestates($0, note)) }
     }
     let changedNotes = back.filter { !unchanged($0) }
     let changes = grounded.filter { change in

@@ -357,6 +357,190 @@
         ],
         "notices": []
       }
+    },
+    {
+      "id": "rw-compare-b01",
+      "input": {
+        "out": "two small scratches",
+        "back": "two small scratches and a new crack on the screen"
+      },
+      "raw": [
+        "```json\n{\n  \"same\": false,\n  \"changes\": [\n    {\n      \"quote\": \"a new crack on the screen\",\n      \"kind\": \"crack\"\n    }\n  ]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "a new crack on the screen",
+            "kind": "crack",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-b02",
+      "input": {
+        "out": "",
+        "back": ""
+      },
+      "raw": [],
+      "expect": {
+        "answered": false,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-b03",
+      "input": {
+        "out": "strap attached",
+        "back": "strap missing"
+      },
+      "raw": [
+        "{\"same\":false,\"changes\":[{\"quote\":\"strap missing\",\"kind\":\"missing_piece\"}]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "strap missing",
+            "kind": "missing_piece",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-b04",
+      "input": {
+        "out": "scratch on lid",
+        "back": "scratch on lid, same as before"
+      },
+      "raw": [
+        "```json\n{\n\"same\":false,\n\"changes\":[\n{\n\"quote\":\"scratch on lid, same as before\",\n\"kind\":\"other\"\n}\n]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-b05",
+      "input": {
+        "out": "dent 1 cm",
+        "back": "dent 3 cm"
+      },
+      "raw": [
+        "{\"same\":false,\"changes\":[{\"quote\":\"dent 3 cm\",\"kind\":\"dent\"}]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "dent 3 cm",
+            "kind": "dent",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-b06",
+      "input": {
+        "out": "lens clean",
+        "back": "lens has a fingerprint"
+      },
+      "raw": [
+        "{\"same\":false,\"changes\":[{\"quote\":\"lens has a fingerprint\",\"kind\":\"dirt\"}]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "lens has a fingerprint",
+            "kind": "dirt",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-b07",
+      "input": {
+        "out": "missing one foot",
+        "back": "all feet present"
+      },
+      "raw": [
+        "```json\n{\n\"same\":false,\n\"changes\":[\n{\n\"quote\":\"all feet present\",\n\"kind\":\"missing_piece\"\n}\n]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-b08",
+      "input": {
+        "out": "Petite rayure",
+        "back": "Petite rayure et une bosse"
+      },
+      "raw": [
+        "{\"same\":false,\"changes\":[{\"quote\":\"et une bosse\",\"kind\":\"other\"}]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "et une bosse",
+            "kind": "other",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-b09",
+      "input": {
+        "out": "ok",
+        "back": "OK!!"
+      },
+      "raw": [
+        "{\"same\":false,\"changes\":[{\"quote\":\"OK!!\",\"kind\":\"other\"}]}"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [],
+        "notices": []
+      }
+    },
+    {
+      "id": "rw-compare-b10",
+      "input": {
+        "out": "scratch on side",
+        "back": "scratch on the other side too"
+      },
+      "raw": [
+        "```json\n{\n\"same\":false,\n\"changes\":[\n{\n\"quote\": \"scratch on the other side too\",\n\"kind\": \"other\"\n}\n]\n}\n```"
+      ],
+      "expect": {
+        "answered": true,
+        "changes": [
+          {
+            "quote": "scratch on the other side too",
+            "kind": "other",
+            "status": "unsure"
+          }
+        ],
+        "notices": []
+      }
     }
   ]
 }

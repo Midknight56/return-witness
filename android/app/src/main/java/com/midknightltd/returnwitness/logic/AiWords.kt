@@ -9,6 +9,8 @@ private val placeholderWord = Regex("""[\p{L}\p{M}\p{N}]+""")
 private val number = Regex("""\p{N}""")
 private val clauseBreak = Regex("[,;.!?\n]")
 private val trailingPunctuation = Regex("[.!?]+$")
+private val whitespace = Regex("""[\s\p{Z}]+""")
+private const val unchangedSeparator = """[\s\p{Z},;:.!?]+"""
 private val possession = Regex("""^(.+?)\b(?:has|have|had)\b(.+)$""", RegexOption.IGNORE_CASE)
 private val wordRules get() = Shared.json("rules/ai_words.json")
 private fun wordList(key: String) = wordRules.getValue(key).jsonArray.map { it.jsonPrimitive.content }
@@ -32,7 +34,24 @@ internal fun saysNoDamage(quote: String): Boolean {
     return wordList("no_damage_quotes").any { contentWords(it) == words }
 }
 
-internal fun restates(before: String, quote: String): Boolean {
+internal fun saysNoDeviceDamage(quote: String): Boolean {
+    val normalized = quote.trim().lowercase().replace('’', '\'')
+        .replace(trailingPunctuation, "").replace(whitespace, " ")
+    return normalized in wordList("device_no_damage_quotes") ||
+        wordList("device_no_damage_patterns").any { Regex(it).matches(normalized) }
+}
+
+internal fun explicitlyRestates(before: String, quote: String): Boolean {
+    val trimmed = quote.trim()
+    val phrase = wordList("unchanged_phrases").joinToString("|", "(?:", ")")
+    val prefix = Regex("^$phrase$unchangedSeparator", RegexOption.IGNORE_CASE)
+    val suffix = Regex("$unchangedSeparator$phrase[.!?]*$", RegexOption.IGNORE_CASE)
+    val remainder = if (prefix.containsMatchIn(trimmed)) trimmed.replaceFirst(prefix, "")
+        else trimmed.replaceFirst(suffix, "")
+    return remainder != trimmed && restates(before, remainder, allowTypo = false)
+}
+
+internal fun restates(before: String, quote: String, allowTypo: Boolean = true): Boolean {
     val left = contentWords(before)
     val right = contentWords(quote)
     val orderWords = wordList("order_words").toSet()
@@ -43,7 +62,7 @@ internal fun restates(before: String, quote: String): Boolean {
         a != b + "s" && b != a + "s" && oneLetterApart(a, b)
     fun matches(first: List<String>, second: List<String>) =
         first.isNotEmpty() && first.size == second.size && first.zip(second).all { (a, b) ->
-            a == b || !exact(a) && !exact(b) && typo(a, b)
+            a == b || allowTypo && !exact(a) && !exact(b) && typo(a, b)
         }
     if (matches(left, right)) return true
     // Only reorder a single statement. Word order can move a count, negation or mark to another part.

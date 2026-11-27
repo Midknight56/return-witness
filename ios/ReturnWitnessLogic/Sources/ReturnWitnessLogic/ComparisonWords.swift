@@ -9,6 +9,9 @@ struct ComparisonWords: Decodable, Sendable {
   let noDamageQuotes: [String]
   let emptyLabels: [String]
   let emptyDescriptions: [String]
+  let deviceNoDamageQuotes: Set<String>
+  let deviceNoDamagePatterns: [String]
+  let unchangedPhrases: [String]
 
   private static let word = try! NSRegularExpression(
     pattern: #"[+\u2212-]?\p{N}+(?:[.,/\u2013-]\p{N}+)*|[\p{L}\p{M}\p{N}]+"#
@@ -30,7 +33,29 @@ struct ComparisonWords: Decodable, Sendable {
     let range = NSRange(location: 0, length: source.length)
     let separated = Self.clauseBreak.stringByReplacingMatches(in: quote, range: range, withTemplate: "\n")
     let clauses = separated.split(separator: "\n").map { LogicText.trim(String($0)) }.filter { !$0.isEmpty }
-    return !clauses.isEmpty && clauses.allSatisfy(saysNoDamage)
+    return !clauses.isEmpty && clauses.allSatisfy { saysNoDamage($0) || saysNoDeviceDamage($0) }
+  }
+
+  func saysNoDeviceDamage(_ quote: String) -> Bool {
+    let normalized = LogicText.trim(quote).lowercased()
+      .replacingOccurrences(of: "’", with: "'")
+      .replacingOccurrences(of: #"[.!?]+$"#, with: "", options: .regularExpression)
+      .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+    return deviceNoDamageQuotes.contains(normalized) || deviceNoDamagePatterns.contains {
+      normalized.range(of: "^(?:\($0))$", options: .regularExpression) != nil
+    }
+  }
+
+  func explicitlyRestates(_ before: String, _ quote: String) -> Bool {
+    let trimmed = LogicText.trim(quote)
+    let phrase = "(?:" + unchangedPhrases.joined(separator: "|") + ")"
+    let separator = #"[\s,;:.!?]+"#
+    let options: String.CompareOptions = [.regularExpression, .caseInsensitive]
+    guard let marker = trimmed.range(of: "^\(phrase)\(separator)", options: options)
+      ?? trimmed.range(of: "\(separator)\(phrase)[.!?]*$", options: options) else { return false }
+    var remainder = trimmed
+    remainder.removeSubrange(marker)
+    return restates(before, remainder, allowTypo: false)
   }
 
   func pictureText(_ text: String, label: Bool) -> String {
@@ -48,15 +73,16 @@ struct ComparisonWords: Decodable, Sendable {
     }
   }
 
-  func restates(_ before: String, _ quote: String) -> Bool {
+  func restates(_ before: String, _ quote: String, allowTypo: Bool = true) -> Bool {
     let left = contentWords(before)
     let right = contentWords(quote)
-    if matches(left, right) { return true }
+    if matches(left, right, allowTypo: allowTypo) { return true }
     // Rephrase only a single statement so a count, negation or mark stays with its part.
     guard orderWords.isDisjoint(with: left + right), ![before, quote].contains(where: hasMultipleClauses) else {
       return false
     }
-    return matches(asLocation(before), right) || matches(left, asLocation(quote))
+    return matches(asLocation(before), right, allowTypo: allowTypo)
+      || matches(left, asLocation(quote), allowTypo: allowTypo)
   }
 
   func contentWords(_ text: String) -> [String] {
@@ -84,9 +110,9 @@ struct ComparisonWords: Decodable, Sendable {
       + contentWords(source.substring(with: match.range(at: 1)))
   }
 
-  private func matches(_ left: [String], _ right: [String]) -> Bool {
+  private func matches(_ left: [String], _ right: [String], allowTypo: Bool) -> Bool {
     !left.isEmpty && left.count == right.count && zip(left, right).allSatisfy { first, second in
-      first == second || (!requiresExactMatch(first) && !requiresExactMatch(second) && isTypo(first, second))
+      first == second || (allowTypo && !requiresExactMatch(first) && !requiresExactMatch(second) && isTypo(first, second))
     }
   }
 

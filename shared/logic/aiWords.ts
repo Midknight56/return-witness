@@ -7,6 +7,12 @@ const distinctWords = new Set(rules.distinct_words);
 const noDamage = new Set(rules.no_damage_quotes.map(quote => contentWords(quote).join(' ')));
 const emptyLabels = new Set(rules.empty_labels.map(placeholderWords));
 const emptyDescriptions = new Set(rules.empty_descriptions.map(placeholderWords));
+const deviceNoDamage = new Set(rules.device_no_damage_quotes);
+const deviceNoDamagePattern = new RegExp(`^(?:${rules.device_no_damage_patterns.join('|')})$`, 'u');
+const unchangedPhrase = `(?:${rules.unchanged_phrases.join('|')})`;
+const unchangedSeparator = '[\\s,;:.!?]+';
+const unchangedPrefix = new RegExp(`^${unchangedPhrase}${unchangedSeparator}`, 'iu');
+const unchangedSuffix = new RegExp(`${unchangedSeparator}${unchangedPhrase}[.!?]*$`, 'iu');
 
 function placeholderWords(text: string): string {
   return (text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).join(' ');
@@ -38,14 +44,25 @@ export function saysNoDamage(quote: string): boolean {
   return noDamage.has(contentWords(quote).join(' '));
 }
 
-export function restates(before: string, quote: string): boolean {
+export function saysNoDeviceDamage(quote: string): boolean {
+  const normalized = quote.trim().toLowerCase().replace(/’/gu, "'").replace(/[.!?]+$/u, '').replace(/\s+/gu, ' ');
+  return deviceNoDamage.has(normalized) || deviceNoDamagePattern.test(normalized);
+}
+
+export function explicitlyRestates(before: string, quote: string): boolean {
+  const trimmed = quote.trim();
+  const remainder = unchangedPrefix.test(trimmed) ? trimmed.replace(unchangedPrefix, '') : trimmed.replace(unchangedSuffix, '');
+  return remainder !== trimmed && restates(before, remainder, false);
+}
+
+export function restates(before: string, quote: string, allowTypo = true): boolean {
   const left = contentWords(before);
   const right = contentWords(quote);
   const exact = (word: string) => exactWords.has(word) || /\p{N}/u.test(word);
   const typo = (a: string, b: string) => !(distinctWords.has(a) && distinctWords.has(b)) &&
     a !== b + 's' && b !== a + 's' && oneLetterApart(a, b);
   const matches = (a: string[], b: string[]) => a.length > 0 && a.length === b.length &&
-    a.every((word, i) => word === b[i] || !exact(word) && !exact(b[i]!) && typo(word, b[i]!));
+    a.every((word, i) => word === b[i] || allowTypo && !exact(word) && !exact(b[i]!) && typo(word, b[i]!));
   if (matches(left, right)) return true;
   // Only reorder a single statement. Word order can move a count, negation or mark to another part.
   if ([...left, ...right].some(word => orderWords.has(word)) ||

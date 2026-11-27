@@ -34,5 +34,15 @@
     "no signs of damage", "no new damage", "no marks", "no visible marks", "no damage found",
     "no scratches", "no dents", "no cracks", "no scratches or dents", "damage free", "no damage whatsoever",
     "none", "nothing damaged", "looks good", "looks great", "good condition", "in good condition"
-  ]
+  ],
+  "device_no_damage_quotes": [
+    "all good", "all fine", "everything ok", "everything okay", "everything is ok", "everything is okay",
+    "everything is fine", "no problems", "all accounted for", "everything accounted for",
+    "nothing missing", "nothing is missing", "complete"
+  ],
+  "device_no_damage_patterns": [
+    "(?:i|we) (?:did not|didn't) (?:break|scratch|dent|crack|chip|damage|tear|bend|dirty|lose) (?:it|anything|anything here|any of it)",
+    "all (?:parts|pieces|feet|legs|screws|bolts|nuts|caps|lids|straps|clips|accessories) (?:are )?(?:present|accounted for)"
+  ],
+  "unchanged_phrases": ["same as before", "unchanged", "as before", "no change"]
 }

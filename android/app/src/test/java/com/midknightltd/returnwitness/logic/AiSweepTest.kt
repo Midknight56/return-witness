@@ -38,6 +38,52 @@ class AiSweepTest {
         }
     }
 
+    @Test fun deviceMarksOnlyKeepQuotesThatMayReportDamage() {
+        val sweep = TestShared.fixture("ai/sweep_checks.json")
+        for (row in TestShared.cases(sweep, "device_notes")) {
+            val note = row.text("note")
+            val label = "Camera body"
+            val mark = buildJsonObject {
+                put("text", note)
+                put("kind", "other")
+                put("part_label", label)
+            }
+            val answer = buildJsonObject { put("marks", JsonArray(listOf(mark))) }
+            val expected = if (row.getValue("keep").jsonPrimitive.boolean)
+                listOf(JsonObject(mark + ("needs_pick" to JsonPrimitive(false)))) else emptyList()
+            assertEquals(JsonArray(expected),
+                checkF2(answer, note, listOf(label), device = true, onScreenLabel = label)?.get("marks"), note)
+            assertEquals(1, checkF2(answer, note, listOf(label))?.get("marks")?.jsonArray?.size, note)
+        }
+    }
+
+    @Test fun deviceComparisonsKeepNewDamageAndCheckTheChangeKind() {
+        val sweep = TestShared.fixture("ai/sweep_checks.json")
+        for (row in TestShared.cases(sweep, "device_comparisons")) {
+            val out = row.text("out")
+            val back = row.text("back")
+            val quote = row["quote"]?.jsonPrimitive?.content ?: back
+            val kind = row.getValue("kind").jsonPrimitive.contentOrNull
+            val change = buildJsonObject {
+                put("quote", quote)
+                put("kind", "scratch")
+            }
+            val answer = buildJsonObject {
+                put("same", false)
+                put("changes", JsonArray(listOf(change)))
+            }
+            val checked = assertNotNull(checkF3(answer, back, out, device = true), back)
+            val expected = if (kind == null) emptyList() else listOf(
+                JsonObject(change + mapOf("kind" to JsonPrimitive(kind), "status" to JsonPrimitive("unsure"))),
+            )
+            assertEquals(JsonPrimitive(kind == null), checked["same"], back)
+            assertEquals(JsonArray(expected), checked["changes"], back)
+            val nonDevice = assertNotNull(checkF3(answer, back, out), back)
+            assertEquals(JsonArray(listOf(JsonObject(change + ("status" to JsonPrimitive("unsure"))))),
+                nonDevice["changes"], back)
+        }
+    }
+
     @Test fun kitComparisonDoesNotShowSpellingCorrections() {
         val row = TestShared.cases(TestShared.fixture("ai/sweep_checks.json"), "comparisons")[1]
         val part = PartNotes("stand", listOf(row.text("out")), listOf(row.text("back")))

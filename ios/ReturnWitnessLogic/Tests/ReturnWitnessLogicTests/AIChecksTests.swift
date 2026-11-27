@@ -112,6 +112,45 @@ struct AIChecksTests {
     #expect(replayed == 4)
   }
 
+  @Test func deviceMarksOnlyKeepQuotesThatMayReportDamage() throws {
+    let sweep = try Fixtures.fixture("ai/sweep_checks")
+    for item in try #require(sweep["device_notes"]?.array) {
+      let note = try #require(item["note"]?.text)
+      let label = "Camera body"
+      let mark: [String: LogicJSON] = ["part_label": .string(label), "text": .string(note), "kind": .string("other")]
+      let answer = LogicJSON.object(["marks": .array([.object(mark)])])
+      let checked = checks.checkF2(answer, note: note, labels: [label], device: true, requireGroundedMark: true,
+                                   onScreenLabel: label)
+      var ticked = mark
+      ticked["needs_pick"] = .bool(false)
+      let expected: [LogicJSON] = item["keep"] == .bool(true) ? [.object(ticked)] : []
+      #expect(checked?["marks"] == .array(expected), "\(note)")
+      #expect(checks.checkF2(answer, note: note, labels: [label])?["marks"]?.array?.count == 1, "\(note)")
+    }
+  }
+
+  @Test func deviceComparisonsKeepNewDamageAndCheckTheChangeKind() throws {
+    let sweep = try Fixtures.fixture("ai/sweep_checks")
+    for item in try #require(sweep["device_comparisons"]?.array) {
+      let out = try #require(item["out"]?.text)
+      let back = try #require(item["back"]?.text)
+      let quote = item["quote"]?.text ?? back
+      let kind = item["kind"]?.text
+      let change = LogicJSON.object(["quote": .string(quote), "kind": .string("scratch")])
+      let answer = LogicJSON.object(["same": .bool(false), "changes": .array([change])])
+      let checked = try #require(checks.checkF3(answer, back: back, out: out, device: true, requireGroundedChange: true))
+      let expected: [LogicJSON] = kind.map {
+        [.object(["quote": .string(quote), "kind": .string($0), "status": .string("unsure")])]
+      } ?? []
+      #expect(checked["same"] == .bool(kind == nil), "\(back)")
+      #expect(checked["changes"] == .array(expected), "\(back)")
+      let nonDevice = try #require(checks.checkF3(answer, back: back, out: out))
+      #expect(nonDevice["changes"] == .array([
+        .object(["quote": .string(quote), "kind": .string("scratch"), "status": .string("unsure")]),
+      ]), "\(back)")
+    }
+  }
+
   @Test func kitComparisons() throws {
     for (index, item) in try Fixtures.cases("ai/f4_kits").enumerated() {
       let kit = try #require(item["kit"]).decode([PartNotes].self)
