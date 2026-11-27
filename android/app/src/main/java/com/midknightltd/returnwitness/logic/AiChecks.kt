@@ -61,8 +61,10 @@ private fun checkedKind(kind: JsonElement, quote: String, device: Boolean): Json
     return damageKinds.singleOrNull()?.let { JsonPrimitive(it) } ?: kind
 }
 
+private const val LEADING_AND = "and "
+
 private fun checkedQuote(quote: String, device: Boolean): String =
-    if (device && quote.startsWith("and ", ignoreCase = true)) quote.drop(4) else quote
+    if (device && quote.startsWith(LEADING_AND, ignoreCase = true)) quote.drop(LEADING_AND.length) else quote
 
 fun checkF2(
     answer: JsonElement?, note: String, labels: List<String>, device: Boolean = false, onScreenLabel: String? = null,
