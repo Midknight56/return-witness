@@ -1,5 +1,6 @@
 package com.midknightltd.returnwitness.logic
 
+import java.text.Normalizer
 import kotlinx.serialization.json.*
 
 private val markKinds: Set<String>
@@ -37,13 +38,33 @@ fun checkF1(answer: JsonElement?): JsonObject? {
 internal fun pictureDescriptionFits(text: String): Boolean =
     returnWord.findAll(text).count() <= ReturnRules.aiLimit("object_max_words")
 
-private val noteClauseBreak = Regex("[,;.!?\n]+")
+internal fun isNoDamageNoteQuote(note: String, quote: String): Boolean =
+    exactQuote(note, quote, ReturnRules.aiLimit("mark_text_max_length")) && onlyNoDamageClauses(quote)
 
-internal fun isNoDamageNoteQuote(note: String, quote: String): Boolean {
-    if (!exactQuote(note, quote, ReturnRules.aiLimit("mark_text_max_length"))) return false
-    val clauses = quote.split(noteClauseBreak).map(String::trim).filter(String::isNotEmpty)
-    return clauses.isNotEmpty() && clauses.all { saysNoDamage(it) || saysNoDeviceDamage(it) }
+private fun checkedKind(kind: JsonElement, quote: String, device: Boolean): JsonElement {
+    if (!device) return kind
+    when (kind.jsonPrimitive.content) {
+        "scratch" -> return if (namesScratch(quote)) kind else JsonPrimitive("other")
+        "other" -> Unit
+        else -> return kind
+    }
+
+    val damageKinds = contentWords(Normalizer.normalize(quote, Normalizer.Form.NFC)).mapNotNull { word ->
+        when (word) {
+            "dent", "dents", "dented" -> "dent"
+            "crack", "cracks", "cracked" -> "crack"
+            "missing" -> "missing_piece"
+            "dirt", "dirty", "stain", "stained", "sand" -> "dirt"
+            else -> if (namesScratch(word)) "scratch" else null
+        }
+    }
+    return damageKinds.singleOrNull()?.let { JsonPrimitive(it) } ?: kind
 }
+
+private const val LEADING_AND = "and "
+
+private fun checkedQuote(quote: String, device: Boolean): String =
+    if (device && quote.startsWith(LEADING_AND, ignoreCase = true)) quote.drop(LEADING_AND.length) else quote
 
 fun checkF2(
     answer: JsonElement?, note: String, labels: List<String>, device: Boolean = false, onScreenLabel: String? = null,
@@ -68,7 +89,13 @@ fun checkF2(
             val text = mark["text"].strictText() ?: return null
             if (mark["kind"].strictText() !in kinds) return null
             if (exactQuote(note, text, limit) && (!device || !isNoDamageNoteQuote(note, text))) {
-                add(JsonObject(mark + ("needs_pick" to JsonPrimitive(needsPick(label, text)))))
+                val quote = checkedQuote(text, device)
+                if (quote.isBlank()) continue
+                add(JsonObject(mark + mapOf(
+                    "text" to JsonPrimitive(quote),
+                    "kind" to checkedKind(mark.getValue("kind"), quote, device),
+                    "needs_pick" to JsonPrimitive(needsPick(label, quote)),
+                )))
             }
         }
     }
@@ -77,18 +104,7 @@ fun checkF2(
 
 fun checkF3(answer: JsonElement?, back: String, out: String = "", device: Boolean = false): JsonObject? {
     val part = answer.objectWithKeys("same", "changes") ?: return null
-    val checked = readPart(part, markKinds)?.checked(listOf(out), listOf(back), device) ?: return null
-    if (!device) return checked
-    // A chip the phone calls a scratch keeps the person's words under the plain kind.
-    val changes = checked.getValue("changes").jsonArray.map { row ->
-        val change = row.jsonObject
-        val words = contentWords(change.getValue("quote").jsonPrimitive.content)
-        val wrong = change.getValue("kind").jsonPrimitive.content == "scratch" &&
-            words.any { it in listOf("chip", "chipped", "chips") } &&
-            words.none { it in listOf("scratch", "scratched", "scratches", "scratching") }
-        if (wrong) JsonObject(change + ("kind" to JsonPrimitive("other"))) else change
-    }
-    return JsonObject(checked + ("changes" to JsonArray(changes)))
+    return readPart(part, markKinds)?.checked(listOf(out), listOf(back), device)
 }
 
 fun checkF4(answer: JsonElement?, kit: List<PartNotes>, fallback: JsonObject): JsonObject {
@@ -116,12 +132,21 @@ private data class PartAnswer(val same: Boolean, val changes: List<JsonObject>) 
     fun checked(out: List<String>, back: List<String>, device: Boolean = false): JsonObject {
         val limit = ReturnRules.aiLimit("quote_max_length")
         fun repeatsBefore(quote: String) = out.any { restates(it, quote) || device && explicitlyRestates(it, quote) }
-        fun onlyDeviceNoDamage(quote: String) = device && saysNoDeviceDamage(quote)
+        fun onlyDeviceNoDamage(quote: String) = device && onlyNoDamageClauses(quote)
         val checked = changes.filter { change ->
             val quote = change.getValue("quote").jsonPrimitive.content
-            !saysNoDamage(quote) && !onlyDeviceNoDamage(quote) && !repeatsBefore(quote) &&
+            !saysNoDamage(quote) && !onlyDeviceNoDamage(quote) && !(device && onlyReportsReturn(quote)) &&
+                !repeatsBefore(quote) &&
                 back.any { note -> exactQuote(note, quote, limit) && !onlyDeviceNoDamage(note) && !repeatsBefore(note) }
-        }.map { change -> JsonObject(change + ("status" to JsonPrimitive(MarkStatus.unsure.name))) }
+        }.mapNotNull { change ->
+            val quote = checkedQuote(change.getValue("quote").jsonPrimitive.content, device)
+            if (quote.isBlank()) return@mapNotNull null
+            JsonObject(change + mapOf(
+                "quote" to JsonPrimitive(quote),
+                "kind" to checkedKind(change.getValue("kind"), quote, device),
+                "status" to JsonPrimitive(MarkStatus.unsure.name),
+            ))
+        }
         // "Same" only when the model said so, or every after note says nothing new. A change dropped for a bad quote
         // does not make the notes the same.
         val unchanged = back.isNotEmpty() &&

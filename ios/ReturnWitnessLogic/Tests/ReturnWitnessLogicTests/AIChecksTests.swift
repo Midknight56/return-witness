@@ -80,7 +80,7 @@ struct AIChecksTests {
       #expect(checked["changes"] == .array(expected), "\(item["id"]?.text ?? "case")")
       replayed += 1
     }
-    #expect(replayed == 27)
+    #expect(replayed == 37)
   }
 
   @Test func replaysPhoneBankNoteMarkAnswers() throws {
@@ -97,19 +97,21 @@ struct AIChecksTests {
       #expect(checked["marks"] == item["expect"]?["marks"], "\(item["id"]?.text ?? "case")")
       replayed += 1
     }
-    #expect(replayed == 31)
+    #expect(replayed == 41)
   }
 
   @Test func replaysPhoneBankPictureAnswers() throws {
     var replayed = 0
     for item in try Fixtures.cases("phone-bank/picture") {
       guard item["expect"]?["proposal"] != .null, let raw = item["raw"]?.array?.first?.text else { continue }
-      let answer = try LogicJSON(json: raw)
+      let answerText = raw.replacingOccurrences(of: "```json", with: "")
+        .replacingOccurrences(of: "```", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+      let answer = try LogicJSON(json: answerText)
       guard let checked = checks.checkF1(answer) else { continue }
       #expect(checked["proposal"] == item["expect"]?["proposal"], "\(item["id"]?.text ?? "case")")
       replayed += 1
     }
-    #expect(replayed == 9)
+    #expect(replayed == 12)
   }
 
   @Test func deviceMarksOnlyKeepQuotesThatMayReportDamage() throws {
@@ -117,15 +119,19 @@ struct AIChecksTests {
     for item in try #require(sweep["device_notes"]?.array) {
       let note = try #require(item["note"]?.text)
       let label = "Camera body"
-      let mark: [String: LogicJSON] = ["part_label": .string(label), "text": .string(note), "kind": .string("other")]
+      let scratchKind = item["scratch_kind"]?.text
+      let kind = scratchKind == nil ? "other" : "scratch"
+      let mark: [String: LogicJSON] = ["part_label": .string(label), "text": .string(note), "kind": .string(kind)]
       let answer = LogicJSON.object(["marks": .array([.object(mark)])])
       let checked = checks.checkF2(answer, note: note, labels: [label], device: true, requireGroundedMark: true,
                                    onScreenLabel: label)
       var ticked = mark
+      ticked["kind"] = .string(scratchKind ?? kind)
       ticked["needs_pick"] = .bool(false)
       let expected: [LogicJSON] = item["keep"] == .bool(true) ? [.object(ticked)] : []
       #expect(checked?["marks"] == .array(expected), "\(note)")
-      #expect(checks.checkF2(answer, note: note, labels: [label])?["marks"]?.array?.count == 1, "\(note)")
+      let nonDevice = checks.checkF2(answer, note: note, labels: [label])
+      #expect(nonDevice?["marks"]?.array?.first?["kind"] == .string(kind), "\(note)")
     }
   }
 
@@ -142,7 +148,7 @@ struct AIChecksTests {
       let expected: [LogicJSON] = kind.map {
         [.object(["quote": .string(quote), "kind": .string($0), "status": .string("unsure")])]
       } ?? []
-      #expect(checked["same"] == .bool(kind == nil), "\(back)")
+      #expect(checked["same"] == (item["same"] ?? .bool(kind == nil)), "\(back)")
       #expect(checked["changes"] == .array(expected), "\(back)")
       let nonDevice = try #require(checks.checkF3(answer, back: back, out: out))
       #expect(nonDevice["changes"] == .array([

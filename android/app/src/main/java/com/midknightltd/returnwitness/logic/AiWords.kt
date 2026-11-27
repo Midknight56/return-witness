@@ -2,6 +2,7 @@ package com.midknightltd.returnwitness.logic
 
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import java.text.Normalizer
 
 private val word = Regex("""[+\x{2212}-]?\p{N}+(?:[.,/\x{2013}-]\p{N}+)*|[\p{L}\p{M}\p{N}]+""")
 private val letters = Regex("""\p{L}+""")
@@ -39,6 +40,23 @@ internal fun saysNoDeviceDamage(quote: String): Boolean {
         .replace(trailingPunctuation, "").replace(whitespace, " ")
     return normalized in wordList("device_no_damage_quotes") ||
         wordList("device_no_damage_patterns").any { Regex(it).matches(normalized) }
+}
+
+internal fun onlyNoDamageClauses(quote: String): Boolean {
+    val clauses = quote.split(clauseBreak).map(String::trim).filter(String::isNotEmpty)
+    return clauses.isNotEmpty() && clauses.all { saysNoDamage(it) || saysNoDeviceDamage(it) }
+}
+
+internal fun namesScratch(quote: String): Boolean {
+    val scratchWords = wordList("scratch_words").toSet()
+    return contentWords(Normalizer.normalize(quote, Normalizer.Form.NFC)).any { it in scratchWords }
+}
+
+internal fun onlyReportsReturn(quote: String): Boolean {
+    val words = quote.trim().lowercase().replace(trailingPunctuation, "").replace(whitespace, " ")
+    val pattern = Regex(wordRules.getValue("device_return_pattern").jsonPrimitive.content)
+    val exclusion = Regex(wordRules.getValue("device_return_exclusion").jsonPrimitive.content)
+    return pattern.matches(words) && !exclusion.containsMatchIn(words) && !namesScratch(words)
 }
 
 internal fun explicitlyRestates(before: String, quote: String): Boolean {

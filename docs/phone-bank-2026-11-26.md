@@ -1,10 +1,35 @@
 # Phone reply bank, November 26, 2026
 
-The bank contains 85 rows. The first 54 cover distinct input and reply sequences from 82 Return Witness probe runs. They use the initial, first recount, top level and pick rerun logs. The second recount folder has no Return Witness log. The first try rerun is for Count My Hours.
+The bank contains 116 rows. The first 54 cover distinct input and reply sequences from 82 Return Witness probe runs. They use the initial, first recount, top level and pick rerun logs. The second recount folder has no Return Witness log. The first try rerun is for Count My Hours.
+
+## Sweep 3
+
+The phone log adds 31 reads and 33 replies. The closing row holds all three replies. These counts describe what the phone showed before the fix.
+
+| Read | RIGHT | SAFE | WRONG |
+| --- | ---: | ---: | ---: |
+| Note marks | 8 | 1 | 1 |
+| Part comparison | 6 | 0 | 4 |
+| Picture | 10 | 0 | 0 |
+| Packet closing | 0 | 1 | 0 |
+
+The note with “smal scrach near viewfindr” asked staff to pick a part. The “petite rayure” comparison showed the allowed unsure change. The closing kept the app summary on all three attempts.
+
+The phone and browser now drop a quote that only denies damage. A quote that also reports damage stays. A scratch mark or change needs a scratch word. For “the zipper split” and “❌ broken,” the app keeps the words under “other.” The app drops “cap returned” from the change list. The “no dent” quote is dropped and the smudge quote stays. Part picking, cloud replies, typed entry and prompts stay as before. All 85 earlier rows keep the same result and kind.
+
+Before the fix, 111 of 116 browser replay rows passed and the five reported rows failed. After the fix, all 116 replay rows passed. The web type check, 395 web tests and 411 shared tests passed.
+
+Run these Android unit test classes on the next Android test run.
+
+- `com.midknightltd.returnwitness.data.PhoneBankTest`
+- `com.midknightltd.returnwitness.logic.AiSweepTest`
+- `com.midknightltd.returnwitness.logic.NoteCapturePartTest`
+
+Android tests, Playwright and phone checks were skipped for this change. This PC cannot build iOS. The matching iOS checks are in `AIChecksTests`.
 
 ## Sweep 2
 
-`return-witness-sweep-log.txt` adds 31 rows and 32 recorded replies. The empty comparison made no model call. The closing row holds all three replies. These counts describe what the phone showed before the fix.
+The phone log adds 31 rows and 32 recorded replies. The empty comparison made no model call. The closing row holds all three replies. These counts describe what the phone showed before the fix.
 
 | Read | RIGHT | SAFE | WRONG |
 | --- | ---: | ---: | ---: |

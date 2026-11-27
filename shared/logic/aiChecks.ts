@@ -6,7 +6,10 @@ import partSchema from '../schemas/ai/f3_compare_part.schema.json';
 import kitSchema from '../schemas/ai/f4_compare_kit.schema.json';
 import rules from '../rules/ai_rules.json';
 import type { PartNotes } from './cloudBody';
-import { contentWords, explicitlyRestates, oneLetterApart, pictureText, restates, saysNoDamage, saysNoDeviceDamage } from './aiWords';
+import {
+  contentWords, explicitlyRestates, namesScratch, oneLetterApart, onlyNoDamageClauses, onlyReportsReturn,
+  pictureText, restates, saysNoDamage,
+} from './aiWords';
 
 type MarkKind = 'scratch' | 'dent' | 'crack' | 'missing_piece' | 'dirt' | 'other';
 type Mark = { text: string; kind: MarkKind };
@@ -50,9 +53,27 @@ function exactQuote(note: string, quote: string, limit: number): boolean {
 }
 
 export function isNoDamageNoteQuote(note: string, quote: string): boolean {
-  if (!exactQuote(note, quote, rules.mark_text_max_length.value)) return false;
-  const clauses = quote.split(/[,;.!?\n]+/u).map(clause => clause.trim()).filter(Boolean);
-  return clauses.length > 0 && clauses.every(clause => saysNoDamage(clause) || saysNoDeviceDamage(clause));
+  return exactQuote(note, quote, rules.mark_text_max_length.value) && onlyNoDamageClauses(quote);
+}
+
+function checkedKind(kind: MarkKind, quote: string, device: boolean): MarkKind {
+  if (!device) return kind;
+  if (kind === 'scratch') return namesScratch(quote) ? kind : 'other';
+  if (kind !== 'other') return kind;
+
+  const damageKinds = contentWords(quote.normalize()).flatMap((word): MarkKind[] => {
+    if (namesScratch(word)) return ['scratch'];
+    if (/^(dent|dents|dented)$/u.test(word)) return ['dent'];
+    if (/^(crack|cracks|cracked)$/u.test(word)) return ['crack'];
+    if (word === 'missing') return ['missing_piece'];
+    if (/^(dirt|dirty|stain|stained|sand)$/u.test(word)) return ['dirt'];
+    return [];
+  });
+  return damageKinds.length === 1 ? damageKinds[0] : kind;
+}
+
+function checkedQuote(quote: string, device: boolean): string {
+  return device ? quote.replace(/^and /iu, '') : quote;
 }
 
 export function checkF1(answer: unknown): { proposal: PictureAnswer } | null {
@@ -84,20 +105,30 @@ export function checkF2(answer: unknown, note: string, labels: readonly string[]
     marks: answer.marks
       .filter(mark => exactQuote(note, mark.text, rules.mark_text_max_length.value))
       .filter(mark => !device || !isNoDamageNoteQuote(note, mark.text))
-      .map(mark => ({ ...mark, needs_pick: needsPick(mark.part_label, mark.text) })),
+      .flatMap(mark => {
+        const text = checkedQuote(mark.text, device);
+        if (!text.trim()) return [];
+        return [{ ...mark, text, kind: checkedKind(mark.kind, text, device),
+          needs_pick: needsPick(mark.part_label, text) }];
+      }),
   };
 }
 
 function checkedPart(answer: PartAnswer, out: readonly string[], back: readonly string[], device = false): CheckedPart {
   const repeatsBefore = (quote: string) => out.some(before =>
     restates(before, quote) || device && explicitlyRestates(before, quote));
-  const onlyDeviceNoDamage = (quote: string) => device && saysNoDeviceDamage(quote);
+  const onlyDeviceNoDamage = (quote: string) => device && onlyNoDamageClauses(quote);
   const changes = answer.changes
     .filter(({ quote }) => !saysNoDamage(quote) && !onlyDeviceNoDamage(quote) &&
+      !(device && onlyReportsReturn(quote)) &&
       !repeatsBefore(quote) &&
       back.some(note => exactQuote(note, quote, rules.quote_max_length.value) &&
         !onlyDeviceNoDamage(note) && !repeatsBefore(note)))
-    .map(change => ({ ...change, status: 'unsure' as const }));
+    .flatMap(change => {
+      const quote = checkedQuote(change.quote, device);
+      if (!quote.trim()) return [];
+      return [{ ...change, quote, kind: checkedKind(change.kind, quote, device), status: 'unsure' as const }];
+    });
   // "Same" only when the model said so, or every after note says nothing new. A change dropped for a bad quote
   // does not make the notes the same.
   const unchanged = back.length > 0 &&
@@ -107,15 +138,7 @@ function checkedPart(answer: PartAnswer, out: readonly string[], back: readonly 
 
 export function checkF3(answer: unknown, back: string, out = '', device = false): CheckedPart | null {
   if (!validPart(answer)) return null;
-  const checked = checkedPart(answer, [out], [back], device);
-  if (!device) return checked;
-  // A chip the phone calls a scratch keeps the person's words under the plain kind.
-  return { ...checked, changes: checked.changes.map(change => {
-    const words = contentWords(change.quote);
-    const wrong = change.kind === 'scratch' && words.some(word => ['chip', 'chipped', 'chips'].includes(word)) &&
-      !words.some(word => ['scratch', 'scratched', 'scratches', 'scratching'].includes(word));
-    return wrong ? { ...change, kind: 'other' } : change;
-  }) };
+  return checkedPart(answer, [out], [back], device);
 }
 
 export function checkF4(answer: unknown, kit: readonly PartNotes[], fallback: CheckedKit): CheckedKit {
