@@ -74,13 +74,20 @@ fun checkF2(
     val limit = ReturnRules.aiLimit("mark_text_max_length")
     val kinds = markKinds
     val words = contentWords(note)
+    val onlyPart = if (device) labels.singleOrNull() else null
+    val cardPart = labels.firstOrNull { it == onScreenLabel }
     fun namesPart(label: String, inWords: List<String>, allowTypo: Boolean = false): Boolean =
         contentWords(label).any { part -> inWords.any { part == it || allowTypo && oneLetterApart(part, it) } }
-    fun needsPick(label: String, quote: String): Boolean {
-        if (label !in labels) return true
-        if (label != onScreenLabel) return !namesPart(label, words, allowTypo = device)
-        val quoteWords = contentWords(quote)
-        return !namesPart(label, quoteWords) && labels.any { it != label && namesPart(it, quoteWords) }
+    fun assignedPart(label: String, quote: String): String? {
+        if (onlyPart != null) return onlyPart
+        val known = label in labels
+        if (cardPart != null && (label == cardPart || device && !known)) {
+            val quoteWords = contentWords(quote)
+            val namesOtherPart = !namesPart(cardPart, quoteWords) &&
+                labels.any { it != cardPart && namesPart(it, quoteWords) }
+            return if (namesOtherPart) null else cardPart
+        }
+        return label.takeIf { known && namesPart(it, words, allowTypo = device) }
     }
     val checked = buildList {
         for (row in marks) {
@@ -91,10 +98,12 @@ fun checkF2(
             if (exactQuote(note, text, limit) && (!device || !isNoDamageNoteQuote(note, text))) {
                 val quote = checkedQuote(text, device)
                 if (quote.isBlank()) continue
+                val part = assignedPart(label, quote)
                 add(JsonObject(mark + mapOf(
+                    "part_label" to JsonPrimitive(part ?: label),
                     "text" to JsonPrimitive(quote),
                     "kind" to checkedKind(mark.getValue("kind"), quote, device),
-                    "needs_pick" to JsonPrimitive(needsPick(label, quote)),
+                    "needs_pick" to JsonPrimitive(part == null),
                 )))
             }
         }

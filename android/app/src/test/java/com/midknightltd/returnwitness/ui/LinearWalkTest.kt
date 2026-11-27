@@ -175,7 +175,7 @@ internal class WitnessWalk(
         val world = DebugWorld(scope, device = FakeDeviceControl(status),
             world = FakeWorld(online = online, deviceAvailable = available), online = online, signedIn = signedIn,
             answers = listOf(
-                FakeAnswer(F2, text = """{"marks":[{"part_label":"","text":"Small scratch","kind":"scratch"}]}"""),
+                FakeAnswer(F2, text = """{"marks":[{"part_label":"","text":"Small scratch on the short lens","kind":"scratch"}]}"""),
                 FakeAnswer(F5, text = """{"body":"Thank you for renting with us."}"""),
                 FakeAnswer(MODEL_TEST, text = "The model is ready to read a short note."),
             ))
@@ -310,7 +310,7 @@ internal class WitnessWalk(
             val readyRental = checkNotNull(ready.openRental(readyKit.id, ready.today())).id
             visit("capture-mark-part-choice", Screen.Capture(readyRental, Phase.OUT), words("reason.needs_pick"), on = ready) {
                 press("capture.type")
-                fill("capture.note", "Small scratch")
+                fill("capture.note", "Small scratch on the short lens")
                 press("up.feature_f2_note_marks")
             }
         }

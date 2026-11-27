@@ -28,10 +28,26 @@ describe('Return Witness answer checks', () => {
     });
   });
 
-  it('sends an unmatched label to the person for a pick', () => {
+  it('sends an unmatched label from a non-device read to the person for a pick', () => {
     const answer = { marks: [{ ...mark, part_label: 'plate' }] };
     expect(checkF2(answer, pair.back, ['Plate'])).toEqual({
       marks: [{ ...answer.marks[0], needs_pick: true }],
+    });
+  });
+
+  it.each([
+    { name: 'uses the only part', labels: ['Camera body'], card: 'Camera body',
+      quote: 'Small scratch', part: 'Camera body', pick: false },
+    { name: 'uses the capture card for an unnamed part', labels: ['Camera body', 'Lens'], card: 'Lens',
+      quote: 'Small scratch', part: 'Lens', pick: false },
+    { name: 'asks with several parts and no capture card', labels: ['Camera body', 'Lens'],
+      quote: 'Small scratch', part: 'Grip', pick: true },
+    { name: 'asks when the quote names a different part', labels: ['Camera body', 'Lens'], card: 'Lens',
+      quote: 'Small scratch on the Camera body', part: 'Grip', pick: true },
+  ])('device note with an unknown label $name', ({ labels, card, quote, part, pick }) => {
+    const reported = { part_label: 'Grip', text: quote, kind: 'scratch' };
+    expect(checkF2({ marks: [reported] }, quote, labels, true, card)).toEqual({
+      marks: [{ ...reported, part_label: part, needs_pick: pick }],
     });
   });
 

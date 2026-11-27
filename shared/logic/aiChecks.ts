@@ -92,14 +92,20 @@ export function pictureDescriptionFits(text: string): boolean {
 export function checkF2(answer: unknown, note: string, labels: readonly string[], device = false, onScreenLabel?: string) {
   if (!validTyped(answer)) return null;
   const words = contentWords(note);
+  const onlyPart = device && labels.length === 1 ? labels[0] : undefined;
+  const cardPart = labels.find(label => label === onScreenLabel);
   const namesPart = (label: string, inWords: string[], allowTypo = false) =>
     contentWords(label).some(part => inWords.some(word => part === word || allowTypo && oneLetterApart(part, word)));
-  function needsPick(label: string, quote: string): boolean {
-    if (!labels.includes(label)) return true;
-    if (label !== onScreenLabel) return !namesPart(label, words, device);
-    const quoteWords = contentWords(quote);
-    return !namesPart(label, quoteWords) &&
-      labels.some(other => other !== label && namesPart(other, quoteWords));
+  function assignedPart(label: string, quote: string): string | undefined {
+    if (onlyPart !== undefined) return onlyPart;
+    const known = labels.includes(label);
+    if (cardPart !== undefined && (label === cardPart || device && !known)) {
+      const quoteWords = contentWords(quote);
+      const namesOtherPart = !namesPart(cardPart, quoteWords) &&
+        labels.some(other => other !== cardPart && namesPart(other, quoteWords));
+      return namesOtherPart ? undefined : cardPart;
+    }
+    return known && namesPart(label, words, device) ? label : undefined;
   }
   return {
     marks: answer.marks
@@ -108,8 +114,9 @@ export function checkF2(answer: unknown, note: string, labels: readonly string[]
       .flatMap(mark => {
         const text = checkedQuote(mark.text, device);
         if (!text.trim()) return [];
+        const part = assignedPart(mark.part_label, text);
         return [{ ...mark, text, kind: checkedKind(mark.kind, text, device),
-          needs_pick: needsPick(mark.part_label, text) }];
+          part_label: part ?? mark.part_label, needs_pick: part === undefined }];
       }),
   };
 }
