@@ -40,6 +40,17 @@ struct PacketReadsTests {
     #expect(calls.allSatisfy { !$0.prompt.contains("Studio") && !$0.prompt.contains(view.kit.name) })
   }
 
+  /// Greedy device reads write the closing with no full stop (iPhone 16 Plus, 28 Nov: 10 of 10 refused as wording).
+  @Test func deviceClosingWithoutFullStopIsKept() async throws {
+    let rig = Rig(steps: [.answer(#"{"body":"Thank you for renting with us"}"#, source: .onDevice)])
+    defer { rig.fixture.cleanUp() }
+    let (_, id) = try rentalSample(rig.app)
+    let view = try #require(rig.app.rentalView(id))
+    let (answer, reason) = await rig.app.writePacket(view)
+    #expect(answer?.value["body"]?.text == Self.closing)
+    #expect(reason == nil)
+  }
+
   @Test(arguments: ["Camera body", "Lens cap"])
   func packetRefusesModelWordingAboutRecordedMarks(namedPart: String) async throws {
     let draft = #"{"body":"{{SHOP}} on {{DATE}}. A small scratch by the grip on the \#(namedPart)."}"#

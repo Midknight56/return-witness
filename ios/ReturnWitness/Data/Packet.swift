@@ -47,7 +47,8 @@ extension AppModel {
     let checks = rentalAI.checks
     let words = S.table.table
     let refusal = Mutex<PacketResult.Refusal>(.schema)
-    let check: @Sendable (LogicJSON) -> LogicJSON? = { raw in
+    let check: @Sendable (LogicJSON) -> LogicJSON? = { answer in
+      let raw = closingWithFullStop(answer)
       guard let result = try? checks.checkF5(raw, facts: inputs.facts, slots: inputs.slots, words: words,
                                             skippedLines: inputs.skippedLines) else { return nil }
       if let reason = result.reason {
@@ -72,4 +73,14 @@ extension AppModel {
     guard rentalView(view.rental.id).flatMap(packetInputs) == inputs else { return (nil, .schema) }
     return (answer, answer == nil ? refusal.withLock { $0 } : nil)
   }
+}
+
+/// Greedy device reads write the closing with no full stop ("Thank you for renting with us"). Add the one full stop the
+/// closing rule needs after a last letter; every word is still checked against the closing word list.
+nonisolated private func closingWithFullStop(_ answer: LogicJSON) -> LogicJSON {
+  guard var fields = answer.object, let body = answer["body"]?.text else { return answer }
+  let line = body.trimmingCharacters(in: .whitespacesAndNewlines)
+  guard let last = line.unicodeScalars.last, CharacterSet.letters.contains(last) else { return answer }
+  fields["body"] = .string(line + ".")
+  return .object(fields)
 }
